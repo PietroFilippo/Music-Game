@@ -81,7 +81,7 @@ export function ChordDiagram({ dots, frets, columns, barre, fretLabel }: Props) 
           <g key={key}>
             <circle cx={cx} cy={cy} r={r} fill={d.root ? 'var(--amber)' : 'var(--diagram-bg, var(--surface))'}
               stroke={d.root ? 'var(--amber)' : 'var(--fg)'} strokeWidth={1.5} />
-            <text x={cx} y={cy + 3.2} fontSize={text.length > 2 ? 7 : 9} textAnchor="middle" fontWeight={700}
+            <text x={cx} y={cy + 3} fontSize={text.length > 3 ? 5.6 : text.length > 2 ? 7 : 9} textAnchor="middle" fontWeight={700}
               fill={d.root ? 'var(--on-accent)' : 'var(--fg)'}>{text}</text>
           </g>
         );

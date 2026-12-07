@@ -89,6 +89,19 @@ export function saveAllAttempts(all: AllItems): void {
   writeStored(KEY, all);
 }
 
+// Records of questions the course no longer asks, set aside by
+// reconcileAttempts (src/review/reconcile.ts) rather than deleted: exports stay
+// complete, and a question that comes back finds its history. Review counts,
+// due dates and Stats read only the active records above.
+const RETIRED_KEY = 'musicgame.attempts.retired';
+
+export const retiredAttempts = (): AllItems => parseAttempts(readStored(RETIRED_KEY));
+
+export function saveRetiredAttempts(all: AllItems): void {
+  if (Object.keys(all).length > 0) writeStored(RETIRED_KEY, all);
+  else removeStored(RETIRED_KEY);
+}
+
 /**
  * Adds imported answer history to this. For a question answered in both
  * places, the more recent record wins: adding counts together would count the
@@ -193,9 +206,16 @@ export function calendarDaysUntil(at: number, now = Date.now()): number {
 export function resetAttempts(gameId?: GameId): void {
   if (!gameId) {
     removeStored(KEY);
+    removeStored(RETIRED_KEY);
     return;
   }
   const all = readAll();
   delete all[gameId];
   writeStored(KEY, all);
+  const retired = retiredAttempts();
+  delete retired[gameId];
+  saveRetiredAttempts(retired);
 }
+
+/** Active and retired records together: what an export holds and what an import is compared with. */
+export const everyAttempt = (): AllItems => mergeAttempts(allAttempts(), retiredAttempts()).merged;

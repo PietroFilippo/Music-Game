@@ -11,9 +11,9 @@ describe('review registry', () => {
     expect(unregistered).toEqual([]);
   });
 
-  // Stored answer history is keyed by question ID, and pruneStaleAttempts deletes
-  // history whose ID a topic no longer builds. A pool that sampled at random
-  // would lose real history, so every pool must be complete and repeatable.
+  // Stored answer history is keyed by question ID, and reconcileAttempts sets
+  // aside history whose ID a topic no longer builds. A pool that sampled at
+  // random would hide real history, so every pool must be complete and repeatable.
   it('builds the same question IDs every time, in every language and notation', () => {
     for (const [gameId, topic] of Object.entries(REVIEW_TOPICS)) {
       const ids = (language: Language, notation: Notation) =>

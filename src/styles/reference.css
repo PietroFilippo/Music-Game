@@ -28,7 +28,8 @@
 .ref-facts { display: grid; gap: 6px; margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
 .ref-facts dt { font-size: var(--t-1); color: var(--muted); }
 .ref-facts dd { margin: 0; color: var(--fg); }
-.ref-listen { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.ref-listen { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+.ref-detail-title:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
 .ref-detail > .fretboard { align-self: center; }
 .ref-detail-box { --diagram-bg: var(--surface); width: 100%; max-width: 300px; align-self: center; }
 
@@ -58,4 +59,11 @@
   .ref-controls { gap: var(--s3) var(--s6); }
   .ref-intro { font-size: var(--t0); }
   .ref-detail { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); align-items: center; gap: var(--s5); padding: var(--s5); --neck-max: 1000px; }
+}
+
+/* Wide and tall windows: the selected shape stays under the top bar while the
+   sheet scrolls, so picking a card in the last row still shows its detail.
+   Keep in step with STICKY_DETAIL in ShapeSheet.tsx. */
+@media (min-width: 1000px) and (min-height: 820px) {
+  .ref-detail { position: sticky; top: 60px; z-index: 3; box-shadow: 0 -16px 0 4px var(--bg); }
 }

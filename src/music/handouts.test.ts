@@ -142,6 +142,10 @@ describe('seventh-chord voicings from the handout', () => {
     const row4 = seventhVoicing(c, SEVENTH_FORMATIONS[3], 'dom7');
     expect(row4.barre).toEqual({ fret: 3, strings: [4, 2] });
     expect(seventhVoicing(c, SEVENTH_FORMATIONS[0], 'maj7').barre).toBeUndefined();
+    // On the open A string the barre would sit behind the nut: Am7 is simply x0201x.
+    const am7 = seventhVoicing(note('A'), SEVENTH_FORMATIONS[3], 'm7');
+    expect(am7.dots.map(d => `${d.position.string + 1}:${d.position.fret}`)).toEqual(['5:0', '4:2', '3:0', '2:1']);
+    expect(am7.barre).toBeUndefined();
   });
 
   it('sorts dots by sounding pitch', () => {

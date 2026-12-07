@@ -1,5 +1,5 @@
 import type { Language } from '../types';
-import { allAttempts, mergeAttempts, parseAttempts, saveAllAttempts } from './attempts';
+import { everyAttempt, mergeAttempts, parseAttempts, saveAllAttempts, saveRetiredAttempts } from './attempts';
 import { allScores, mergeScores, parseScores, saveAllScores } from './scores';
 import { readStored, writeStored } from './storage';
 
@@ -21,7 +21,7 @@ export interface ProgressExport {
 }
 
 export function buildExport(language: Language, now = new Date()): ProgressExport {
-  return { app: 'musicgame', version: EXPORT_VERSION, exportedAt: now.toISOString(), language, scores: allScores(), attempts: allAttempts() };
+  return { app: 'musicgame', version: EXPORT_VERSION, exportedAt: now.toISOString(), language, scores: allScores(), attempts: everyAttempt() };
 }
 
 /** musicgame-progress-YYYY-MM-DD.json, in local time. */
@@ -57,7 +57,8 @@ export function checkImport(text: string): ImportCheck {
   if (file.app !== 'musicgame' || typeof file.version !== 'number') return { ok: false, error: 'notExport' };
   if (file.version > EXPORT_VERSION) return { ok: false, error: 'newer' };
   const scores = mergeScores(allScores(), parseScores(file.scores));
-  const attempts = mergeAttempts(allAttempts(), parseAttempts(file.attempts));
+  // Compared with retired records too, so importing your own export adds nothing.
+  const attempts = mergeAttempts(everyAttempt(), parseAttempts(file.attempts));
   return {
     ok: true,
     plays: scores.newPlays,
@@ -65,7 +66,10 @@ export function checkImport(text: string): ImportCheck {
     answers: attempts.changed,
     apply: () => {
       saveAllScores(scores.merged);
+      // Everything goes back to the active records; App reconciles them again
+      // when PROGRESS_CHANGED fires, setting aside the ones no topic asks.
       saveAllAttempts(attempts.merged);
+      saveRetiredAttempts({});
       window.dispatchEvent(new Event(PROGRESS_CHANGED));
     },
   };

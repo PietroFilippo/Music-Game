@@ -4,7 +4,7 @@ import { HearButton } from '../components/HearButton';
 import { PositionNotation } from '../components/PositionNotation';
 import { useI18n } from '../hooks/useI18n';
 import { naturalAt, pitchClassAt, samePosition, soundingMidi, STRING_COUNT, type FretPosition } from '../music/guitar';
-import { pitchClassLabel, spell, spelledLabel } from '../music/notes';
+import { naturalForPitchClass, pitchClassLabel, spell, spelledLabel } from '../music/notes';
 import { useSettings } from '../SettingsContext';
 
 export type NoteFilter = 'all' | 'naturals';
@@ -31,10 +31,11 @@ export function NeckMap({ filter, spelling, onFilter, onSpelling }: Props) {
   const [highlight, setHighlight] = useState<number | null>(null);
   const short = (pc: number) => spelledLabel(spell(pc, spelling), settings.notation === 'solfege' ? 'solfege' : 'letter', settings.language);
 
+  const shown = (p: FretPosition) => filter === 'all' || naturalAt(p) !== null || pitchClassAt(p) === highlight;
   const markers: FretMarker[] = POSITIONS.flatMap((p): FretMarker[] => {
     const pc = pitchClassAt(p);
     const natural = naturalAt(p) !== null;
-    if (filter === 'naturals' && !natural && pc !== highlight) return [];
+    if (!shown(p)) return [];
     const tone = selected && samePosition(p, selected) ? 'accent' : pc === highlight ? 'root' : natural ? 'plain' : 'quiet';
     return [{ ...p, label: short(pc), tone }];
   });
@@ -86,7 +87,7 @@ export function NeckMap({ filter, spelling, onFilter, onSpelling }: Props) {
         </div>
       </div>
       <Fretboard frets={FRETS} markers={markers} stringLabels="both" showFretNumbers onSelect={choose}
-        label={t('reference.notes.label')} />
+        describeCell={p => (shown(p) ? short(pitchClassAt(p)) : undefined)} label={t('reference.notes.label')} />
       <div className="explorer-detail">
         <div className="explorer-readout" aria-live="polite">
           {highlight !== null ? (
@@ -96,6 +97,9 @@ export function NeckMap({ filter, spelling, onFilter, onSpelling }: Props) {
                 ? t('explorer.openPosition', { string: selected.string + 1 })
                 : t('explorer.position', { string: selected.string + 1, fret: selected.fret }))}
               <p className="ref-count">{t('reference.notes.count', { n: count })}</p>
+              {filter === 'naturals' && naturalForPitchClass(highlight) === null && (
+                <p className="explorer-hint">{t('reference.notes.highlightKept')}</p>
+              )}
               {!selected && <p className="explorer-hint">{t('reference.notes.pickPosition')}</p>}
             </>
           ) : <p className="explorer-hint">{t('explorer.hint')}</p>}

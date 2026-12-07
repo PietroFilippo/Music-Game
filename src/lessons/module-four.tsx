@@ -18,6 +18,7 @@ import type { LessonProps } from './index';
 const C: SpelledNote = { letter: 'C', accidental: '' };
 const G: SpelledNote = { letter: 'G', accidental: '' };
 const B: SpelledNote = { letter: 'B', accidental: '' };
+const F: SpelledNote = { letter: 'F', accidental: '' };
 
 export function ModuleFourLesson({ id, onExit, onPractice }: LessonProps & { id: ModuleFourId }) {
   const { t, lang } = useI18n();
@@ -43,10 +44,10 @@ export function ModuleFourLesson({ id, onExit, onPractice }: LessonProps & { id:
     const chords = majorSevenths(key);
     return <div className="note-sequence">{degrees.map(i => `${MAJOR_SEVENTH_ROMANS[lang][i - 1]} = ${symbol(c, chords[i - 1])}`).join(' → ')}</div>;
   };
-  const layoutPanel = (index: number, quality: SeventhQuality = 'maj7') => {
+  const layoutPanel = (index: number, quality: SeventhQuality = 'maj7', root = C) => {
     const l = VOICING_LAYOUTS[index];
-    const shape = orderedVoicings(C, SEVENTHS[quality], l.strings, l.order)[0];
-    const e = shape ? { root: C, quality, shape } : VOICING_EXAMPLES.find(e => e.quality === quality && e.shape.map(t => t.position.string).join() === l.strings.join() && e.shape.map(t => t.toneIndex).join() === l.order.join())!;
+    const shape = orderedVoicings(root, SEVENTHS[quality], l.strings, l.order)[0];
+    const e = shape ? { root, quality, shape } : VOICING_EXAMPLES.find(e => e.quality === quality && e.shape.map(t => t.position.string).join() === l.strings.join() && e.shape.map(t => t.toneIndex).join() === l.order.join())!;
     return panel(e, 0.03, `${text('Cordas', 'Strings')} ${l.strings.map(s => s + 1).join('–')} · ${l.order.map(i => [1, 3, 5, 7][i]).join('–')}`);
   };
   const lessons: Record<ModuleFourId, LessonStep[]> = {
@@ -82,11 +83,11 @@ export function ModuleFourLesson({ id, onExit, onPractice }: LessonProps & { id:
         'Leia do grave ao agudo: R, sétima, terça, quinta. Com R na 6ª corda, use as cordas 6–4–3–2 e pule a 5ª. Abafe a corda pulada e todas as cordas fora do grupo. Compare C7M com Cm7: a sétima e a terça descem uma casa cada.',
         'Read from low to high: root, seventh, third, fifth. With R on string 6, use strings 6–4–3–2 and skip string 5. Mute the skipped string and every string outside the set. Compare Cmaj7 with Cm7: the seventh and the third each fall one fret.', <>{layoutPanel(0)}{layoutPanel(0, 'm7')}</>),
       step('Ordem 1–5–7–3', 'Order 1–5–7–3',
-        'Agora a quinta vem logo acima de R; a terça fica na voz mais aguda. Use as cordas 5–4–3–2 ou 4–3–2–1. A sétima pode ser maior (7), menor (♭7) ou diminuta (♭♭7), conforme a qualidade; a ordem numérica continua 1–5–7–3. Ao levar um desenho das cordas 5–4–3–2 para 4–3–2–1, a nota que passa da 3ª para a 2ª corda sobe uma casa e as outras ficam na mesma casa; a fundamental sobe uma quarta.',
-        'Now the fifth sits directly above R; the third is the highest voice. Use strings 5–4–3–2 or 4–3–2–1. The seventh can be major (7), minor (♭7) or diminished (♭♭7), depending on quality; the numeric order stays 1–5–7–3. Moving a shape from strings 5–4–3–2 to 4–3–2–1, the note that crosses from string 3 to string 2 moves up one fret and the others stay on the same fret; the root rises a fourth.', <>{layoutPanel(3)}{layoutPanel(1)}</>),
+        'Agora a quinta vem logo acima de R; a terça fica na voz mais aguda. Use as cordas 5–4–3–2 ou 4–3–2–1. A sétima pode ser maior (7), menor (♭7) ou diminuta (♭♭7), conforme a qualidade; a ordem numérica continua 1–5–7–3. Ao levar um desenho das cordas 5–4–3–2 para 4–3–2–1, a nota que passa da 3ª para a 2ª corda sobe uma casa e as outras ficam na mesma casa; a fundamental sobe uma quarta, e C7M vira F7M.',
+        'Now the fifth sits directly above R; the third is the highest voice. Use strings 5–4–3–2 or 4–3–2–1. The seventh can be major (7), minor (♭7) or diminished (♭♭7), depending on quality; the numeric order stays 1–5–7–3. Moving a shape from strings 5–4–3–2 to 4–3–2–1, the note that crosses from string 3 to string 2 moves up one fret and the others stay on the same fret; the root rises a fourth, and Cmaj7 becomes Fmaj7.', <>{layoutPanel(3)}{layoutPanel(1, 'maj7', F)}</>),
       step('Ordem 1–3–5–7', 'Order 1–3–5–7',
-        'Nas cordas 5–4–3–2, procure R–3–5–7: em C, é o C7M com a 3ª e a 2ª cordas soltas. Compare com 1–5–7–3 nas mesmas cordas: R continua no baixo e só a ordem das vozes de cima muda. Nesta ordem, a apostila troca m7 e 7 por desenhos sem a quinta, R–♭3–♭7–R e R–3–♭7–R (veja em Consulta); por isso o quiz não pergunta m7 e 7 em 1–3–5–7.',
-        'On strings 5–4–3–2, find R–3–5–7: in C it is the Cmaj7 with open 3rd and 2nd strings. Compare with 1–5–7–3 on the same strings: R stays in the bass and only the order of the upper voices changes. In this order the handout replaces m7 and 7 with shapes that leave out the fifth, R–♭3–♭7–R and R–3–♭7–R (see Reference); that is why the quiz does not ask m7 and 7 in 1–3–5–7.', <>{layoutPanel(2)}{layoutPanel(3)}</>),
+        'Nas cordas 5–4–3–2, procure R–3–5–7: em C, é o C7M com a 3ª e a 2ª cordas soltas. Compare com 1–5–7–3 nas mesmas cordas: R continua no baixo e só a ordem das vozes de cima muda. Nesta ordem, a apostila troca m7 e 7 por desenhos sem a quinta, R–♭3–♭7–R e R–3–♭7–R (veja em Consulta), e o ° pede uma abertura de seis casas. Por isso o quiz não pergunta m7, 7 e ° em 1–3–5–7.',
+        'On strings 5–4–3–2, find R–3–5–7: in C it is the Cmaj7 with open 3rd and 2nd strings. Compare with 1–5–7–3 on the same strings: R stays in the bass and only the order of the upper voices changes. In this order the handout replaces m7 and 7 with shapes that leave out the fifth, R–♭3–♭7–R and R–3–♭7–R (see Reference), and the °7 needs a six-fret stretch. That is why the quiz does not ask m7, 7 and °7 in 1–3–5–7.', <>{layoutPanel(2)}{layoutPanel(3)}</>),
       step('Localize terça e sétima', 'Find the third and seventh',
         `Em C7M, ${n('E')} (3) e ${n('B')} (7) são notas-guia. Em Cm7, são ${n('E', 'b')} (♭3) e ${n('B', 'b')} (♭7). Encontre esses graus em cada ordem. Ao mover uma formação sem cordas soltas, desloque todas as casas igualmente; a qualidade permanece.`,
         `In Cmaj7, ${n('E')} (3) and ${n('B')} (7) are guide tones. In Cm7, they are ${n('E', 'b')} (♭3) and ${n('B', 'b')} (♭7). Find these degrees in each order. To move a voicing with no open strings, shift all frets equally; its quality stays the same.`, <>{panel(cm)}{panel(chord('m7'))}</>),

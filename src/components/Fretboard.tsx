@@ -25,8 +25,12 @@ interface Props {
   stringLabels?: StringLabelMode;
   highlightStrings?: number[];
   showFretNumbers?: boolean;
+  /** One finger across several strings: drawn as a bar under the markers. Strings run from low to high. */
+  barres?: { fret: number; strings: [number, number] }[];
   /** Makes every string/fret position a button. */
   onSelect?: (position: FretPosition) => void;
+  /** Words added to a position button's name, such as the note it shows. */
+  describeCell?: (position: FretPosition) => string | undefined;
   disabled?: boolean;
   label?: string;
 }
@@ -68,7 +72,9 @@ export function Fretboard({
   stringLabels = 'name',
   highlightStrings = [],
   showFretNumbers = false,
+  barres = [],
   onSelect,
+  describeCell,
   disabled = false,
   label,
 }: Props) {
@@ -100,9 +106,13 @@ export function Fretboard({
     return name;
   };
 
-  const cellLabel = (p: FretPosition) => p.fret === 0
-    ? t('fretboard.openCell', { string: p.string + 1 })
-    : t('fretboard.cell', { string: p.string + 1, fret: p.fret });
+  const cellLabel = (p: FretPosition) => {
+    const where = p.fret === 0
+      ? t('fretboard.openCell', { string: p.string + 1 })
+      : t('fretboard.cell', { string: p.string + 1, fret: p.fret });
+    const extra = describeCell?.(p);
+    return extra ? `${where}: ${extra}` : where;
+  };
 
   const select = (p: FretPosition) => {
     if (disabled || !onSelect) return;
@@ -194,6 +204,10 @@ export function Fretboard({
         ))}
         {showFretNumbers && fretList.map(f => (
           <text key={'n' + f} x={x(f)} y={height - 6} fontSize={11} fill="var(--muted)" textAnchor="middle">{f}</text>
+        ))}
+        {barres.filter(b => inRange(b.fret)).map(b => (
+          <rect key={`b${b.fret}-${b.strings.join('-')}`} x={x(b.fret) - 5} y={y(b.strings[1])} width={10}
+            height={y(b.strings[0]) - y(b.strings[1])} rx={5} fill="var(--fg-2)" pointerEvents="none" />
         ))}
         {allMarkers.filter(m => inRange(m.fret)).map((m, i) => {
           const tone = TONES[m.tone ?? 'plain'];

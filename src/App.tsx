@@ -31,16 +31,28 @@ export default function App() {
     window.addEventListener(PROGRESS_CHANGED, progressChanged);
     return () => window.removeEventListener(PROGRESS_CHANGED, progressChanged);
   }, []);
-  // Once per start, after the first screen is up: forget answers to questions
-  // that no longer exist, so Home's review counts match what a session can show.
+  // Set aside answers to questions the course no longer asks, so Home's review
+  // counts match what a session can show: once after the first screen is up,
+  // and again after an import brings records back.
   useEffect(() => {
     let cancelled = false;
-    const timer = window.setTimeout(() => {
-      void import('./review/prune').then(m => { if (!cancelled) m.pruneStaleAttempts(); });
-    }, 2000);
+    let timer = 0;
+    const schedule = (delay: number) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        void import('./review/reconcile').then(m => { if (!cancelled) m.reconcileAttempts(); });
+      }, delay);
+    };
+    const onProgress = (event: Event) => {
+      // RECONCILED in review/reconcile.ts, spelled out so that module stays out of the startup bundle.
+      if ((event as CustomEvent).detail !== 'reconciled') schedule(0);
+    };
+    schedule(2000);
+    window.addEventListener(PROGRESS_CHANGED, onProgress);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      window.removeEventListener(PROGRESS_CHANGED, onProgress);
     };
   }, []);
   // The tray menu opens the tuner or the recommended topic.

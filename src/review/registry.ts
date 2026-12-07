@@ -45,7 +45,8 @@ export const REVIEW_TOPICS: Topics = {
 /** Finds a game's questions by ID in its current pool; unknown games and IDs give undefined. */
 export function questionLookup(gameId: GameId, language: Language, notation: Notation, topics = REVIEW_TOPICS):
   (id: string) => QuizItem | undefined {
-  const topic = topics[gameId];
+  // Own keys only: a stored ID like "constructor" must not find Object.prototype's.
+  const topic = Object.prototype.hasOwnProperty.call(topics, gameId) ? topics[gameId] : undefined;
   if (!topic) return () => undefined;
   if (topic.family === 'reading') {
     const byId = new Map(topic.pool(language, notation).map(q => [q.id, q]));

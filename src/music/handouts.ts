@@ -161,7 +161,8 @@ export function seventhVoicing(root: SpelledNote, formation: SeventhFormation, q
     dots: dots.sort(byPitch),
     frets: { from: r + Math.min(...played), to: r + Math.max(...played) },
     rootString: formation.rootString,
-    ...(barre && { barre: { fret: r + barre.offset, strings: barre.strings } }),
+    // A barre at fret 0 would sit behind the nut: there the strings are simply open.
+    ...(barre && r + barre.offset > 0 && { barre: { fret: r + barre.offset, strings: barre.strings } }),
   };
 }
 

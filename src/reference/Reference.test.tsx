@@ -38,7 +38,7 @@ describe('reference', () => {
     const finder = within(screen.getByRole('group', { name: 'Highlight a note' }));
     fireEvent.click(finder.getByRole('button', { name: 'G' }));
     expect(screen.getByText('Appears 7 times between the open strings and fret 12.')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'String 6, fret 5' }));
+    fireEvent.click(screen.getByRole('button', { name: 'String 6, fret 5: A' }));
     expect(screen.getByText('A', { selector: '.explorer-readout strong' })).toBeDefined();
     expect(screen.getByText(/String 6 · fret 5/)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: /Listen/ }));
@@ -54,7 +54,7 @@ describe('reference', () => {
     expect(screen.getByRole('region', { name: 'Minor triad · Gm' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Gm, E shape · root on string 6, fret 3' }));
     expect(screen.getByRole('heading', { level: 2, name: 'Gm E shape' })).toBeDefined();
-    expect(screen.getByText('R → ♭3 → 5 → R → ♭3 → 5 → R → ♭3')).toBeDefined();
+    expect(screen.getByText('G (R) → B♭ (♭3) → D (5) → G (R) → B♭ (♭3) → D (5) → G (R) → B♭ (♭3)')).toBeDefined();
     // Up and back down the arpeggio: eight notes, then seven.
     fireEvent.click(screen.getByRole('button', { name: /Listen to the arpeggio/ }));
     expect(vi.mocked(playNotes).mock.calls[0][0]).toEqual([43, 46, 50, 55, 58, 62, 67, 70, 67, 62, 58, 55, 50, 46, 43]);
@@ -90,5 +90,54 @@ describe('reference', () => {
     expect(within(screen.getByRole('group', { name: 'Root' })).getByRole('button', { name: 'C' }).getAttribute('aria-pressed')).toBe('true');
     const labels = within(screen.getByRole('group', { name: 'Label with' }));
     expect(labels.getByRole('button', { name: 'Notes' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('names every neck position after the note it shows', () => {
+    renderReference();
+    expect(screen.getByRole('button', { name: 'String 1, open: E' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'String 5, fret 1: A♯' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Naturals only' }));
+    expect(screen.getByRole('button', { name: 'String 5, fret 1' })).toBeDefined();
+    // A highlighted sharp stays, and the screen says why.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Highlight a note' })).getByRole('button', { name: 'A♯' }));
+    expect(screen.getByRole('button', { name: 'String 5, fret 1: A♯' })).toBeDefined();
+    expect(screen.getByText('The highlighted note stays on the neck, even though it is not natural.')).toBeDefined();
+  });
+
+  it('spells chord tones by their degree and lists the notes a redrawn shape plays', () => {
+    renderReference();
+    view('Seventh chords');
+    fireEvent.click(screen.getByRole('button', { name: 'C°7, root on string 6, fret 8' }));
+    expect(screen.getByText('C (R) · E♭ (♭3) · G♭ (♭5) · B♭♭ (♭♭7)')).toBeDefined();
+    const row3 = within(screen.getByRole('region', { name: '1-3-5-7 voicing (root on string 5)' }));
+    fireEvent.click(row3.getByRole('button', { name: 'Cm7, root on string 5, fret 3' }));
+    // The formula has a fifth; this hand-drawn shape does not play one.
+    expect(screen.getByText('C (R) · E♭ (♭3) · G (5) · B♭ (♭7)')).toBeDefined();
+    expect(screen.getByText('C (R) → E♭ (♭3) → B♭ (♭7) → C (R)')).toBeDefined();
+    // The neck draws the handout's barre, and its name lists every dot.
+    expect(document.querySelectorAll('svg.fretboard rect[rx="5"]')).toHaveLength(1);
+    expect(screen.getByRole('img', { name: 'Cm7: string 5, fret 3, C (R); string 4, fret 1, E♭ (♭3); string 3, fret 3, B♭ (♭7); string 2, fret 1, C (R)' })).toBeDefined();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Label with' })).getByRole('button', { name: 'Notes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'C°7, root on string 6, fret 8' }));
+    expect([...document.querySelectorAll('.ref-card[aria-pressed="true"] svg text')].map(n => n.textContent)).toContain('B♭♭');
+  });
+
+  it('brings the detail into view for a card chosen with the keyboard, and leads back to it', () => {
+    renderReference();
+    view('Seventh chords');
+    // The detail sits far above the last row.
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: -2000 } as DOMRect);
+    const card = screen.getByRole('button', { name: 'C°7, root on string 5, fret 3' });
+    card.focus();
+    fireEvent.click(card, { detail: 0 });
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'C°7' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the shape on the sheet' }));
+    expect(document.activeElement).toBe(card);
+    // A pointer click updates the detail without moving focus.
+    const other = screen.getByRole('button', { name: 'C7, root on string 6, fret 8' });
+    other.focus();
+    fireEvent.click(other, { detail: 1 });
+    expect(document.activeElement).toBe(other);
+    rect.mockRestore();
   });
 });

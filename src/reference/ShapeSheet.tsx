@@ -1,22 +1,24 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChordDiagram, type DiagramDot } from '../components/ChordDiagram';
 import { Fretboard, type MarkerTone } from '../components/Fretboard';
 import { HearButton } from '../components/HearButton';
 import { createCopy, noteKey } from '../games/fretboard/model';
 import { useI18n } from '../hooks/useI18n';
-import { TWO_PANE, useMediaQuery } from '../hooks/useMediaQuery';
-import { chordSymbol, SEVENTHS, spellChordTone, TRIADS, type ChordQuality } from '../music/chords';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { accidentalSigns, chordSymbol, SEVENTHS, spellChordToneExact, TRIADS, type ChordQuality } from '../music/chords';
 import { soundingMidi } from '../music/guitar';
 import {
   CAGED_SHAPES, HANDOUT_ROOTS, HANDOUT_SEVENTH_ORDER, HANDOUT_TRIADS, SEVENTH_FORMATIONS, seventhVoicing, triadArpeggio,
   type HandoutDot, type HandoutShape,
 } from '../music/handouts';
-import { spell, spelledPitchClass, type SpelledNote } from '../music/notes';
+import { noteLabel, type SpelledNote } from '../music/notes';
 import { useSettings } from '../SettingsContext';
 
 export type SheetKind = 'triads' | 'sevenths';
 export type LabelMode = 'degrees' | 'notes' | 'dots';
 export const LABEL_MODES: readonly LabelMode[] = ['degrees', 'notes', 'dots'];
+/** Where the selected shape's panel stays on screen; keep in step with reference.css. */
+const STICKY_DETAIL = '(min-width: 1000px) and (min-height: 820px)';
 
 interface Entry {
   /** Stays the same when the root changes, so the selection follows the shape. */
@@ -51,10 +53,16 @@ export function ShapeSheet({ kind, root, labels, onRoot, onLabels }: Props) {
   const { t, lang } = useI18n();
   const { settings } = useSettings();
   const copy = createCopy(lang, settings.notation);
-  const wide = useMediaQuery(TWO_PANE);
   // On a phone a whole neck would draw the shape smaller than its thumbnail; the box is shown large instead.
   const compact = useMediaQuery('(max-width: 600px)');
+  // Wide and tall windows keep the selected shape in view while the sheet scrolls.
+  const sticky = useMediaQuery(STICKY_DETAIL);
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const detailRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const cards = useRef(new Map<string, HTMLButtonElement>());
+  // Set by a selection that should bring the detail into view once it has rendered.
+  const reveal = useRef<{ keyboard: boolean } | null>(null);
 
   const rows: Row[] = kind === 'triads'
     ? HANDOUT_TRIADS.map(quality => ({
@@ -89,11 +97,16 @@ export function ShapeSheet({ kind, root, labels, onRoot, onLabels }: Props) {
   // Diagrams in a row share one frame, so their shapes compare at one scale.
   const columns = (row: Row) => Math.max(4, ...row.entries.map(e => e.shape.frets.to - e.shape.frets.from + 1));
 
-  /** The chord tone's name, spelled from the root; a plain sharp or flat if that would need a double accidental. */
-  const noteName = (quality: ChordQuality, toneIndex: number) => spellChordTone(root, quality.tones[toneIndex])
-    ?? spell(spelledPitchClass(root) + quality.tones[toneIndex].semitones, root.accidental === 'b' ? 'b' : '#');
+  // Chord tones keep the letter of their degree, with two signs when needed: the bb7 of C is B♭♭, not A.
+  const toneName = (quality: ChordQuality, toneIndex: number, full = false) => {
+    const { letter, shift } = spellChordToneExact(root, quality.tones[toneIndex]);
+    const sign = accidentalSigns(shift);
+    if (full && settings.notation === 'both') return `${letter}${sign} / ${noteLabel(letter, 'solfege', lang)}${sign}`;
+    const format = full ? settings.notation : settings.notation === 'solfege' ? 'solfege' : 'letter';
+    return `${noteLabel(letter, format, lang)}${sign}`;
+  };
   const label = (e: Entry, d: HandoutDot) => labels === 'degrees' ? d.degree
-    : labels === 'notes' ? copy.shortSpelled(noteName(e.quality, d.toneIndex)) : undefined;
+    : labels === 'notes' ? toneName(e.quality, d.toneIndex) : undefined;
   const diagramDots = (e: Entry): DiagramDot[] => e.shape.dots.map(d => ({ position: d.position, label: label(e, d), root: d.toneIndex === 0 }));
   const rootDot = (e: Entry) => e.shape.dots.find(d => d.toneIndex === 0 && d.position.string === e.shape.rootString)!;
   const where = (e: Entry) => {
@@ -106,15 +119,33 @@ export function ShapeSheet({ kind, root, labels, onRoot, onLabels }: Props) {
     : (d.toneIndex === 0 ? 'root' : 'plain');
   const describe = (e: Entry) => [e.chord ? '' : e.title, where(e)].filter(Boolean).join(' · ');
 
-  const select = (e: Entry) => {
+  /** Every dot in words, for screen readers: string, fret, note and degree. */
+  const spoken = (e: Entry) => `${e.symbol}: ${e.shape.dots.map(d =>
+    `${copy.where(d.position)}, ${toneName(e.quality, d.toneIndex)} (${d.degree})`).join('; ')}`;
+
+  /** `keyboard`: chosen with Enter or Space, so focus follows the detail when it has to move. */
+  const select = (e: Entry, keyboard: boolean) => {
     setSelectedKey(e.key);
-    // In one column the detail is above the sheet; bring it into view.
-    if (!wide) detailRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    if (!sticky) reveal.current = { keyboard };
+  };
+  useEffect(() => {
+    const request = reveal.current;
+    reveal.current = null;
+    const detail = detailRef.current;
+    if (!request || !detail) return;
+    const top = detail.getBoundingClientRect().top;
+    if (top >= 0 && top < window.innerHeight / 2) return;
+    detail.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    if (request.keyboard) headingRef.current?.focus({ preventScroll: true });
+  }, [selectedKey, reducedMotion]);
+  const backToCard = () => {
+    const card = cards.current.get(selected.key);
+    card?.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+    card?.focus({ preventScroll: true });
   };
 
   const pitches = selected.shape.dots.map(d => soundingMidi(d.position));
-  const chordTones = selected.quality.tones.map((tone, i) =>
-    `${copy.spelled(noteName(selected.quality, i))} (${i === 0 ? 'R' : tone.degree})`);
+  const formula = selected.quality.tones.map((tone, i) => `${toneName(selected.quality, i, true)} (${i === 0 ? 'R' : tone.degree})`);
 
   return (
     <div className="ref-sheet">
@@ -145,14 +176,17 @@ export function ShapeSheet({ kind, root, labels, onRoot, onLabels }: Props) {
       <section ref={detailRef} className="card ref-detail" aria-labelledby="ref-detail-title">
         <div className="ref-detail-info">
           <p className="label">{selectedRow.heading}</p>
-          <h2 id="ref-detail-title" className="ref-detail-title">
+          <h2 id="ref-detail-title" className="ref-detail-title" ref={headingRef} tabIndex={-1}>
             <span className="readout">{selected.symbol}</span>
             {!selected.chord && <>{' '}<span className="ref-detail-shape">{selected.title}</span></>}
           </h2>
           <p className="ref-detail-name">{selected.quality.name[lang]} · {where(selected)}</p>
           <dl className="ref-facts">
-            <div><dt>{t('reference.notesOf')}</dt><dd>{chordTones.join(' · ')}</dd></div>
-            <div><dt>{t('reference.order')}</dt><dd>{selected.shape.dots.map(d => d.degree).join(' → ')}</dd></div>
+            <div><dt>{t('reference.formula')}</dt><dd>{formula.join(' · ')}</dd></div>
+            <div>
+              <dt>{t('reference.order')}</dt>
+              <dd>{selected.shape.dots.map(d => `${toneName(selected.quality, d.toneIndex)} (${d.degree})`).join(' → ')}</dd>
+            </div>
           </dl>
           <div className="ref-listen">
             {selected.chord && <HearButton notes={pitches} spacing={0.03} label={t('reference.listenChord')} />}
@@ -161,18 +195,22 @@ export function ShapeSheet({ kind, root, labels, onRoot, onLabels }: Props) {
               spacing={selected.chord ? 0.3 : 0.2}
               label={t('reference.listenArpeggio')}
             />
+            {!sticky && (
+              <button type="button" className="btn btn-ghost sm ref-back" onClick={backToCard}>{t('reference.backToShape')}</button>
+            )}
           </div>
         </div>
         {compact ? (
-          <div className="ref-detail-box" role="img" aria-label={`${selected.symbol} · ${describe(selected)}`}>
+          <div className="ref-detail-box" role="img" aria-label={spoken(selected)}>
             <ChordDiagram dots={diagramDots(selected)} frets={selected.shape.frets} columns={columns(selectedRow)}
               barre={selected.shape.barre} fretLabel={n => t('reference.fretShort', { n })} />
           </div>
         ) : (
           <Fretboard
             markers={selected.shape.dots.map(d => ({ ...d.position, label: label(selected, d), tone: tone(d) }))}
+            barres={selected.shape.barre && [selected.shape.barre]}
             showFretNumbers
-            label={`${selected.symbol} · ${describe(selected)}`}
+            label={spoken(selected)}
           />
         )}
       </section>
@@ -189,7 +227,8 @@ export function ShapeSheet({ kind, root, labels, onRoot, onLabels }: Props) {
             <div className="ref-cards">
               {row.entries.map(e => (
                 <button key={e.key} type="button" className="ref-card" aria-pressed={e === selected}
-                  aria-label={`${e.symbol}, ${describe(e)}`} onClick={() => select(e)}>
+                  ref={el => { if (el) cards.current.set(e.key, el); else cards.current.delete(e.key); }}
+                  aria-label={`${e.symbol}, ${describe(e)}`} onClick={event => select(e, event.detail === 0)}>
                   <span className="ref-card-title">{e.title}</span>
                   <ChordDiagram dots={diagramDots(e)} frets={e.shape.frets} columns={columns(row)} barre={e.shape.barre}
                     fretLabel={n => t('reference.fretShort', { n })} />
