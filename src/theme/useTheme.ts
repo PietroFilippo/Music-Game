@@ -9,7 +9,8 @@ export const SYSTEM_LIGHT = '(prefers-color-scheme: light)';
 
 /**
  * Applies the theme in the settings to the page, follows the system's light
- * or dark mode live under System, and caches the result for index.html.
+ * or dark mode live under System, and caches the result for index.html with
+ * the settings it was derived from.
  */
 export function useTheme({ appearance, theme, customTheme }: Pick<Settings, 'appearance' | 'theme' | 'customTheme'>) {
   const systemLight = useMediaQuery(SYSTEM_LIGHT);
@@ -20,7 +21,7 @@ export function useTheme({ appearance, theme, customTheme }: Pick<Settings, 'app
     const custom = { canvas, accent };
     applyPalette(themePalette(theme, effective, custom), effective, theme);
     writePaletteCache({
-      appearance, theme,
+      appearance, theme, custom,
       light: themePalette(theme, 'light', custom),
       dark: themePalette(theme, 'dark', custom),
     });

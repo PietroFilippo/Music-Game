@@ -23,7 +23,7 @@
   --line: #2d332e;
   --line-strong: #3a423b;
   --outline: #5a655d;
-  --fret: #626e66;
+  --fret: #727e76;
   --staff-line: #7c867e;
   /* Accent: selection, correct, the highlighted note. */
   --accent: #7fe0b4;
@@ -34,6 +34,8 @@
   --focus: #9cf0cc;
   --hero: #1f3a2f;
   --hero-line: #2f5c4c;
+  /* The tuner's in-tune zone, quiet enough for the needle to read on it. */
+  --zone: #4e7160;
   /* Wrong; the root marker on the neck and chord diagrams; warnings (due for
      review, low scores, off pitch). */
   --danger: #f08a7e;
@@ -96,19 +98,20 @@
     --line: #dae0dc;
     --line-strong: #cad2cd;
     --outline: #929b95;
-    --fret: #88908b;
+    --fret: #7c847f;
     --staff-line: #6f7672;
-    --accent: #007650;
-    --accent-strong: #006644;
-    --accent-hover: #005639;
-    --accent-soft: rgba(0, 118, 80, 0.12);
+    --accent: #006f4b;
+    --accent-strong: #005f40;
+    --accent-hover: #005035;
+    --accent-soft: rgba(0, 111, 75, 0.12);
     --on-accent: #fbfefd;
-    --focus: #006c49;
+    --focus: #006644;
     --hero: #d6f4e4;
     --hero-line: #9ccab2;
-    --danger: #bc3830;
-    --danger-soft: rgba(188, 56, 48, 0.1);
-    --danger-line: #d89792;
+    --zone: #a4ccbf;
+    --danger: #b6322c;
+    --danger-soft: rgba(182, 50, 44, 0.1);
+    --danger-line: #d49490;
     --root: #966a00;
     --warn: #875f00;
     --key-white: #fdfcf9;

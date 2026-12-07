@@ -9,7 +9,7 @@
 // docs/design/DESKTOP.md).
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -27,6 +27,9 @@ const TRAY: &str = "tray";
 const RELEASE_AFTER: Duration = Duration::from_secs(5 * 60);
 /// How long the one-time "keeps running in the tray" note shows before hiding.
 const HINT_FOR: Duration = Duration::from_millis(2200);
+/// The longest a new window waits, hidden, for the page to say it has painted
+/// with its theme; after that it shows anyway, so a broken page still opens.
+const SHOW_FALLBACK: Duration = Duration::from_millis(1500);
 /// How often the tray checks whether the taskbar switched between dark and light.
 const THEME_CHECK: Duration = Duration::from_secs(15);
 /// Added by the autostart entry, so starting with Windows stays in the tray.
@@ -74,6 +77,8 @@ struct Shell {
   shown: AtomicU64,
   /// Where a newly built window should open; the app takes it once loaded.
   pending_route: Mutex<Option<String>>,
+  /// A newly built window is hidden until its page has painted (or SHOW_FALLBACK).
+  awaiting_paint: AtomicBool,
   tray: Mutex<TrayState>,
   /// The tray icon in use, as (light taskbar, size in pixels).
   tray_icon: Mutex<Option<(bool, u32)>>,
@@ -107,6 +112,13 @@ fn save_tray_state<R: Runtime>(app: &AppHandle<R>, state: &TrayState) {
 fn show_main<R: Runtime>(app: &AppHandle<R>, route: Option<&str>) {
   let shell = app.state::<Shell>();
   shell.shown.fetch_add(1, Ordering::SeqCst);
+  if shell.awaiting_paint.load(Ordering::SeqCst) && app.get_webview_window(MAIN).is_some() {
+    // Still loading: it shows by itself in a moment, and opens the newest route.
+    if let Some(route) = route {
+      *shell.pending_route.lock().unwrap() = Some(route.to_string());
+    }
+    return;
+  }
   if let Some(window) = app.get_webview_window(MAIN) {
     let _ = window.emit("shell-hidden", false);
     let _ = window.unminimize();
@@ -126,12 +138,29 @@ fn show_main<R: Runtime>(app: &AppHandle<R>, route: Option<&str>) {
 fn build_main<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
   let config = app.config().app.windows.iter().find(|w| w.label == MAIN)
     .expect("tauri.conf.json defines the main window").clone();
-  // The window starts hidden so it appears at its saved size and position.
+  // The window starts hidden so it appears at its saved size and position, and
+  // only once the page has painted in the player's theme (window_ready), so it
+  // never flashes the stock background first.
   let window = WebviewWindowBuilder::from_config(app, &config)?.build()?;
   let _ = window.restore_state(saved_state());
-  window.show()?;
-  window.set_focus()?;
+  app.state::<Shell>().awaiting_paint.store(true, Ordering::SeqCst);
+  let handle = app.clone();
+  tauri::async_runtime::spawn(async move {
+    tokio::time::sleep(SHOW_FALLBACK).await;
+    reveal_main(&handle);
+  });
   Ok(window)
+}
+
+/// Shows a newly built window, once: when its page is ready or at SHOW_FALLBACK.
+fn reveal_main<R: Runtime>(app: &AppHandle<R>) {
+  if !app.state::<Shell>().awaiting_paint.swap(false, Ordering::SeqCst) {
+    return;
+  }
+  if let Some(window) = app.get_webview_window(MAIN) {
+    let _ = window.show();
+    let _ = window.set_focus();
+  }
 }
 
 /// Hides the window to the tray and releases it if it stays hidden.
@@ -272,6 +301,12 @@ fn set_autostart<R: Runtime>(app: &AppHandle<R>, enabled: bool) -> Result<(), St
   result.map_err(|e| e.to_string())
 }
 
+/// The page has painted with its theme: a newly built window can show.
+#[tauri::command]
+fn window_ready<R: Runtime>(app: AppHandle<R>) {
+  reveal_main(&app);
+}
+
 /// The route a newly built window should open, if the tray asked for one.
 #[tauri::command]
 fn take_pending_route(shell: tauri::State<'_, Shell>) -> Option<String> {
@@ -320,7 +355,7 @@ pub fn run() {
     .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![MINIMIZED_ARG])))
     .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(saved_state()).build())
     .manage(Shell::default())
-    .invoke_handler(tauri::generate_handler![take_pending_route, set_tray_state, autostart_enabled, set_autostart_enabled])
+    .invoke_handler(tauri::generate_handler![window_ready, take_pending_route, set_tray_state, autostart_enabled, set_autostart_enabled])
     .setup(|app| {
       let handle = app.handle();
       *handle.state::<Shell>().tray.lock().unwrap() = load_tray_state(handle);

@@ -1,21 +1,23 @@
 // Puts a palette on the page: one custom property per role on <html>, plus
 // `color-scheme`, `data-appearance`, `data-theme` and <meta name="theme-color">.
-// It also caches both appearances of the current theme, which the inline
-// script in index.html applies before the app loads, so the page never shows
-// the wrong theme first.
+// It also caches both appearances of the current theme, with the settings
+// they were derived from; the inline script in index.html applies the cache
+// before the app loads only when those settings are still the saved ones.
 import { readStored, writeStored } from '../store/storage';
 import { HEX } from './color';
-import { ROLES, type Appearance, type Palette } from './palette';
-import type { AppearancePreference, ThemeId } from './themes';
+import { APPEARANCES, isPalette, ROLES, type Appearance, type Palette, type Seeds } from './palette';
+import { APPEARANCE_PREFERENCES, THEME_IDS, type AppearancePreference, type ThemeId } from './themes';
 
 export const PALETTE_KEY = 'musicgame.palette';
-export const PALETTE_CACHE_VERSION = 1;
+export const PALETTE_CACHE_VERSION = 2;
 
-/** What index.html reads: the preference and the palette for either appearance. */
+/** What index.html reads: the settings it belongs to and the palette for either appearance. */
 export interface PaletteCache {
   v: typeof PALETTE_CACHE_VERSION;
   appearance: AppearancePreference;
   theme: ThemeId;
+  /** The custom seeds when the cache was written; compared only for the Custom theme. */
+  custom: Seeds;
   light: Palette;
   dark: Palette;
 }
@@ -31,7 +33,12 @@ export function subscribePalette(listener: () => void): () => void {
 }
 export const paletteVersion = () => version;
 
-export function applyPalette(palette: Palette, appearance: Appearance, theme: ThemeId, root = document.documentElement) {
+/**
+ * Writes a palette on the page. Only the palette roles are written, and only
+ * when every one holds a colour value; anything else leaves the page as it was.
+ */
+export function applyPalette(palette: Palette, appearance: Appearance, theme: ThemeId, root = document.documentElement): boolean {
+  if (!isPalette(palette) || !APPEARANCES.includes(appearance) || !THEME_IDS.includes(theme)) return false;
   for (const role of ROLES) root.style.setProperty(`--${role}`, palette[role]);
   root.style.colorScheme = appearance;
   root.dataset.appearance = appearance;
@@ -39,19 +46,19 @@ export function applyPalette(palette: Palette, appearance: Appearance, theme: Th
   document.querySelectorAll('meta[name="theme-color"]').forEach(meta => meta.setAttribute('content', palette.bg));
   version += 1;
   listeners.forEach(listener => listener());
+  return true;
 }
 
 export function writePaletteCache(cache: Omit<PaletteCache, 'v'>) {
   writeStored(PALETTE_KEY, { v: PALETTE_CACHE_VERSION, ...cache });
 }
 
-const validPalette = (p: unknown): p is Palette => !!p && typeof p === 'object'
-  && ROLES.every(role => typeof (p as Record<string, unknown>)[role] === 'string');
-
-/** The cached palettes, or null when there are none or they are from another version. */
+/** The cached palettes, or null unless every field is one the app writes. */
 export function readPaletteCache(): PaletteCache | null {
   const c = readStored(PALETTE_KEY) as Partial<PaletteCache> | undefined;
-  if (!c || c.v !== PALETTE_CACHE_VERSION || !validPalette(c.light) || !validPalette(c.dark)) return null;
-  if (!HEX.test(c.light.bg) || !HEX.test(c.dark.bg)) return null;
+  if (!c || typeof c !== 'object' || c.v !== PALETTE_CACHE_VERSION) return null;
+  if (!THEME_IDS.includes(c.theme as ThemeId) || !APPEARANCE_PREFERENCES.includes(c.appearance as AppearancePreference)) return null;
+  if (!c.custom || !HEX.test(c.custom.canvas) || !HEX.test(c.custom.accent)) return null;
+  if (!isPalette(c.light) || !isPalette(c.dark)) return null;
   return c as PaletteCache;
 }

@@ -29,7 +29,7 @@ const COPY: Record<Language, StepCopy[]> = {
     {
       title: 'Linha, espaço, linha, espaço…',
       text: 'Cada nota ocupa uma linha ou um espaço. Subindo a pauta, as posições sempre se alternam: linha, espaço, linha, espaço… Cada passo leva à nota vizinha.',
-      caption: 'Notas nas linhas destacadas em verde.',
+      caption: 'Notas nas linhas destacadas.',
     },
     {
       title: 'O ponto de referência',
@@ -56,7 +56,7 @@ const COPY: Record<Language, StepCopy[]> = {
     {
       title: 'Line, space, line, space…',
       text: 'Every note sits on a line or in a space. Moving up the staff, positions always alternate: line, space, line, space… Each step is the neighboring note.',
-      caption: 'Notes on lines highlighted in green.',
+      caption: 'Notes on the highlighted lines.',
     },
     {
       title: 'The reference point',

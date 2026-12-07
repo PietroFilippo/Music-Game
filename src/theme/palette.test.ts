@@ -3,8 +3,8 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrast, deltaE, HEX, hueDistance, toOklch } from './color';
 import {
-  APPEARANCES, CHROMATIC, CONTRAST, derivePalette, distinct, MIN_DELTA_E, MIN_HUE_GAP, mirrorCanvas, ROLES,
-  type Appearance, type Palette,
+  ALPHA, APPEARANCES, CHROMATIC, contrastPairs, derivePalette, distinct, DISTINCT_PAIRS, MIN_DELTA_E, MIN_HUE_GAP,
+  mirrorCanvas, over, ROLES, type Appearance, type Palette,
 } from './palette';
 import { BUILT_IN_THEMES, customPalette, themePalette, type BuiltInThemeId } from './themes';
 
@@ -19,7 +19,14 @@ function random(seed: number) {
 }
 const next = random(20261207);
 const randomHex = () => `#${Math.floor(next() * 0x1000000).toString(16).padStart(6, '0')}`;
-const CUSTOM_SEEDS = Array.from({ length: 50 }, () => ({ canvas: randomHex(), accent: randomHex() }));
+const CUSTOM_SEEDS = [
+  ...Array.from({ length: 50 }, () => ({ canvas: randomHex(), accent: randomHex() })),
+  // Found in review: a dark raspberry accent made correct and wrong answers look alike.
+  { canvas: '#114246', accent: '#700536' },
+  // Accents on the reds, the amber and grey, and the extremes of the canvas.
+  { canvas: '#ffffff', accent: '#ff0000' }, { canvas: '#000000', accent: '#e0245e' },
+  { canvas: '#202020', accent: '#f2b84b' }, { canvas: '#f0f0f0', accent: '#808080' },
+];
 
 const BUILT_INS = Object.keys(BUILT_IN_THEMES) as BuiltInThemeId[];
 const CASES: [string, Appearance, Palette][] = [
@@ -27,24 +34,8 @@ const CASES: [string, Appearance, Palette][] = [
   ...CUSTOM_SEEDS.flatMap(s => APPEARANCES.map(a => [`custom ${s.canvas} ${s.accent}`, a, customPalette(s, a)] as [string, Appearance, Palette])),
 ];
 
-// Each rule: the role, what it is read against, and the minimum ratio.
-const RULES: [string, string[], number][] = [
-  ['fg', ['bg', 'surface', 'elevated'], CONTRAST.text],
-  ['fg-2', ['bg', 'surface'], CONTRAST.small],
-  ['muted', ['bg', 'surface'], CONTRAST.small],
-  ['on-accent', ['accent', 'accent-strong', 'accent-hover', 'root', 'danger'], CONTRAST.small],
-  ['danger', ['bg', 'surface'], CONTRAST.small],
-  // Used as text too: correct counts, "low" scores, the tuner's state line.
-  ['accent', ['bg', 'surface', 'elevated'], CONTRAST.small],
-  ['warn', ['bg', 'surface'], CONTRAST.small],
-  ['accent', ['bg'], CONTRAST.graphic],
-  ['focus', ['bg'], CONTRAST.graphic],
-  ['fret', ['bg', 'surface'], CONTRAST.graphic],
-  ['staff-line', ['bg', 'surface'], CONTRAST.graphic],
-  ['root', ['bg', 'surface'], CONTRAST.graphic],
-  ['key-ink', ['key-white'], CONTRAST.text],
-  ['key-edge', ['key-white'], CONTRAST.graphic],
-];
+// Every pair the app paints together (palette.ts), including tinted and hovered backgrounds.
+const PAIR_NAMES = contrastPairs(themePalette('mint', 'dark'), 'dark').map(pair => pair.what);
 
 // Today's palette, docs/design/REDESIGN.md section 4 (`--amber` is now `--root`).
 const MINT_DARK_BEFORE_THEMES: Partial<Palette> = {
@@ -98,26 +89,37 @@ describe('palette derivation', () => {
     }
   });
 
-  it.each(RULES)('keeps %s at its contrast against %j in every theme and appearance', (role, against, min) => {
-    const failures = CASES.flatMap(([name, appearance, p]) => against
-      .map(b => ({ b, ratio: contrast(p[role as keyof Palette], p[b as keyof Palette]) }))
-      .filter(({ ratio }) => ratio < min)
-      .map(({ b, ratio }) => `${name} ${appearance}: ${role} on ${b} ${ratio.toFixed(2)}`));
+  it.each(PAIR_NAMES)('keeps %s at its contrast in every theme and appearance', what => {
+    const failures = CASES.flatMap(([name, appearance, p]) => {
+      const pair = contrastPairs(p, appearance).find(x => x.what === what)!;
+      const ratio = contrast(pair.fg, pair.bg);
+      return ratio < pair.min ? [`${name} ${appearance}: ${pair.fg} on ${pair.bg} ${ratio.toFixed(2)} < ${pair.min}`] : [];
+    });
     expect(failures).toEqual([]);
   });
 
-  it(`keeps accent, root and wrong ${MIN_HUE_GAP}° and ΔE ${MIN_DELTA_E} apart`, () => {
-    const failures: string[] = [];
-    for (const [name, appearance, p] of CASES) {
-      const pairs: [keyof Palette, keyof Palette][] = [['accent', 'root'], ['accent', 'danger'], ['root', 'danger']];
-      for (const [a, b] of pairs) {
-        if (!distinct(p[a], p[b])) {
-          failures.push(`${name} ${appearance}: ${a} ${p[a]} / ${b} ${p[b]} ` +
-            `(${hueDistance(toOklch(p[a]).h, toOklch(p[b]).h).toFixed(0)}°, ΔE ${deltaE(p[a], p[b]).toFixed(3)})`);
-        }
-      }
+  it('checks the composites found in review', () => {
+    // Ember light: "Correct!" on its tinted verdict panel.
+    const ember = themePalette('ember', 'light');
+    expect(contrast(ember.accent, over(ember.bg, ember.accent, ALPHA.accentSoft.light))).toBeGreaterThanOrEqual(4.5);
+    for (const [, appearance, p] of CASES) {
+      // The tuner's in-tune needle on its zone; frets on a hovered chord card.
+      expect(contrast(p.accent, p.zone), `zone ${appearance}`).toBeGreaterThanOrEqual(3);
+      expect(contrast(p.fret, p['surface-hover']), `fret ${appearance}`).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it.each(DISTINCT_PAIRS)(`keeps %s and %s ${MIN_HUE_GAP}° and ΔE ${MIN_DELTA_E} apart`, (a, b) => {
+    const failures = CASES.filter(([, , p]) => !distinct(p[a], p[b])).map(([name, appearance, p]) =>
+      `${name} ${appearance}: ${a} ${p[a]} / ${b} ${p[b]} ` +
+      `(${hueDistance(toOklch(p[a]).h, toOklch(p[b]).h).toFixed(0)}°, ΔE ${deltaE(p[a], p[b]).toFixed(3)})`);
     expect(failures).toEqual([]);
+  });
+
+  it('keeps correct and wrong answers apart for the seeds found in review', () => {
+    const p = customPalette({ canvas: '#114246', accent: '#700536' }, 'light');
+    expect(distinct(p['accent-strong'], p.danger)).toBe(true);
+    expect(distinct(p.accent, p.danger)).toBe(true);
   });
 
   it('keeps the root and wrong clearly coloured, and wrong a red', () => {

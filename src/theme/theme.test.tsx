@@ -6,8 +6,10 @@ import { GuitarTab } from '../components/GuitarTab';
 import { SettingsSheet } from '../components/SettingsSheet';
 import { loadSettings, SettingsProvider } from '../SettingsContext';
 import { applyPalette, PALETTE_KEY, readPaletteCache, writePaletteCache } from './apply';
-import { ROLES, type Palette } from './palette';
-import { DEFAULT_CUSTOM, themePalette } from './themes';
+import { COLOR_VALUE, ROLES, type Palette } from './palette';
+import {
+  APPEARANCE_PREFERENCES, DEFAULT_CUSTOM, THEME_IDS, themePalette, type AppearancePreference, type ThemeId,
+} from './themes';
 
 const root = document.documentElement;
 const cssVar = (role: string) => root.style.getPropertyValue(`--${role}`);
@@ -180,29 +182,47 @@ describe('first paint (index.html)', () => {
   const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
   const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
   const runFirstPaint = () => new Function(script)();
+  const meta = () => document.querySelector('meta[name="theme-color"]')!.getAttribute('content');
+  /** Saves settings, and the cache the app would write for them. */
+  const save = (theme: ThemeId, appearance: AppearancePreference, custom = DEFAULT_CUSTOM) => {
+    localStorage.setItem('musicgame.settings', JSON.stringify({ theme, appearance, customTheme: custom }));
+    writePaletteCache({
+      theme, appearance, custom,
+      light: themePalette(theme, 'light', custom), dark: themePalette(theme, 'dark', custom),
+    });
+  };
 
-  it('caches both appearances whenever the theme is applied', () => {
+  it("keeps its lists equal to the app's", () => {
+    const list = (name: string) => script.match(new RegExp(`var ${name} = ([^\\n]+);\\n`))![1];
+    expect(new Function(`return ${list('ROLES')}`)()).toEqual([...ROLES]);
+    expect(new Function(`return ${list('THEMES')}`)()).toEqual([...THEME_IDS]);
+    expect(new Function(`return ${list('PREFERENCES')}`)()).toEqual([...APPEARANCE_PREFERENCES]);
+    expect(new Function(`return ${list('CUSTOM')}`)()).toEqual(DEFAULT_CUSTOM);
+    expect(list('VALUE')).toBe(`/${COLOR_VALUE.source}/i`);
+  });
+
+  it('caches both appearances, with the settings they belong to, whenever the theme is applied', () => {
     systemScheme(false);
     openSettings({ theme: 'ember', appearance: 'system' });
     expect(readPaletteCache()).toEqual({
-      v: 1, appearance: 'system', theme: 'ember',
+      v: 2, appearance: 'system', theme: 'ember', custom: DEFAULT_CUSTOM,
       light: themePalette('ember', 'light'), dark: themePalette('ember', 'dark'),
     });
   });
 
   it('applies the cached palette for the saved appearance before the app loads', () => {
-    writePaletteCache({ appearance: 'light', theme: 'iris', light: themePalette('iris', 'light'), dark: themePalette('iris', 'dark') });
+    save('iris', 'light');
     runFirstPaint();
     expect(appliedPalette()).toEqual(themePalette('iris', 'light'));
     expect(root.dataset.appearance).toBe('light');
     expect(root.dataset.theme).toBe('iris');
     expect(root.style.colorScheme).toBe('light');
-    expect(document.querySelector('meta[name="theme-color"]')!.getAttribute('content')).toBe(themePalette('iris', 'light').bg);
+    expect(meta()).toBe(themePalette('iris', 'light').bg);
   });
 
   it("uses the system's appearance under System", () => {
     systemScheme(true);
-    writePaletteCache({ appearance: 'system', theme: 'ocean', light: themePalette('ocean', 'light'), dark: themePalette('ocean', 'dark') });
+    save('ocean', 'system');
     runFirstPaint();
     expect(appliedPalette()).toEqual(themePalette('ocean', 'light'));
     reset();
@@ -211,14 +231,80 @@ describe('first paint (index.html)', () => {
     expect(appliedPalette()).toEqual(themePalette('ocean', 'dark'));
   });
 
-  it('leaves the page to base.css without a usable cache', () => {
+  it('applies a custom palette only for the saved seeds, read like the settings loader reads them', () => {
+    const seeds = { canvas: '#202a40', accent: '#ff6699' };
+    save('custom', 'dark', seeds);
+    localStorage.setItem('musicgame.settings', JSON.stringify({ theme: 'custom', appearance: 'dark', customTheme: { canvas: '#202A40', accent: '#FF6699' } }));
+    runFirstPaint();
+    expect(appliedPalette()).toEqual(themePalette('custom', 'dark', seeds));
+    reset();
+    localStorage.setItem('musicgame.settings', JSON.stringify({ theme: 'custom', appearance: 'dark', customTheme: { ...seeds, accent: '#00ff00' } }));
     runFirstPaint();
     expect(root.getAttribute('style')).toBeNull();
-    localStorage.setItem(PALETTE_KEY, '{"v": 99}');
+    // Missing seeds are the defaults, as in loadSettings.
+    save('custom', 'dark');
+    localStorage.setItem('musicgame.settings', JSON.stringify({ theme: 'custom', appearance: 'dark' }));
+    runFirstPaint();
+    expect(appliedPalette()).toEqual(themePalette('custom', 'dark', loadSettings().customTheme));
+  });
+
+  it('leaves the page to base.css when the cache does not match the saved settings', () => {
+    // The palette write failed and the settings write did not: Ember is saved, Mint cached.
+    save('mint', 'dark');
+    localStorage.setItem('musicgame.settings', JSON.stringify({ theme: 'ember', appearance: 'dark' }));
     runFirstPaint();
     expect(root.getAttribute('style')).toBeNull();
+    expect(meta()).toBe('#000000');
+    localStorage.setItem('musicgame.settings', JSON.stringify({ theme: 'mint', appearance: 'light' }));
+    runFirstPaint();
+    expect(root.getAttribute('style')).toBeNull();
+    // Without saved settings, the cache must be for the defaults (Mint, System).
+    localStorage.removeItem('musicgame.settings');
+    runFirstPaint();
+    expect(root.getAttribute('style')).toBeNull();
+    save('mint', 'system');
+    localStorage.removeItem('musicgame.settings');
+    runFirstPaint();
+    expect(appliedPalette()).toEqual(themePalette('mint', 'dark'));
+  });
+
+  it('writes nothing from a malformed cache', () => {
+    save('ocean', 'dark');
+    const good = JSON.parse(localStorage.getItem(PALETTE_KEY)!);
+    const tries: unknown[] = [
+      { ...good, v: 1 },
+      { ...good, dark: { bg: '#000000', gutter: '123px' } },
+      { ...good, dark: { ...good.dark, gutter: '123px', bg: undefined } },
+      { ...good, dark: { ...good.dark, fg: 'red; display: none' } },
+      { ...good, dark: { ...good.dark, bg: 'rgba(0, 0, 0, 0.5)' } },
+      { ...good, dark: 'nope' },
+      { ...good, theme: 'neon' },
+      'not an object',
+    ];
+    for (const cache of tries) {
+      localStorage.setItem(PALETTE_KEY, JSON.stringify(cache));
+      runFirstPaint();
+      const label = JSON.stringify(cache).slice(0, 60);
+      expect(root.getAttribute('style'), label).toBeNull();
+      expect(meta(), label).toBe('#000000');
+      expect(root.hasAttribute('data-theme'), label).toBe(false);
+      expect(readPaletteCache(), label).toBeNull();
+    }
     localStorage.setItem(PALETTE_KEY, 'not json');
     expect(() => runFirstPaint()).not.toThrow();
-    expect(readPaletteCache()).toBeNull();
+    expect(root.getAttribute('style')).toBeNull();
+    // A good cache with an extra entry applies the colour roles only.
+    localStorage.setItem(PALETTE_KEY, JSON.stringify({ ...good, dark: { ...good.dark, gutter: '123px' } }));
+    runFirstPaint();
+    expect(cssVar('bg')).toBe(themePalette('ocean', 'dark').bg);
+    expect(cssVar('gutter')).toBe('');
+  });
+
+  it('never writes an invalid palette from the app either', () => {
+    expect(applyPalette({ ...themePalette('mint', 'dark'), fg: 'url(x)' }, 'dark', 'mint')).toBe(false);
+    expect(root.getAttribute('style')).toBeNull();
+    expect(applyPalette(themePalette('mint', 'dark'), 'sepia' as 'dark', 'mint')).toBe(false);
+    expect(applyPalette({ ...themePalette('mint', 'dark'), gutter: '1px' } as Palette, 'dark', 'mint')).toBe(true);
+    expect(cssVar('gutter')).toBe('');
   });
 });

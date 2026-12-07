@@ -8,25 +8,49 @@
     <meta name="theme-color" media="not (prefers-color-scheme: light)" content="#151816" />
     <title>Music Games</title>
     <script>
-      // Paints the last theme before the app loads, so a light theme never
-      // flashes dark (or the other way round). src/theme/apply.ts writes this
-      // cache; without one, src/styles/base.css shows Mint in the system's mode.
+      // Paints the saved theme before the app loads. src/theme/apply.ts caches
+      // the palette with the settings it was derived from; it is used only when
+      // those are still the saved settings and every value is a known colour
+      // role, and nothing is written otherwise: src/styles/base.css then shows
+      // Mint in the system's mode until the app applies the theme.
+      // src/theme/theme.test.tsx keeps these lists equal to the app's.
       (function () {
         try {
-          var cache = JSON.parse(localStorage.getItem('musicgame.palette'));
-          if (!cache || cache.v !== 1) return;
-          var appearance = cache.appearance;
-          if (appearance !== 'light' && appearance !== 'dark') {
-            appearance = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          var ROLES = 'bg bg-sunken surface surface-hover elevated elevated-hover fg fg-2 muted line line-strong outline fret staff-line accent accent-strong accent-hover accent-soft on-accent focus hero hero-line zone danger danger-soft danger-line root warn key-white key-black key-ink key-edge scrim shadow'.split(' ');
+          var THEMES = ['mint', 'ocean', 'ember', 'iris', 'graphite', 'custom'];
+          var PREFERENCES = ['system', 'light', 'dark'];
+          var CUSTOM = { canvas: '#151816', accent: '#7fe0b4' };
+          var VALUE = /^(#[0-9a-f]{6}|rgba\(\d{1,3}, \d{1,3}, \d{1,3}, (0|1|0?\.\d+)\))$/i;
+          var HEX = /^#[0-9a-f]{6}$/i;
+          var store = window.localStorage;
+          var cache = JSON.parse(store.getItem('musicgame.palette'));
+          if (!cache || typeof cache !== 'object' || cache.v !== 2) return;
+          // The saved settings, read the way loadSettings reads them.
+          var saved = JSON.parse(store.getItem('musicgame.settings'));
+          if (!saved || typeof saved !== 'object') saved = {};
+          var theme = THEMES.indexOf(saved.theme) >= 0 ? saved.theme : 'mint';
+          var preference = PREFERENCES.indexOf(saved.appearance) >= 0 ? saved.appearance : 'system';
+          if (cache.theme !== theme || cache.appearance !== preference) return;
+          if (theme === 'custom') {
+            var seeds = saved.customTheme && typeof saved.customTheme === 'object' ? saved.customTheme : {};
+            var canvas = HEX.test(seeds.canvas) ? seeds.canvas.toLowerCase() : CUSTOM.canvas;
+            var accent = HEX.test(seeds.accent) ? seeds.accent.toLowerCase() : CUSTOM.accent;
+            if (!cache.custom || cache.custom.canvas !== canvas || cache.custom.accent !== accent) return;
           }
+          var appearance = preference !== 'system' ? preference
+            : window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
           var palette = cache[appearance];
+          if (!palette || typeof palette !== 'object' || typeof palette.bg !== 'string' || !HEX.test(palette.bg)) return;
+          for (var i = 0; i < ROLES.length; i++) {
+            if (typeof palette[ROLES[i]] !== 'string' || !VALUE.test(palette[ROLES[i]])) return;
+          }
           var root = document.documentElement;
-          for (var role in palette) root.style.setProperty('--' + role, palette[role]);
+          for (i = 0; i < ROLES.length; i++) root.style.setProperty('--' + ROLES[i], palette[ROLES[i]]);
           root.style.colorScheme = appearance;
           root.setAttribute('data-appearance', appearance);
-          root.setAttribute('data-theme', cache.theme);
+          root.setAttribute('data-theme', theme);
           var metas = document.querySelectorAll('meta[name="theme-color"]');
-          for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', palette.bg);
+          for (i = 0; i < metas.length; i++) metas[i].setAttribute('content', palette.bg);
         } catch (e) { /* No cache or no storage: base.css applies. */ }
       })();
     </script>
