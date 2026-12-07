@@ -116,7 +116,7 @@ describe('reference', () => {
     expect(screen.getByText('C (R) → E♭ (♭3) → B♭ (♭7) → C (R)')).toBeDefined();
     // The neck draws the handout's barre, and its name lists every dot.
     expect(document.querySelectorAll('svg.fretboard rect[rx="5"]')).toHaveLength(1);
-    expect(screen.getByRole('img', { name: 'Cm7: string 5, fret 3, C (R); string 4, fret 1, E♭ (♭3); string 3, fret 3, B♭ (♭7); string 2, fret 1, C (R)' })).toBeDefined();
+    expect(screen.getByRole('img', { name: 'Cm7: string 5, fret 3, C (R); string 4, fret 1, E♭ (♭3); string 3, fret 3, B♭ (♭7); string 2, fret 1, C (R); barre at fret 1, strings 4 to 2' })).toBeDefined();
     fireEvent.click(within(screen.getByRole('group', { name: 'Label with' })).getByRole('button', { name: 'Notes' }));
     fireEvent.click(screen.getByRole('button', { name: 'C°7, root on string 6, fret 8' }));
     expect([...document.querySelectorAll('.ref-card[aria-pressed="true"] svg text')].map(n => n.textContent)).toContain('B♭♭');

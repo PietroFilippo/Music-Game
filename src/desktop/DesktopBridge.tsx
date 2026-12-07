@@ -44,9 +44,16 @@ export function DesktopBridge({ onNavigate, screen, busy }: {
     let frame = 0;
     let timer = 0;
     const unlisten: (() => void)[] = [];
+    // The shell sends "navigate" only after it has answered window_ready, so a
+    // route arriving that way is newer than the answer, which may still be on its way.
+    let followedTray = false;
     void (async () => {
       const stop = await Promise.all([
-        listenShell<unknown>('navigate', route => { if (isRoute(route)) navigate.current(route); }),
+        listenShell<unknown>('navigate', route => {
+          if (!isRoute(route)) return;
+          followedTray = true;
+          navigate.current(route);
+        }),
         listenShell<boolean>('shell-hidden', hidden => setShellHidden(hidden === true)),
       ]);
       unlisten.push(...stop);
@@ -60,7 +67,7 @@ export function DesktopBridge({ onNavigate, screen, busy }: {
       try {
         route = await invokeShell<string | null>('window_ready');
       } catch { /* A shell without the command shows the window itself. */ }
-      if (!disposed && isRoute(route)) navigate.current(route);
+      if (!disposed && !followedTray && isRoute(route)) navigate.current(route);
     })();
     return () => {
       disposed = true;

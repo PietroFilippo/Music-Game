@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  allAttempts, dueItems, getAttempts, hasAnyHistory, historyChecked, newerRecord, nextDueAt, parseAttempts, recordAttempt,
+  allAttempts, dueItems, getAttempts, hasAnyHistory, historyChecked, importReplaces, nextDueAt, parseAttempts, recordAttempt,
   resetAttempts, setAskedTest, type ItemRecord,
 } from '../store/attempts';
 import { buildExport, checkImport, PROGRESS_CHANGED } from '../store/transfer';
@@ -109,13 +109,32 @@ describe('stored question IDs, dates and averages', () => {
     expect(Object.getPrototypeOf(parseAttempts(JSON.parse(file).attempts)[TOPIC as never])).toBe(Object.prototype);
   });
 
-  it('compares answer times as instants; unreadable or far-future dates count as oldest', () => {
-    const fresh = record({ lastSeen: new Date().toISOString(), seen: 1 });
-    expect(newerRecord(record({ lastSeen: 'not-a-date', seen: 9 }), fresh)).toBe(fresh);
-    expect(newerRecord(record({ lastSeen: '9999', seen: 9 }), fresh)).toBe(fresh);
-    const second = record({ lastSeen: '2026-12-07T10:00:00.000Z', seen: 1 });
-    expect(newerRecord(record({ lastSeen: '2026-12-07T09:00:00Z', seen: 9 }), second)).toBe(second);
-    expect(newerRecord(record({ lastSeen: '2026-12-07T10:00:00Z', seen: 9 }), second).seen).toBe(9);
+  it('replaces a stored record only with one that is clearly later', () => {
+    const at = (ms: number) => new Date(ms).toISOString();
+    const now = Date.now();
+    const stored = record({ lastSeen: at(now), seen: 5 });
+    // More than two days apart: the later one wins, whatever the counts.
+    expect(importReplaces(stored, record({ lastSeen: at(now + 3 * 86_400_000), seen: 1 }))).toBe(true);
+    expect(importReplaces(stored, record({ lastSeen: at(now - 3 * 86_400_000), seen: 9 }))).toBe(false);
+    // Within two days either clock may be off: more answers win, a tie keeps the stored record.
+    expect(importReplaces(stored, record({ lastSeen: at(now + 86_400_000), seen: 4 }))).toBe(false);
+    expect(importReplaces(stored, record({ lastSeen: at(now - 86_400_000), seen: 6 }))).toBe(true);
+    expect(importReplaces(stored, record({ lastSeen: at(now + 3600_000), seen: 5 }))).toBe(false);
+    // Dates that are not a full ISO date and time are unreadable: they never win, and always lose.
+    expect(importReplaces(stored, record({ lastSeen: '9999', seen: 99 }))).toBe(false);
+    expect(importReplaces(record({ lastSeen: 'not-a-date', seen: 99 }), stored)).toBe(true);
+    expect(importReplaces(stored, record({ lastSeen: '2026-12-07T10:00+03:00', seen: 1 }))).toBe(false);
+  });
+
+  it('keeps newer history after a clock that ran fast was corrected', () => {
+    // Fourteen answers saved while the clock was two days fast; the backup is from before.
+    const fast = new Date(Date.now() + 2 * 86_400_000).toISOString();
+    localStorage.setItem('musicgame.attempts', JSON.stringify({ [TOPIC]: { [KEPT]: record({ seen: 14, correct: 10, lastSeen: fast }) } }));
+    const backup = record({ seen: 4, correct: 2, lastSeen: new Date(Date.now() - 3 * 86_400_000).toISOString() });
+    const check = checkImport(JSON.stringify({ ...buildExport('en'), attempts: { [TOPIC]: { [KEPT]: backup } } }));
+    expect(check.ok && check.answers).toBe(0);
+    if (check.ok) check.apply();
+    expect(getAttempts(TOPIC)[KEPT].seen).toBe(14);
   });
 
   it('keeps a finite average answer time, however large the stored one', () => {

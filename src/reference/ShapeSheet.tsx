@@ -122,8 +122,13 @@ export function ShapeSheet({ kind, root, labels, onRoot, onLabels }: Props) {
   const describe = (e: Entry) => [e.chord ? '' : e.title, where(e)].filter(Boolean).join(' · ');
 
   /** Every dot in words, for screen readers: string, fret, note and degree. */
-  const spoken = (e: Entry) => `${e.symbol}: ${e.shape.dots.map(d =>
-    `${copy.where(d.position)}, ${toneName(e.quality, d.toneIndex)} (${d.degree})`).join('; ')}`;
+  const spoken = (e: Entry) => {
+    const dots = e.shape.dots.map(d => `${copy.where(d.position)}, ${toneName(e.quality, d.toneIndex)} (${d.degree})`);
+    const barre = e.shape.barre && t('reference.barre', {
+      fret: e.shape.barre.fret, from: e.shape.barre.strings[0] + 1, to: e.shape.barre.strings[1] + 1,
+    });
+    return `${e.symbol}: ${[...dots, ...(barre ? [barre] : [])].join('; ')}`;
+  };
 
   /** `keyboard`: chosen with Enter or Space, so focus follows the detail when it has to move. */
   const select = (e: Entry, keyboard: boolean) => {

@@ -235,6 +235,6 @@ All four modules are playable: 25 lesson/quiz pairs in Portuguese and English.
 
 Review weak spots (Leitner-scheduled, per module) and Review these N are implemented, and fretboard feedback can play its answer. Answering by playing into the microphone waits for the tuner to be tested on real guitars, and an accuracy map grouped by note is still open; see the [roadmap](docs/ROADMAP.md#practice-features-across-modules). A visible play-history view and progress export/sync are other possible extensions.
 
-The next step is testing with learners, on real guitars and on phones. The chord shapes are generated rather than taken from the teacher's handouts, so they should also be compared with those handouts.
+The next step is testing with learners, on real guitars and on phones. The chord shapes were compared with the teacher's handouts on 2026-12-07: Module 4 now quizzes the handout's seventh-chord voicings, and Reference draws both handouts; see the [roadmap](docs/ROADMAP.md#2026-12-07-reference-screen-and-the-handouts-compared).
 
 Rhythm examples use a quarter-note beat; the displayed beat counts are not universal across all meters. English rhythm names follow American terminology.

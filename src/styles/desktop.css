@@ -34,3 +34,9 @@
 @media (max-width: 480px) {
   .desktop .wordmark { font-size: 20px; }
 }
+/* Narrow windows: Home's wordmark and four icons need about 475 px besides the
+   148 px the buttons take, so below 560 px the caption buttons get a row of
+   their own above every bar instead of covering its buttons. */
+@container (max-width: 560px) {
+  .desktop .topbar { padding-top: 34px; padding-right: 10px; }
+}

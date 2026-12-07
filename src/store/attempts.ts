@@ -97,28 +97,34 @@ export function saveAllAttempts(all: AllItems): boolean {
   return writeStored(KEY, all);
 }
 
-/**
- * A record's last answer in epoch ms. An unreadable date, or one more than a
- * day in the future (a hand-edited "9999", say), counts as older than any real one.
- */
-const answeredAt = (r: ItemRecord) => {
+// A full ISO 8601 date and time with its offset, as toISOString writes it.
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/** A record's last answer in epoch ms (a UTC instant), or null when the date is not a full ISO date and time. */
+const answeredAt = (r: ItemRecord): number | null => {
+  if (!ISO_INSTANT.test(r.lastSeen)) return null;
   const ms = Date.parse(r.lastSeen);
-  return Number.isNaN(ms) || ms > Date.now() + 86_400_000 ? -Infinity : ms;
+  return Number.isNaN(ms) ? null : ms;
 };
 
+/** Two answers this close in time may be in either order: either device's clock may have been off. */
+const CLOCK_SKEW_MS = 2 * 86_400_000;
+
 /**
- * Which of two records of one question to keep when an import meets stored
- * history: the later answer, and on a tie the one with more answers, then more
- * correct ones. The choice depends only on the records.
+ * Whether an imported record of one question should replace the stored one.
+ * Only when it is clearly later. When the two are within two days of each
+ * other, the one with more answers wins and a tie keeps the stored record:
+ * a clock that ran fast and was then corrected must not let an older backup
+ * replace newer history. A record with an unreadable date never replaces a
+ * readable one, and is replaced by one.
  */
-export function newerRecord(a: ItemRecord, b: ItemRecord): ItemRecord {
-  const order = (r: ItemRecord) => [answeredAt(r), r.seen, r.correct, r.streak, r.box, r.avgMs, r.last] as const;
-  const x = order(a);
-  const y = order(b);
-  for (let i = 0; i < x.length; i++) {
-    if (x[i] !== y[i]) return x[i] > y[i] ? a : b;
-  }
-  return a;
+export function importReplaces(stored: ItemRecord, incoming: ItemRecord): boolean {
+  const before = answeredAt(stored);
+  const after = answeredAt(incoming);
+  if (after === null) return false;
+  if (before === null) return true;
+  if (Math.abs(after - before) > CLOCK_SKEW_MS) return after > before;
+  return incoming.seen > stored.seen;
 }
 
 // Answer history is one store that only answers, imports and Reset change.
@@ -148,8 +154,8 @@ export function setAskedTest(test: AskedTest | null, { fallback = false } = {}):
 
 /**
  * Adds imported answer history to this. For a question answered in both
- * places, the more recent record wins: adding counts together would count the
- * same answers twice when a file is imported again.
+ * places, one record is kept (see importReplaces): adding counts together
+ * would count the same answers twice when a file is imported again.
  */
 export function mergeAttempts(current: AllItems, incoming: AllItems): { merged: AllItems; changed: number } {
   const merged = { ...current } as Record<string, Record<string, ItemRecord>>;
@@ -157,7 +163,7 @@ export function mergeAttempts(current: AllItems, incoming: AllItems): { merged: 
   for (const [gameId, items] of Object.entries(incoming) as [GameId, Record<string, ItemRecord>][]) {
     const mine = { ...(hasOwn(current, gameId) ? current[gameId] : {}) } as Record<string, ItemRecord>;
     for (const [id, item] of Object.entries(items)) {
-      if (hasOwn(mine, id) && newerRecord(mine[id], item) === mine[id]) continue;
+      if (hasOwn(mine, id) && !importReplaces(mine[id], item)) continue;
       setOwn(mine, id, item);
       changed += 1;
     }
