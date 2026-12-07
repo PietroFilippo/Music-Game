@@ -58,7 +58,8 @@ All four sections can be expanded or collapsed independently, and the browser re
 2. **The handouts, transcribed and compared.** The scanned pages are still not in the repository; `src/music/handouts.ts` holds their shapes as data, and `handouts.test.ts` checks every printed dot of the triad sheet and the degree order of every seventh-chord voicing in all twelve keys.
    - **Arpejos de Tríades.pdf** holds the five CAGED positions of the major and the minor triad, in the order A, G, E, D, C, which is also their order up the neck. Each diagram is every chord tone within four or five frets, on all six strings, with the roots drawn hollow. Module 3's arpeggio questions use a different, smaller shape: one octave from the root, on adjacent strings.
    - **Tétrades.pdf** has four rows of seven qualities (7M, m7, m7(♭5), 7, 7M(♯5), m7M, °), all with the root in the bass: 1–7–3–5 on strings 6–4–3–2, 1–5–7–3 on 4–3–2–1, 1–3–5–7 on 5–4–3–2 and 1–5–7–3 on 5–4–3–2. In the 1–3–5–7 row the m7 and 7 shapes are redrawn by hand as R–♭3–♭7–R and R–3–♭7–R, without the fifth, and the handout marks barres on three shapes.
-   - **Open decision:** Module 4 matches three of those layouts, but it builds 1–3–5–7 on strings 4–3–2–1 instead of 5–4–3–2, and adds 1–7–3–5 on strings 5–3–2–1, which the handout does not have. Changing the quiz layouts would change their question IDs, and with them the answer history used by Review weak spots.
+   - **Module 4 now follows the handout.** It matched three of those layouts but built 1–3–5–7 on strings 4–3–2–1 instead of 5–4–3–2, and added 1–7–3–5 on strings 5–3–2–1, which the handout does not have. Its layouts are now read from the handout data, and the quiz leaves out the two hand-drawn shapes. About a third of the voicing topic's question IDs changed; the other Module 4 topics take their shapes from the unchanged 6–4–3–2 row.
+3. **Stale answer history is forgotten.** Review sessions already skipped question IDs a topic no longer builds, but Home kept counting them as due. A few seconds after start the app now removes those records (`src/review/prune.ts`). This is safe only because every topic builds the same complete set of IDs each time, in every language and notation, which `registry.test.ts` checks.
 
 ## Module 2: fretboard and intervals
 
@@ -107,10 +108,10 @@ Suggested games: identify a seventh-chord quality, find a missing chord tone, ma
 
 **Status (2026-10-15):** four topics are implemented: Building Seventh Chords, Seventh-Chord Voicings on Strings 6, 5 and 4, Seventh-Chord Arpeggios, and Seventh Chords in Progressions.
 - **Qualities and symbols.** The formulas cover `7M`/maj7, `7`, `m7`, `m7(♭5)`/m7♭5, `°`/°7, `m7M`/m(maj7) and `7M(♯5)`/maj7♯5, with Brazilian and American symbols side by side.
-- **Voicings.** They are generated in the handout's layouts, as described above: 1–7–3–5 on strings 6–4–3–2 and 5–3–2–1, 1–5–7–3 on 5–4–3–2 and 4–3–2–1, and 1–3–5–7 on 4–3–2–1. Each has the root in the bass, every chord tone once, frets 0–12 and a span of at most five frets.
+- **Voicings.** Since 2026-12-07 they are generated in the handout's four layouts: 1–7–3–5 on strings 6–4–3–2, 1–5–7–3 on 4–3–2–1 and on 5–4–3–2, and 1–3–5–7 on 5–4–3–2 (without m7 and 7, which the handout redraws by hand). Each has the root in the bass, every chord tone once, frets 0–12 and a span of at most five frets.
 - **Progressions.** They cover the harmonized major scale in tetrads, ii–V–I in eight keys, guide tones (the 7th falling by step to the next 3rd) and chord-tone targets in solos.
 
-The handout was not available when this was built. Compared on 2026-12-07, three of the five layouts match it; see [the comparison](#2026-12-07-reference-screen-and-the-handouts-compared). The voicings should still be tried on real guitars, especially for the five-fret stretches and the muting of skipped strings.
+The handout was not available when this was built; after [the comparison](#2026-12-07-reference-screen-and-the-handouts-compared) on 2026-12-07 the layouts were changed to match it. The voicings should still be tried on real guitars, especially for the five-fret stretches and the muting of skipped strings.
 
 ## Practice features across modules
 

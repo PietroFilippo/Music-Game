@@ -31,6 +31,18 @@ export default function App() {
     window.addEventListener(PROGRESS_CHANGED, progressChanged);
     return () => window.removeEventListener(PROGRESS_CHANGED, progressChanged);
   }, []);
+  // Once per start, after the first screen is up: forget answers to questions
+  // that no longer exist, so Home's review counts match what a session can show.
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void import('./review/prune').then(m => { if (!cancelled) m.pruneStaleAttempts(); });
+    }, 2000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
   // The tray menu opens the tuner or the recommended topic.
   const openFromTray = (to: DesktopRoute) => setRoute(to === 'tuner' ? 'tuner' : recommendTopic().id);
 

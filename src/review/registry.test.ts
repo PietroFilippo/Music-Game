@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COURSE_MODULES } from '../curriculum';
 import { createQuestionPool } from '../games/module-two/questions';
+import type { Language, Notation } from '../types';
 import { questionLookup, relocalize, REVIEW_TOPICS, type QuizItem } from './registry';
 
 describe('review registry', () => {
@@ -9,6 +10,20 @@ describe('review registry', () => {
     // Add a line to src/review/registry.ts for each topic listed here.
     expect(unregistered).toEqual([]);
   });
+
+  // Stored answer history is keyed by question ID, and pruneStaleAttempts deletes
+  // history whose ID a topic no longer builds. A pool that sampled at random
+  // would lose real history, so every pool must be complete and repeatable.
+  it('builds the same question IDs every time, in every language and notation', () => {
+    for (const [gameId, topic] of Object.entries(REVIEW_TOPICS)) {
+      const ids = (language: Language, notation: Notation) =>
+        (topic!.pool(language, notation) as { id: string }[]).map(q => q.id).sort();
+      const english = ids('en', 'letter');
+      expect(new Set(english).size, gameId).toBe(english.length);
+      expect(ids('en', 'letter'), gameId).toEqual(english);
+      expect(ids('pt', 'solfege'), gameId).toEqual(english);
+    }
+  }, 30000);
 
   it('finds questions by ID in the current pool and skips unknown IDs and topics', () => {
     const find = questionLookup('oitavas', 'en', 'letter');
