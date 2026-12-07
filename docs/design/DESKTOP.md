@@ -194,7 +194,8 @@ Implementation notes that differ from or add to the spec:
 - The desktop build scrolls `#root` rather than the page, so the scrollbar starts below the caption buttons instead of running up beside Close.
 - Saved window state covers size, position and maximized state only; restoring decorations would bring the native frame back.
 - The first close shows the tray note for about two seconds, then hides; the tray remembers it was shown.
-- `color-scheme: dark` on `:root` gives native scrollbars and form controls the dark theme in both builds.
+- A newly built window (at start or rebuilt from the tray) stays hidden until the page reports that it has painted in the player's theme (`window_ready`, sent after the settings provider has applied it), so it never shows the stock background first. If the page does not report within 1.5 s, the window shows anyway. A tray click while it is still loading only updates the route it opens.
+- `color-scheme` on `:root` follows the appearance (System, Light or Dark; see REDESIGN.md section 11), so native scrollbars and form controls match the theme in both builds.
 
 ## Original questions for the owner
 

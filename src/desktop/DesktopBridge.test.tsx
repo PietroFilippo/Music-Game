@@ -41,6 +41,9 @@ describe('desktop bridge', () => {
     await flush();
     expect(onNavigate).toHaveBeenCalledWith('tuner');
     expect(invoke).toHaveBeenCalledWith('set_tray_state', { update: { language: 'en', continueLabel: 'Up next: Staff I — Lines & Spaces', continueEnabled: true } });
+    // The shell shows a rebuilt window once the page is ready.
+    await act(() => new Promise(resolve => setTimeout(resolve, 150)));
+    expect(invoke.mock.calls.filter(([command]) => command === 'window_ready')).toHaveLength(1);
     act(() => handlers.get('navigate')!({ payload: 'continue' }));
     act(() => handlers.get('navigate')!({ payload: 'somewhere-else' }));
     expect(onNavigate.mock.calls).toEqual([['tuner'], ['continue']]);

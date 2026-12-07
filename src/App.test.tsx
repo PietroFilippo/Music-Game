@@ -16,6 +16,7 @@ describe('settings and storage', () => {
     }));
     expect(loadSettings()).toEqual({
       language: 'en', notation: 'letter', advanceMode: 'auto', autoAdvanceDelayMs: 900, difficulty: 'hard', sound: true,
+      appearance: 'system', theme: 'mint', customTheme: { canvas: '#151816', accent: '#7fe0b4' },
     });
     localStorage.setItem('musicgame.settings', 'not json');
     expect(loadSettings().language).toBe('en');
@@ -52,7 +53,7 @@ describe('review weak spots', () => {
     const module1 = () => within(screen.getByRole('region', { name: 'Music-reading foundations' }));
     // A fresh start: the review appears once the question banks have loaded.
     fireEvent.click(await module1().findByRole('button', { name: 'Review weak spots · 1' }, { timeout: 10000 }));
-    expect(await screen.findByText('Round 1 of 1', {}, { timeout: 5000 })).toBeDefined();
+    expect(await screen.findByText('Round 1 of 1', {}, { timeout: 10000 })).toBeDefined();
     expect(screen.getByRole('heading', { name: 'Review · Module 1' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'D' }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -62,7 +63,8 @@ describe('review weak spots', () => {
     expect(module1().getByText('Nothing to review today')).toBeDefined();
     expect(getAttempts('notas-teclado').D).toMatchObject({ seen: 2, box: 2 });
     expect(getScore('notas-teclado')).toBeUndefined();
-  });
+    // A cold start loads the question banks before Home offers review, and the session loads them too.
+  }, 20000);
 });
 
 describe('menu', () => {

@@ -7,4 +7,9 @@ afterEach(() => {
   setAskedTest(null);
   cleanup();
   localStorage.clear();
+  // The settings provider writes the theme's palette on <html>.
+  const root = document.documentElement;
+  root.removeAttribute('style');
+  root.removeAttribute('data-appearance');
+  root.removeAttribute('data-theme');
 });

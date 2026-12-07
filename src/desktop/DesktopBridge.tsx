@@ -53,6 +53,28 @@ export function DesktopBridge({ onNavigate, screen, busy }: {
     };
   }, []);
 
+  // The shell keeps a newly built window hidden until this says the page has
+  // its theme (the settings provider has applied it by now), so the window
+  // never shows the stock background first. A hidden web view may not run
+  // animation frames, so a timer backs up the frame.
+  useEffect(() => {
+    if (!isDesktop()) return;
+    let sent = false;
+    const ready = () => {
+      if (sent) return;
+      sent = true;
+      void (async () => {
+        try { await invokeShell('window_ready'); } catch { /* A shell without the command shows the window itself. */ }
+      })();
+    };
+    const frame = requestAnimationFrame(() => setTimeout(ready, 0));
+    const timer = setTimeout(ready, 100);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, []);
+
   useEffect(() => {
     if (!isDesktop()) return;
     window.addEventListener(PROGRESS_CHANGED, progressChanged);

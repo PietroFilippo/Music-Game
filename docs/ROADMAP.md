@@ -62,6 +62,12 @@ All four sections can be expanded or collapsed independently, and the browser re
 3. **Answers to dropped questions are left out of review counts.** Review sessions already skipped question IDs a topic no longer builds, but Home kept counting them as due. Answer history stays one store that only answers, imports and Reset change; nothing moves or deletes records. Once the question banks have loaded, a moment after start, the app knows which questions this build asks (`src/review/eligibility.ts`), and Home, Stats and due dates count only answers to those; until then Home holds back review counts. The test is about questions, not records, so it holds for answers an import or another tab writes later, and nothing about it is saved. If the banks fail to load three times, counts are shown unfiltered for that page. Three review rounds shaped this: two earlier designs, which moved records between stores or saved a list of hidden IDs, could lose records or show stale counts when tabs of different builds interleaved. It relies on every topic building the same complete set of question IDs each time, in every language and notation, which `registry.test.ts` checks.
 4. **Known gaps in stored progress, older than this work:** two tabs saving at the same moment can overwrite each other's latest answer or score (localStorage has no transactions; the Web Locks API could serialize writes); a full storage drops a new answer without telling the player; and importing scores can merge two plays that share a date and percentage, or fail on a crafted topic name.
 
+### 2026-12-07: themes
+
+1. **Appearance and themes** in Settings: System, Light or Dark, and five built-in themes (Mint, Ocean, Ember, Iris, Graphite), each with a light and a dark version, plus a Custom theme derived from two picked colors. Mint's dark version is the stock palette unchanged.
+2. **Every color is a token.** The palette is derived from a canvas and an accent color (`src/theme/`); tests hold every built-in theme and fifty random custom pairs to the contrast targets, and keep the accent, the root marker and wrong apart. The design is in [REDESIGN.md, section 11](design/REDESIGN.md#11-themes).
+3. **Next step:** check the light themes on real phones in daylight, and the desktop window's background in a Windows build.
+
 ## Module 2: fretboard and intervals
 
 Establish the knowledge needed to understand chord shapes:
