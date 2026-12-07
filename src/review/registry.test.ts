@@ -11,7 +11,7 @@ describe('review registry', () => {
     expect(unregistered).toEqual([]);
   });
 
-  // Stored answer history is keyed by question ID, and checkHistory leaves out
+  // Stored answer history is keyed by question ID, and isAsked (eligibility.ts) leaves out
   // of review counts the IDs a topic no longer builds. A pool that sampled at
   // random would hide real history, so every pool must be complete and repeatable.
   it('builds the same question IDs every time, in every language and notation', () => {
