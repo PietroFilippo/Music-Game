@@ -3,7 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f6f4" />
+    <meta name="theme-color" media="not (prefers-color-scheme: light)" content="#151816" />
     <title>Music Games</title>
+    <script>
+      // Paints the last theme before the app loads, so a light theme never
+      // flashes dark (or the other way round). src/theme/apply.ts writes this
+      // cache; without one, src/styles/base.css shows Mint in the system's mode.
+      (function () {
+        try {
+          var cache = JSON.parse(localStorage.getItem('musicgame.palette'));
+          if (!cache || cache.v !== 1) return;
+          var appearance = cache.appearance;
+          if (appearance !== 'light' && appearance !== 'dark') {
+            appearance = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          }
+          var palette = cache[appearance];
+          var root = document.documentElement;
+          for (var role in palette) root.style.setProperty('--' + role, palette[role]);
+          root.style.colorScheme = appearance;
+          root.setAttribute('data-appearance', appearance);
+          root.setAttribute('data-theme', cache.theme);
+          var metas = document.querySelectorAll('meta[name="theme-color"]');
+          for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', palette.bg);
+        } catch (e) { /* No cache or no storage: base.css applies. */ }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

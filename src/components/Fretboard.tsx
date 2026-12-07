@@ -36,9 +36,9 @@ const TONES: Record<MarkerTone, { fill: string; stroke: string; text: string }> 
   plain: { fill: 'var(--surface)', stroke: 'var(--fg)', text: 'var(--fg)' },
   // Present but in the background, e.g. sharps and flats on a map of natural notes.
   quiet: { fill: 'var(--bg-sunken)', stroke: 'var(--outline)', text: 'var(--muted)' },
-  root: { fill: 'var(--amber)', stroke: 'var(--amber)', text: 'var(--on-accent)' },
+  root: { fill: 'var(--root)', stroke: 'var(--root)', text: 'var(--on-accent)' },
   // Unlabeled shapes drawn like a printed chart: the root hollow, the other notes filled.
-  rootRing: { fill: 'var(--surface)', stroke: 'var(--amber)', text: 'var(--amber)' },
+  rootRing: { fill: 'var(--surface)', stroke: 'var(--root)', text: 'var(--root)' },
   solid: { fill: 'var(--fg)', stroke: 'var(--fg)', text: 'var(--bg)' },
   wrong: { fill: 'var(--danger)', stroke: 'var(--danger)', text: 'var(--on-accent)' },
 };
@@ -175,10 +175,10 @@ export function Fretboard({
           );
         })}
         <line x1={startX} x2={startX} y1={PAD_T} y2={PAD_T + boardH}
-          stroke={withOpen ? 'var(--fg)' : 'var(--line-strong)'} strokeWidth={withOpen ? 3 : 1} />
+          stroke={withOpen ? 'var(--fg)' : 'var(--fret)'} strokeWidth={withOpen ? 3 : 1} />
         {fretList.filter(f => f > 0).map(f => (
           <line key={'f' + f} x1={startX + (f - offset) * fretGap} x2={startX + (f - offset) * fretGap}
-            y1={PAD_T} y2={PAD_T + boardH} stroke="var(--line-strong)" strokeWidth={1} />
+            y1={PAD_T} y2={PAD_T + boardH} stroke="var(--fret)" strokeWidth={1} />
         ))}
         {SINGLE_INLAYS.filter(inRange).map(f => (
           <circle key={'m' + f} cx={x(f)} cy={PAD_T + boardH / 2} r={5} fill="var(--line-strong)" />

@@ -1,3 +1,5 @@
+import type { AppearancePreference, ThemeId } from './theme/themes';
+
 export const GAME_IDS = [
   'pauta-i', 'pauta-ii', 'claves', 'clave-sol', 'nome-notas',
   'notacao-alfabetica', 'nome-figuras', 'notas-descendentes',
@@ -38,4 +40,9 @@ export interface Settings {
   autoAdvanceDelayMs: number;
   difficulty: Difficulty;
   sound: boolean;
+  /** System follows the device's light or dark mode. */
+  appearance: AppearancePreference;
+  theme: ThemeId;
+  /** The two colours the Custom theme is derived from, #rrggbb. */
+  customTheme: { canvas: string; accent: string };
 }

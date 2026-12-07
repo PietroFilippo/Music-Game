@@ -26,7 +26,7 @@
 }
 .stats-mod { container: stats-mod / inline-size; }
 .stats-mod h3 { font-size: var(--t1); font-weight: 700; line-height: 1.3; margin-top: 2px; }
-.stats-due { margin-top: 2px; font-size: 14px; color: var(--amber); }
+.stats-due { margin-top: 2px; font-size: 14px; color: var(--warn); }
 
 /* The table: Topic · Plays · Avg · Best · Last, and a reset button on rows with data. */
 .stats-table { margin-top: var(--s3); }
@@ -45,7 +45,7 @@
 .stats-plays, .stats-avg, .stats-best, .stats-last { text-align: right; white-space: nowrap; }
 .stats-reset { position: relative; grid-area: reset; display: flex; justify-content: flex-end; }
 .stats-num { position: relative; display: inline-block; font-weight: 600; }
-.stats-num.low { color: var(--amber); }
+.stats-num.low { color: var(--warn); }
 /* Hangs under the number so the row's numbers stay on one line. */
 .stats-low { position: absolute; top: 100%; right: 0; font: 400 11px/1.2 var(--font); color: var(--muted); }
 .stats-dash { color: var(--line-strong); }

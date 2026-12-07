@@ -20,6 +20,7 @@ export const TAB_FONT = `11pt ${READOUT_FONT}`;
 export type DrawingContext = ReturnType<Renderer['getContext']>;
 
 // The colour behind the drawing: the first ancestor with an opaque background.
+// It is a snapshot, so components that draw redraw on usePaletteVersion().
 function backgroundBehind(el: HTMLElement): string {
   for (let node: HTMLElement | null = el; node; node = node.parentElement) {
     const color = getComputedStyle(node).backgroundColor;

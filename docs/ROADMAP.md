@@ -60,6 +60,12 @@ All four sections can be expanded or collapsed independently, and the browser re
    - **Tétrades.pdf** has four rows of seven qualities (7M, m7, m7(♭5), 7, 7M(♯5), m7M, °), all with the root in the bass: 1–7–3–5 on strings 6–4–3–2, 1–5–7–3 on 4–3–2–1, 1–3–5–7 on 5–4–3–2 and 1–5–7–3 on 5–4–3–2. In the 1–3–5–7 row the m7 and 7 shapes are redrawn by hand as R–♭3–♭7–R and R–3–♭7–R, without the fifth, and the handout marks barres on three shapes.
    - **Open decision:** Module 4 matches three of those layouts, but it builds 1–3–5–7 on strings 4–3–2–1 instead of 5–4–3–2, and adds 1–7–3–5 on strings 5–3–2–1, which the handout does not have. Changing the quiz layouts would change their question IDs, and with them the answer history used by Review weak spots.
 
+### 2026-12-07: themes
+
+1. **Appearance and themes** in Settings: System, Light or Dark, and five built-in themes (Mint, Ocean, Ember, Iris, Graphite), each with a light and a dark version, plus a Custom theme derived from two picked colors. Mint's dark version is the stock palette unchanged.
+2. **Every color is a token.** The palette is derived from a canvas and an accent color (`src/theme/`); tests hold every built-in theme and fifty random custom pairs to the contrast targets, and keep the accent, the root marker and wrong apart. The design is in [REDESIGN.md, section 11](design/REDESIGN.md#11-themes).
+3. **Next step:** check the light themes on real phones in daylight, and the desktop window's background in a Windows build.
+
 ## Module 2: fretboard and intervals
 
 Establish the knowledge needed to understand chord shapes:

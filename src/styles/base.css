@@ -1,5 +1,11 @@
 /* Tokens, global rules and shared parts. The palette, type scale and spacing
-   come from docs/design/REDESIGN.md, sections 4 to 6. */
+   come from docs/design/REDESIGN.md, sections 4 to 6; themes in section 11.
+
+   The colour tokens below are Mint, the stock theme, dark by default and light
+   when the system asks for light. They are what a first visit shows; after
+   that src/theme/ writes the chosen theme's palette on <html> (index.html
+   applies the cached one before the app loads). src/theme/palette.test.ts
+   keeps these two blocks equal to Mint's palettes in src/theme/themes.ts. */
 :root {
   color-scheme: dark;
   /* Greys carry a trace of green so the mint accent belongs to them. */
@@ -8,22 +14,42 @@
   --surface: #1d211e;
   --surface-hover: #232824;
   --elevated: #262b27;
+  --elevated-hover: #2e342f;
   --fg: #f2f4f0;
   --fg-2: #c9cec8;
   --muted: #9aa39b;
-  --accent: #7fe0b4;
-  --accent-strong: #3ccf95;
-  --accent-soft: rgba(127, 224, 180, 0.14);
-  --on-accent: #0c1711;
-  --danger: #f08a7e;
-  --danger-soft: rgba(240, 138, 126, 0.14);
-  --amber: #f2b84b;
+  /* Rules and tracks (decorative); control outlines; frets (3 : 1); stave and
+     tab lines, a step quieter than the fretboard strings. */
   --line: #2d332e;
   --line-strong: #3a423b;
   --outline: #5a655d;
-  --focus: #9cf0cc;
-  /* Stave and tab lines: a step quieter than the fretboard strings. */
+  --fret: #626e66;
   --staff-line: #7c867e;
+  /* Accent: selection, correct, the highlighted note. */
+  --accent: #7fe0b4;
+  --accent-strong: #3ccf95;
+  --accent-hover: #4fdaa3;
+  --accent-soft: rgba(127, 224, 180, 0.14);
+  --on-accent: #0c1711;
+  --focus: #9cf0cc;
+  --hero: #1f3a2f;
+  --hero-line: #2f5c4c;
+  /* Wrong; the root marker on the neck and chord diagrams; warnings (due for
+     review, low scores, off pitch). */
+  --danger: #f08a7e;
+  --danger-soft: rgba(240, 138, 126, 0.14);
+  --danger-line: #6a3d37;
+  --root: #f2b84b;
+  --warn: #f2b84b;
+  /* The keyboard picture keeps light keys, like a real one. */
+  --key-white: #e3e1d8;
+  --key-black: #151816;
+  --key-ink: #1b1e1b;
+  --key-edge: #3a423b;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --shadow: rgba(0, 0, 0, 0.45);
+  /* The root colour's name before themes, for code that still uses it. */
+  --amber: var(--root);
 
   /* Segoe UI Variable and Bahnschrift ship with Windows; elsewhere the system face. */
   --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
@@ -52,6 +78,46 @@
   --tap-sm: 44px;
   /* The widest a fretboard is drawn; screens with room for a bigger neck raise it. */
   --neck-max: 560px;
+}
+
+/* Mint light, for a first visit on a system in light mode. */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f3f6f4;
+    --bg-sunken: #e9ecea;
+    --surface: #fdfefd;
+    --surface-hover: #eef3ef;
+    --elevated: #eaefec;
+    --elevated-hover: #e2e8e4;
+    --fg: #151715;
+    --fg-2: #3d413e;
+    --muted: #5f6561;
+    --line: #dae0dc;
+    --line-strong: #cad2cd;
+    --outline: #929b95;
+    --fret: #88908b;
+    --staff-line: #6f7672;
+    --accent: #007650;
+    --accent-strong: #006644;
+    --accent-hover: #005639;
+    --accent-soft: rgba(0, 118, 80, 0.12);
+    --on-accent: #fbfefd;
+    --focus: #006c49;
+    --hero: #d6f4e4;
+    --hero-line: #9ccab2;
+    --danger: #bc3830;
+    --danger-soft: rgba(188, 56, 48, 0.1);
+    --danger-line: #d89792;
+    --root: #966a00;
+    --warn: #875f00;
+    --key-white: #fdfcf9;
+    --key-black: #1c201e;
+    --key-ink: #1b1e1b;
+    --key-edge: #8e9490;
+    --scrim: rgba(31, 35, 32, 0.32);
+    --shadow: rgba(43, 47, 44, 0.16);
+  }
 }
 
 * { box-sizing: border-box; }
@@ -121,7 +187,7 @@ h1, h2, h3 { font-family: var(--font-display); }
 .ibtn:hover:not(:disabled) { background: var(--elevated); }
 .ibtn:disabled { opacity: 0.3; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s4); }
-.hero { background: linear-gradient(180deg, #1f3a2f 0%, var(--surface) 100%); border-color: #2d5a48; }
+.hero { background: linear-gradient(180deg, var(--hero) 0%, var(--surface) 100%); border-color: var(--hero-line); }
 .eyebrow { font-size: var(--t-1); font-weight: 500; color: var(--muted); margin: 0 0 6px; }
 .card h2 { font-size: 22px; letter-spacing: -0.2px; margin-bottom: 6px; }
 .card h3 { font-size: var(--t1); font-weight: 600; }
@@ -134,11 +200,11 @@ h1, h2, h3 { font-family: var(--font-display); }
 }
 .btn.sm { min-height: var(--tap-sm); padding: 6px 14px; font-size: 15px; border-radius: 10px; }
 .btn-primary { background: var(--accent-strong); color: var(--on-accent); }
-.btn-primary:hover:not(:disabled) { background: #4fdaa3; }
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
 .btn-secondary { background: var(--elevated); color: var(--fg); border-color: var(--outline); }
-.btn-secondary:hover:not(:disabled) { background: #2e342f; }
+.btn-secondary:hover:not(:disabled) { background: var(--elevated-hover); }
 .btn-ghost { background: transparent; color: var(--fg); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--outline); }
-.btn-danger { background: transparent; color: var(--danger); border-color: #6a3d37; }
+.btn-danger { background: transparent; color: var(--danger); border-color: var(--danger-line); }
 .btn-block { width: 100%; }
 .btn:disabled { opacity: 0.5; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }

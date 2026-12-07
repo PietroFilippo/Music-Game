@@ -58,7 +58,7 @@ export function ChordDiagram({ dots, frets, columns, barre, fretLabel }: Props) 
       ))}
       {Array.from({ length: fretted + 1 }, (_, k) => (
         <line key={'f' + k} x1={boardX + k * fretW} x2={boardX + k * fretW} y1={PAD_T} y2={PAD_T + boardH}
-          stroke={open && k === 0 ? 'var(--fg)' : 'var(--line-strong)'} strokeWidth={open && k === 0 ? 3.5 : 1.2} />
+          stroke={open && k === 0 ? 'var(--fg)' : 'var(--fret)'} strokeWidth={open && k === 0 ? 3.5 : 1.2} />
       ))}
       {!open && (
         <text x={x(first)} y={height - 6} fontSize={10} textAnchor="middle" fill="var(--muted)">{fretLabel(first)}</text>
@@ -73,14 +73,14 @@ export function ChordDiagram({ dots, frets, columns, barre, fretLabel }: Props) 
         const key = `${d.position.string}:${d.position.fret}`;
         if (plain) {
           return d.root
-            ? <circle key={key} cx={cx} cy={cy} r={r - 1} fill="var(--diagram-bg, var(--surface))" stroke="var(--amber)" strokeWidth={2.5} />
+            ? <circle key={key} cx={cx} cy={cy} r={r - 1} fill="var(--diagram-bg, var(--surface))" stroke="var(--root)" strokeWidth={2.5} />
             : <circle key={key} cx={cx} cy={cy} r={r - 1} fill="var(--fg)" />;
         }
         const text = d.label ?? '';
         return (
           <g key={key}>
-            <circle cx={cx} cy={cy} r={r} fill={d.root ? 'var(--amber)' : 'var(--diagram-bg, var(--surface))'}
-              stroke={d.root ? 'var(--amber)' : 'var(--fg)'} strokeWidth={1.5} />
+            <circle cx={cx} cy={cy} r={r} fill={d.root ? 'var(--root)' : 'var(--diagram-bg, var(--surface))'}
+              stroke={d.root ? 'var(--root)' : 'var(--fg)'} strokeWidth={1.5} />
             <text x={cx} y={cy + 3.2} fontSize={text.length > 2 ? 7 : 9} textAnchor="middle" fontWeight={700}
               fill={d.root ? 'var(--on-accent)' : 'var(--fg)'}>{text}</text>
           </g>

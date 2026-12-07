@@ -16,6 +16,7 @@ describe('settings and storage', () => {
     }));
     expect(loadSettings()).toEqual({
       language: 'en', notation: 'letter', advanceMode: 'auto', autoAdvanceDelayMs: 900, difficulty: 'hard', sound: true,
+      appearance: 'system', theme: 'mint', customTheme: { canvas: '#151816', accent: '#7fe0b4' },
     });
     localStorage.setItem('musicgame.settings', 'not json');
     expect(loadSettings().language).toBe('en');

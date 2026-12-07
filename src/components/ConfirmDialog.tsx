@@ -31,7 +31,7 @@ export function ConfirmDialog({
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(0, 0, 0, 0.6)',
+        background: 'var(--scrim)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -80,7 +80,7 @@ export function ConfirmDialog({
             style={{
               padding: '10px 18px',
               background: tone === 'danger' ? 'var(--danger)' : 'var(--accent-strong)',
-              color: '#0f0f0f',
+              color: 'var(--on-accent)',
               border: 'none',
               borderRadius: 8,
               fontSize: 14,

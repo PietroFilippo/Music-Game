@@ -34,7 +34,7 @@
 .bottombar {
   position: sticky; bottom: 0; z-index: 2; display: flex; gap: 10px; margin-top: auto;
   padding: 18px max(var(--gutter), calc((100% - 880px) / 2 + var(--gutter))) 16px;
-  background: linear-gradient(180deg, rgba(21, 24, 22, 0), var(--bg) 30%);
+  background: linear-gradient(180deg, transparent, var(--bg) 30%);
 }
 .bottombar .btn { flex: 1; }
 
@@ -71,7 +71,7 @@
 .lesson-list-title { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .lesson-nav {
   position: sticky; bottom: 0; display: flex; gap: 10px; margin-top: auto; padding-top: var(--s5);
-  background: linear-gradient(180deg, rgba(21, 24, 22, 0), var(--bg) var(--s5));
+  background: linear-gradient(180deg, transparent, var(--bg) var(--s5));
 }
 .lesson-nav .lesson-next { flex: 1; }
 .lesson-panel {
