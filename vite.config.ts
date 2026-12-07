@@ -3,6 +3,11 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  define: {
+    // Changes with every build (and dev-server start): answer history is
+    // checked against the question banks once per build. See src/store/attempts.ts.
+    __BUILD_ID__: JSON.stringify(Date.now().toString(36)),
+  },
   base: './',
   build: {
     outDir: 'dist',

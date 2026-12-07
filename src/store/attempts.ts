@@ -85,8 +85,26 @@ export function parseAttempts(saved: unknown): AllItems {
 /** Every saved answer record, for exporting progress. */
 export const allAttempts = (): AllItems => parseAttempts(readStored(KEY));
 
-export function saveAllAttempts(all: AllItems): void {
-  writeStored(KEY, all);
+export function saveAllAttempts(all: AllItems): boolean {
+  return writeStored(KEY, all);
+}
+
+/** Own keys only: a stored ID such as "constructor" must not find Object.prototype's. */
+export const hasOwn = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
+
+/**
+ * Which of two records of one question to keep: the later answer, and on a
+ * tie the one with more answers, then more correct ones. The choice depends
+ * only on the records, never on where each copy was stored.
+ */
+export function newerRecord(a: ItemRecord, b: ItemRecord): ItemRecord {
+  const order = (r: ItemRecord) => [r.lastSeen, r.seen, r.correct, r.streak, r.box, r.avgMs, r.last] as const;
+  const x = order(a);
+  const y = order(b);
+  for (let i = 0; i < x.length; i++) {
+    if (x[i] !== y[i]) return x[i] > y[i] ? a : b;
+  }
+  return a;
 }
 
 // Records of questions the course no longer asks, set aside by
@@ -97,9 +115,28 @@ const RETIRED_KEY = 'musicgame.attempts.retired';
 
 export const retiredAttempts = (): AllItems => parseAttempts(readStored(RETIRED_KEY));
 
-export function saveRetiredAttempts(all: AllItems): void {
-  if (Object.keys(all).length > 0) writeStored(RETIRED_KEY, all);
-  else removeStored(RETIRED_KEY);
+export function saveRetiredAttempts(all: AllItems): boolean {
+  if (Object.keys(all).length > 0) return writeStored(RETIRED_KEY, all);
+  removeStored(RETIRED_KEY);
+  return true;
+}
+
+// Whether the records have been sorted into active and retired since the
+// last change that could unsettle them: a new build may ask different
+// questions, and an import may bring retired ones back. Until App has
+// reconciled them, Home holds back review counts. The build is remembered, so
+// an ordinary start skips the check.
+const CHECKED_KEY = 'musicgame.attempts.checkedBuild';
+let unchecked = false;
+
+export const historyUnchecked = () => unchecked;
+export const needsHistoryCheck = () => unchecked || readStored(CHECKED_KEY) !== __BUILD_ID__;
+export function markHistoryUnchecked(): void {
+  unchecked = true;
+}
+export function markHistoryChecked(): void {
+  unchecked = false;
+  writeStored(CHECKED_KEY, __BUILD_ID__);
 }
 
 /**
@@ -111,9 +148,9 @@ export function mergeAttempts(current: AllItems, incoming: AllItems): { merged: 
   const merged: AllItems = { ...current };
   let changed = 0;
   for (const [gameId, items] of Object.entries(incoming) as [GameId, Record<string, ItemRecord>][]) {
-    const mine = { ...(current[gameId] ?? {}) };
+    const mine = { ...(hasOwn(current, gameId) ? current[gameId] : {}) };
     for (const [id, item] of Object.entries(items)) {
-      if (mine[id] && mine[id].lastSeen >= item.lastSeen) continue;
+      if (hasOwn(mine, id) && newerRecord(mine[id], item) === mine[id]) continue;
       mine[id] = item;
       changed += 1;
     }
@@ -124,8 +161,12 @@ export function mergeAttempts(current: AllItems, incoming: AllItems): { merged: 
 
 export function recordAttempt(gameId: GameId, itemId: string, result: AttemptResult, ms: number, now = Date.now()): ItemRecord {
   const all = readAll();
-  const items = isObject(all[gameId]) ? all[gameId]! : {};
-  const prev = readItem(items[itemId]) ?? undefined;
+  const items = hasOwn(all, gameId) && isObject(all[gameId]) ? all[gameId]! : {};
+  // A question can return while its record is still set aside; carry on from the newer record.
+  const active = hasOwn(items, itemId) ? readItem(items[itemId]) : null;
+  const retired = retiredAttempts()[gameId];
+  const setAside = retired && hasOwn(retired, itemId) ? retired[itemId] : null;
+  const prev = (active && setAside ? newerRecord(active, setAside) : active ?? setAside) ?? undefined;
   const seen = (prev?.seen ?? 0) + 1;
   const next: ItemRecord = {
     seen,
@@ -153,8 +194,10 @@ export function getAttempts(gameId: GameId): Record<string, ItemRecord> {
   return out;
 }
 
+/** Whether any of these games has answer history, set-aside records included (Stats offers Reset for them). */
 export function hasAttempts(gameIds: readonly GameId[]): boolean {
-  return gameIds.some(id => Object.keys(getAttempts(id)).length > 0);
+  const retired = retiredAttempts();
+  return gameIds.some(id => Object.keys(getAttempts(id)).length > 0 || Object.keys(retired[id] ?? {}).length > 0);
 }
 
 /** When an item is next due, in epoch milliseconds; an unreadable date makes it due now. */

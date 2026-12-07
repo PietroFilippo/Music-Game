@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { loadSettings } from './SettingsContext';
-import { getAttempts, recordAttempt } from './store/attempts';
+import { getAttempts, markHistoryChecked, recordAttempt } from './store/attempts';
 import { getScore, recordScore, resetAllScores } from './store/scores';
 
 // Notation rendering is exercised in the browser.
@@ -48,6 +48,7 @@ describe('review weak spots', () => {
   it('opens from the module card and records answers without a score', async () => {
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter', advanceMode: 'manual' }));
     recordAttempt('notas-teclado', 'D', 'wrong', 900);
+    markHistoryChecked();
     render(<App />);
     const module1 = () => within(screen.getByRole('region', { name: 'Music-reading foundations' }));
     fireEvent.click(module1().getByRole('button', { name: 'Review weak spots · 1' }));
@@ -92,4 +93,17 @@ describe('menu', () => {
     }
     expect(module3.queryByText('Coming next')).toBeNull();
   });
+});
+
+describe('answer history after a new build', () => {
+  it('sets aside answers to dropped questions before Home offers review', async () => {
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter' }));
+    // One question Module 4 still asks and one it dropped on 2026-12-07; no build has checked them yet.
+    recordAttempt('tetrades-formacoes', 'degree-C-maj7-3:10_2:12_1:12_0:12-1', 'wrong', 900);
+    recordAttempt('tetrades-formacoes', 'order-C-maj7-4:3_2:4_1:5_0:3', 'wrong', 900);
+    render(<App />);
+    const module4 = () => within(screen.getByRole('region', { name: 'Seventh chords and harmonic application' }));
+    expect(module4().queryByRole('button', { name: /Review weak spots/ })).toBeNull();
+    expect(await module4().findByRole('button', { name: 'Review weak spots · 1' }, { timeout: 10000 })).toBeDefined();
+  }, 20000);
 });

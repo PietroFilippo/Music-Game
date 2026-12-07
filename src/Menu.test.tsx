@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TWO_PANE } from './hooks/useMediaQuery';
 import { Menu, recommendTopic } from './Menu';
 import { SettingsProvider } from './SettingsContext';
-import { recordAttempt } from './store/attempts';
+import { markHistoryChecked, markHistoryUnchecked, recordAttempt } from './store/attempts';
 import type { GameId, ScoreRecord } from './types';
 
 const save = (records: Partial<Record<GameId, Pick<ScoreRecord, 'best' | 'last'> & { date: string }>>) => {
@@ -155,5 +155,20 @@ describe('header', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Stats' }));
     fireEvent.click(screen.getByRole('button', { name: 'Tuner' }));
     expect(onNavigate.mock.calls).toEqual([['reference'], ['stats'], ['tuner']]);
+  });
+});
+
+describe('review counts while answer history is checked', () => {
+  it('holds back review until the history has been sorted', () => {
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));
+    recordAttempt('notas-teclado', 'D', 'wrong', 900);
+    markHistoryUnchecked();
+    const menu = <SettingsProvider><Menu onPlay={() => {}} onLearn={() => {}} onReview={() => {}} onNavigate={() => {}} /></SettingsProvider>;
+    const { rerender } = render(menu);
+    const module1 = () => within(screen.getByRole('region', { name: 'Music-reading foundations' }));
+    expect(module1().queryByRole('button', { name: /Review weak spots/ })).toBeNull();
+    markHistoryChecked();
+    rerender(<SettingsProvider><Menu onPlay={() => {}} onLearn={() => {}} onReview={() => {}} onNavigate={() => {}} /></SettingsProvider>);
+    expect(module1().getByRole('button', { name: 'Review weak spots · 1' })).toBeDefined();
   });
 });

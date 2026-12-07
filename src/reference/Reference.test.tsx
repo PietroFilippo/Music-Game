@@ -133,6 +133,10 @@ describe('reference', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'C°7' }));
     fireEvent.click(screen.getByRole('button', { name: 'Back to the shape on the sheet' }));
     expect(document.activeElement).toBe(card);
+    // The same card again: the detail comes back.
+    fireEvent.click(card, { detail: 0 });
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'C°7' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the shape on the sheet' }));
     // A pointer click updates the detail without moving focus.
     const other = screen.getByRole('button', { name: 'C7, root on string 6, fret 8' });
     other.focus();

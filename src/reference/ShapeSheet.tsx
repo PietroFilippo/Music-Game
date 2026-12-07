@@ -61,8 +61,10 @@ export function ShapeSheet({ kind, root, labels, onRoot, onLabels }: Props) {
   const detailRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const cards = useRef(new Map<string, HTMLButtonElement>());
-  // Set by a selection that should bring the detail into view once it has rendered.
+  // Set by a selection that should bring the detail into view once it has rendered;
+  // the counter makes choosing the selected card again count too.
   const reveal = useRef<{ keyboard: boolean } | null>(null);
+  const [selections, setSelections] = useState(0);
 
   const rows: Row[] = kind === 'triads'
     ? HANDOUT_TRIADS.map(quality => ({
@@ -126,7 +128,9 @@ export function ShapeSheet({ kind, root, labels, onRoot, onLabels }: Props) {
   /** `keyboard`: chosen with Enter or Space, so focus follows the detail when it has to move. */
   const select = (e: Entry, keyboard: boolean) => {
     setSelectedKey(e.key);
-    if (!sticky) reveal.current = { keyboard };
+    if (sticky) return;
+    reveal.current = { keyboard };
+    setSelections(n => n + 1);
   };
   useEffect(() => {
     const request = reveal.current;
@@ -137,7 +141,7 @@ export function ShapeSheet({ kind, root, labels, onRoot, onLabels }: Props) {
     if (top >= 0 && top < window.innerHeight / 2) return;
     detail.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
     if (request.keyboard) headingRef.current?.focus({ preventScroll: true });
-  }, [selectedKey, reducedMotion]);
+  }, [selections, reducedMotion]);
   const backToCard = () => {
     const card = cards.current.get(selected.key);
     card?.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });

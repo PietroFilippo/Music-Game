@@ -1,5 +1,5 @@
 import type { Language } from '../types';
-import { everyAttempt, mergeAttempts, parseAttempts, saveAllAttempts, saveRetiredAttempts } from './attempts';
+import { allAttempts, everyAttempt, markHistoryUnchecked, mergeAttempts, parseAttempts, saveAllAttempts } from './attempts';
 import { allScores, mergeScores, parseScores, saveAllScores } from './scores';
 import { readStored, writeStored } from './storage';
 
@@ -41,7 +41,7 @@ export function lastExport(): Date | null {
 }
 
 export type ImportCheck =
-  | { ok: true; plays: number; topics: number; answers: number; apply: () => void }
+  | { ok: true; plays: number; topics: number; answers: number; apply: () => boolean }
   | { ok: false; error: 'notExport' | 'newer' };
 
 /** Reads an export and reports what importing it would add, without saving anything yet. */
@@ -56,21 +56,27 @@ export function checkImport(text: string): ImportCheck {
   const file = data as Partial<ProgressExport>;
   if (file.app !== 'musicgame' || typeof file.version !== 'number') return { ok: false, error: 'notExport' };
   if (file.version > EXPORT_VERSION) return { ok: false, error: 'newer' };
-  const scores = mergeScores(allScores(), parseScores(file.scores));
-  // Compared with retired records too, so importing your own export adds nothing.
-  const attempts = mergeAttempts(everyAttempt(), parseAttempts(file.attempts));
+  const incomingScores = parseScores(file.scores);
+  const incomingAttempts = parseAttempts(file.attempts);
+  const scores = mergeScores(allScores(), incomingScores);
+  // Compared with set-aside records too, so importing your own export adds nothing.
+  const attempts = mergeAttempts(everyAttempt(), incomingAttempts);
   return {
     ok: true,
     plays: scores.newPlays,
     topics: scores.topics,
     answers: attempts.changed,
+    /** False if storage refused part of the import. */
     apply: () => {
-      saveAllScores(scores.merged);
-      // Everything goes back to the active records; App reconciles them again
-      // when PROGRESS_CHANGED fires, setting aside the ones no topic asks.
-      saveAllAttempts(attempts.merged);
-      saveRetiredAttempts({});
+      // Merged again with what is stored now, so answers given since the
+      // preview (in another tab, say) are kept. Imported records join the
+      // active ones; set-aside records stay where they are, and App sorts
+      // both again when PROGRESS_CHANGED fires.
+      const savedScores = saveAllScores(mergeScores(allScores(), incomingScores).merged);
+      const savedAttempts = saveAllAttempts(mergeAttempts(allAttempts(), incomingAttempts).merged);
+      markHistoryUnchecked();
       window.dispatchEvent(new Event(PROGRESS_CHANGED));
+      return savedScores && savedAttempts;
     },
   };
 }

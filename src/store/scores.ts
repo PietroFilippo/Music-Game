@@ -40,8 +40,8 @@ const readAll = (): Scores => parseScores(readStored(KEY));
 /** Every saved score record, for exporting progress. */
 export const allScores = readAll;
 
-export function saveAllScores(all: Scores): void {
-  writeStored(KEY, all);
+export function saveAllScores(all: Scores): boolean {
+  return writeStored(KEY, all);
 }
 
 /**

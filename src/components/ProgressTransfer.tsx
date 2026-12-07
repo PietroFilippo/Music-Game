@@ -102,9 +102,9 @@ export function ProgressTransfer() {
           confirmLabel={t('transfer.confirmButton')}
           onCancel={() => setPending(null)}
           onConfirm={() => {
-            pending.apply();
+            const saved = pending.apply();
             setPending(null);
-            setMessage(t('transfer.done'));
+            setMessage(t(saved ? 'transfer.done' : 'transfer.saveFailed'));
           }}
         />
       )}

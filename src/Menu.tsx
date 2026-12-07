@@ -4,7 +4,7 @@ import { SettingsSheet } from './components/SettingsSheet';
 import { COURSE_MODULES } from './curriculum';
 import { useI18n } from './hooks/useI18n';
 import { TWO_PANE, useMediaQuery } from './hooks/useMediaQuery';
-import { calendarDaysUntil, nextDueAt, weakItems } from './store/attempts';
+import { calendarDaysUntil, historyUnchecked, nextDueAt, weakItems } from './store/attempts';
 import { getScore } from './store/scores';
 import { readStored, writeStored } from './store/storage';
 import type { GameId, ScoreRecord } from './types';
@@ -137,7 +137,8 @@ export function Menu({ onPlay, onLearn, onReview, onNavigate }: Props) {
             const planned = module.games.length === 0;
             const status = planned ? t('home.planned') : module.topicKeys.length ? t('home.inProgress') : '';
             // Review appears once a module has answer history; until something is due it says when it will be.
-            const history = weakItems(module.games, now);
+            // Held back while App sorts out answers to questions the course no longer asks.
+            const history = historyUnchecked() ? [] : weakItems(module.games, now);
             const due = history.filter(c => c.due).length;
             const next = history.length > 0 && due === 0 ? nextReview(module.games) : null;
             return (

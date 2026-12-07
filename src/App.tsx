@@ -3,6 +3,7 @@ import { SettingsProvider } from './SettingsContext';
 import { DesktopBridge, type DesktopRoute } from './desktop/DesktopBridge';
 import { DesktopChrome } from './desktop/DesktopChrome';
 import { QuizNavContext, type QuizNav } from './components/QuizNav';
+import { historyUnchecked, markHistoryChecked, markHistoryUnchecked, needsHistoryCheck } from './store/attempts';
 import { PROGRESS_CHANGED } from './store/transfer';
 import { Menu, recommendTopic } from './Menu';
 import { GAMES } from './games';
@@ -32,22 +33,31 @@ export default function App() {
     return () => window.removeEventListener(PROGRESS_CHANGED, progressChanged);
   }, []);
   // Set aside answers to questions the course no longer asks, so Home's review
-  // counts match what a session can show: once after the first screen is up,
-  // and again after an import brings records back.
+  // counts match what a session can show. Needed after a new build or an
+  // import; Home holds back review counts until it is done. Decided before the
+  // first render, so Home never shows counts it will take back.
+  useState(() => {
+    if (needsHistoryCheck()) markHistoryUnchecked();
+  });
   useEffect(() => {
     let cancelled = false;
     let timer = 0;
-    const schedule = (delay: number) => {
+    const check = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        void import('./review/reconcile').then(m => { if (!cancelled) m.reconcileAttempts(); });
-      }, delay);
+        void import('./review/reconcile').then(m => {
+          if (cancelled) return;
+          if (m.reconcileAttempts().saved) markHistoryChecked();
+          progressChanged();
+        });
+      }, 0);
     };
     const onProgress = (event: Event) => {
-      // RECONCILED in review/reconcile.ts, spelled out so that module stays out of the startup bundle.
-      if ((event as CustomEvent).detail !== 'reconciled') schedule(0);
+      // Not in reply to the check's own event ('reconciled', from review/reconcile.ts,
+      // spelled out so that module stays out of the startup bundle).
+      if ((event as CustomEvent).detail !== 'reconciled' && historyUnchecked()) check();
     };
-    schedule(2000);
+    if (historyUnchecked()) check();
     window.addEventListener(PROGRESS_CHANGED, onProgress);
     return () => {
       cancelled = true;
