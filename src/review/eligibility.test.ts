@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  allAttempts, dueItems, forgetHiddenIds, getAttempts, hasAnyHistory, hiddenIds, historyChecked, newerRecord, nextDueAt,
-  parseAttempts, recordAttempt, resetAttempts, setHiddenIds, type ItemRecord,
+  allAttempts, dueItems, getAttempts, hasAnyHistory, historyChecked, newerRecord, nextDueAt, parseAttempts, recordAttempt,
+  resetAttempts, setAskedTest, type ItemRecord,
 } from '../store/attempts';
 import { buildExport, checkImport, PROGRESS_CHANGED } from '../store/transfer';
-import { checkHistory } from './eligibility';
+import { isAsked } from './eligibility';
 
 // Real IDs from before the 2026-12-07 voicing change: the first shape is still
 // in the quiz; the second, 1–7–3–5 on strings 5–3–2–1, is not.
@@ -16,59 +16,37 @@ const record = (over: Partial<ItemRecord> = {}): ItemRecord =>
   ({ seen: 1, correct: 0, streak: 0, last: 'wrong', lastSeen: '2026-12-01T10:00:00.000Z', avgMs: 900, box: 1, ...over });
 
 describe('answers to questions this build no longer asks', () => {
+  it('knows which questions this build asks', () => {
+    expect(isAsked(TOPIC, KEPT)).toBe(true);
+    expect(isAsked(TOPIC, DROPPED)).toBe(false);
+    expect(isAsked('constructor' as never, 'x')).toBe(false);
+    expect(isAsked('__proto__' as never, 'x')).toBe(false);
+  });
+
   it('leaves them out of review counts without touching the stored history', () => {
     recordAttempt(TOPIC, KEPT, 'wrong', 1500);
     recordAttempt(TOPIC, DROPPED, 'wrong', 1500);
     const stored = localStorage.getItem('musicgame.attempts');
+    // Before the banks load, Home and Stats wait; nothing is filtered yet.
+    expect(historyChecked()).toBe(false);
     expect(due()).toEqual([DROPPED, KEPT].sort());
-    expect(checkHistory()).toEqual({ [TOPIC]: [DROPPED] });
+    setAskedTest(isAsked);
     expect(due()).toEqual([KEPT]);
     expect(nextDueAt([TOPIC])).not.toBeNull();
     // Stored, exported and counted for Reset exactly as before.
     expect(localStorage.getItem('musicgame.attempts')).toBe(stored);
-    expect(Object.keys(buildExport('en').attempts as object)).toEqual([TOPIC]);
-    expect(Object.keys(getAttempts(TOPIC)).sort()).toEqual([DROPPED, KEPT].sort());
+    expect(Object.keys((buildExport('en').attempts as Record<string, object>)[TOPIC]).sort()).toEqual([DROPPED, KEPT].sort());
   });
 
-  it('counts an answer again when its question returns', () => {
-    recordAttempt(TOPIC, KEPT, 'wrong', 1500);
-    setHiddenIds({ [TOPIC]: [KEPT] });
-    expect(due()).toEqual([]);
-    checkHistory();
-    expect(due()).toEqual([KEPT]);
-  });
-
-  it('is known per build, and forgotten after an import even if the app closes before checking', () => {
-    recordAttempt(TOPIC, DROPPED, 'wrong', 1500);
-    checkHistory();
-    expect(historyChecked()).toBe(true);
-    // A list saved by another build does not count.
-    localStorage.setItem('musicgame.attempts.hidden', JSON.stringify({ build: 'older', ids: {} }));
-    expect(historyChecked()).toBe(false);
-    checkHistory();
-    const file = JSON.stringify({ ...buildExport('en'), attempts: { [TOPIC]: { [KEPT]: record() } } });
+  it('holds for answers written later, by an import or another tab', () => {
+    setAskedTest(isAsked);
+    const file = JSON.stringify({ ...buildExport('en'), attempts: { [TOPIC]: { [KEPT]: record(), [DROPPED]: record() } } });
     const check = checkImport(file);
     expect(check.ok && check.apply()).toBe(true);
-    // The import dropped the saved list: the next start works it out again.
-    expect(localStorage.getItem('musicgame.attempts.hidden')).toBeNull();
-    expect(historyChecked()).toBe(false);
-  });
-
-  it('keeps the list for this page when storage refuses to save it', () => {
-    recordAttempt(TOPIC, DROPPED, 'wrong', 1500);
-    forgetHiddenIds();
-    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
-    checkHistory();
-    spy.mockRestore();
-    expect(historyChecked()).toBe(true);
-    expect(due()).toEqual([]);
-    expect(localStorage.getItem('musicgame.attempts.hidden')).toBeNull();
-  });
-
-  it('skips topics the registry does not know', () => {
-    localStorage.setItem('musicgame.attempts', JSON.stringify({ constructor: { x: record() }, 'old-topic': { y: record() } }));
-    expect(() => checkHistory()).not.toThrow();
-    expect(hiddenIds()).toEqual({});
+    expect(due()).toEqual([KEPT]);
+    // Another tab of an older build answers the dropped question again.
+    recordAttempt(TOPIC, DROPPED, 'wrong', 900);
+    expect(due()).toEqual([KEPT]);
   });
 });
 
@@ -76,8 +54,7 @@ describe('importing answer history', () => {
   it('adds nothing when you import your own export, and does not rewrite the history', () => {
     recordAttempt(TOPIC, KEPT, 'wrong', 1500);
     recordAttempt(TOPIC, DROPPED, 'wrong', 1500);
-    const file = JSON.stringify(buildExport('en'));
-    const check = checkImport(file);
+    const check = checkImport(JSON.stringify(buildExport('en')));
     expect(check.ok && check.answers).toBe(0);
     const writes = vi.spyOn(Storage.prototype, 'setItem');
     expect(check.ok && check.apply()).toBe(true);
@@ -115,7 +92,7 @@ describe('importing answer history', () => {
   });
 });
 
-describe('stored question IDs and dates', () => {
+describe('stored question IDs, dates and averages', () => {
   it('keeps IDs named like object properties through reading, answering, importing and export', () => {
     localStorage.setItem('musicgame.attempts', `{"${TOPIC}":{"__proto__":${JSON.stringify(record())},"constructor":${JSON.stringify(record())}}}`);
     expect(Object.keys(getAttempts(TOPIC)).sort()).toEqual(['__proto__', 'constructor']);
@@ -132,11 +109,20 @@ describe('stored question IDs and dates', () => {
     expect(Object.getPrototypeOf(parseAttempts(JSON.parse(file).attempts)[TOPIC as never])).toBe(Object.prototype);
   });
 
-  it('compares answer times as instants, an unreadable date counting as oldest', () => {
-    const fresh = record({ lastSeen: '2026-12-07T10:00:00.000Z', seen: 1 });
+  it('compares answer times as instants; unreadable or far-future dates count as oldest', () => {
+    const fresh = record({ lastSeen: new Date().toISOString(), seen: 1 });
     expect(newerRecord(record({ lastSeen: 'not-a-date', seen: 9 }), fresh)).toBe(fresh);
-    expect(newerRecord(record({ lastSeen: '2026-12-07T09:00:00Z', seen: 9 }), fresh)).toBe(fresh);
-    expect(newerRecord(record({ lastSeen: '2026-12-07T10:00:00Z', seen: 9 }), fresh).seen).toBe(9);
+    expect(newerRecord(record({ lastSeen: '9999', seen: 9 }), fresh)).toBe(fresh);
+    const second = record({ lastSeen: '2026-12-07T10:00:00.000Z', seen: 1 });
+    expect(newerRecord(record({ lastSeen: '2026-12-07T09:00:00Z', seen: 9 }), second)).toBe(second);
+    expect(newerRecord(record({ lastSeen: '2026-12-07T10:00:00Z', seen: 9 }), second).seen).toBe(9);
+  });
+
+  it('keeps a finite average answer time, however large the stored one', () => {
+    localStorage.setItem('musicgame.attempts', JSON.stringify({ [TOPIC]: { [KEPT]: record({ seen: 2, avgMs: Number.MAX_VALUE }) } }));
+    const next = recordAttempt(TOPIC, KEPT, 'correct', 1000);
+    expect(Number.isFinite(next.avgMs)).toBe(true);
+    expect(getAttempts(TOPIC)[KEPT]).toBeDefined();
   });
 
   it('offers Reset for history under any topic, even one the course no longer has', () => {

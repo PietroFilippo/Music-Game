@@ -3,7 +3,8 @@ import { SettingsProvider } from './SettingsContext';
 import { DesktopBridge, type DesktopRoute } from './desktop/DesktopBridge';
 import { DesktopChrome } from './desktop/DesktopChrome';
 import { QuizNavContext, type QuizNav } from './components/QuizNav';
-import { dropUnsavedHiddenIds, HISTORY_KEYS, historyChecked, setHiddenIds } from './store/attempts';
+import { askedTestLoaded, ATTEMPTS_KEY, setAskedTest } from './store/attempts';
+import { SCORES_KEY } from './store/scores';
 import { PROGRESS_CHANGED } from './store/transfer';
 import { Menu, recommendTopic } from './Menu';
 import { GAMES } from './games';
@@ -32,54 +33,49 @@ export default function App() {
     window.addEventListener(PROGRESS_CHANGED, progressChanged);
     return () => window.removeEventListener(PROGRESS_CHANGED, progressChanged);
   }, []);
-  // Works out which stored answers are to questions this build no longer
-  // asks, so review counts leave them out (see src/store/attempts.ts): on a
-  // new build, after an import, and when another tab changes the history.
-  // Home holds back review counts until it is known. The question banks load
-  // with it, outside the startup bundle.
+  // Loads the test of which questions this build asks, so review counts leave
+  // out stored answers to dropped ones (see src/store/attempts.ts). Home holds
+  // back review counts until then. If the question banks do not load in time,
+  // it tries twice more, then shows counts unfiltered for this page; a review
+  // session still skips questions it cannot show.
   useEffect(() => {
+    if (askedTestLoaded()) return;
     let cancelled = false;
     let timer = 0;
     let failures = 0;
-    const check = (delay = 0) => {
-      window.clearTimeout(timer);
+    const load = (delay: number) => {
       timer = window.setTimeout(() => {
-        import('./review/eligibility').then(m => {
+        const deadline = new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('timeout')), 15_000));
+        Promise.race([import('./review/eligibility'), deadline]).then(m => {
           if (cancelled) return;
-          m.checkHistory();
-          failures = 0;
+          m.prepareAskedTest();
+          setAskedTest(m.isAsked);
           progressChanged();
         }).catch(() => {
           if (cancelled) return;
-          // The banks did not load (offline, say): try again, then show counts unfiltered
-          // rather than hide review; a review session still skips unknown questions.
           failures += 1;
-          if (failures < 3) check(2000 * failures);
-          else {
-            setHiddenIds({});
+          if (failures < 3) {
+            load(2000 * failures);
+          } else {
+            setAskedTest(() => true, { fallback: true });
             progressChanged();
           }
         });
       }, delay);
     };
-    const onProgress = () => {
-      if (!historyChecked()) check();
-    };
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== null && !(HISTORY_KEYS as readonly string[]).includes(event.key)) return;
-      // Another tab answered, imported or reset: its build may ask other questions.
-      dropUnsavedHiddenIds();
-      check();
-    };
-    if (!historyChecked()) check();
-    window.addEventListener(PROGRESS_CHANGED, onProgress);
-    window.addEventListener('storage', onStorage);
+    load(0);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
-      window.removeEventListener(PROGRESS_CHANGED, onProgress);
-      window.removeEventListener('storage', onStorage);
     };
+  }, []);
+  // Another tab answered, imported or reset: read progress again.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === ATTEMPTS_KEY || event.key === SCORES_KEY) progressChanged();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
   // The tray menu opens the tuner or the recommended topic.
   const openFromTray = (to: DesktopRoute) => setRoute(to === 'tuner' ? 'tuner' : recommendTopic().id);

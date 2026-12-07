@@ -1,5 +1,5 @@
 import type { Language } from '../types';
-import { allAttempts, forgetHiddenIds, mergeAttempts, parseAttempts, saveAllAttempts } from './attempts';
+import { allAttempts, mergeAttempts, parseAttempts, saveAllAttempts } from './attempts';
 import { allScores, mergeScores, parseScores, saveAllScores } from './scores';
 import { readStored, writeStored } from './storage';
 
@@ -67,10 +67,6 @@ export function checkImport(text: string): ImportCheck {
     answers: attempts.changed,
     /** False if storage refused part of the import. */
     apply: () => {
-      // Imported answers may be to questions this build no longer asks: the
-      // list of hidden IDs is dropped first, so even if the app closes now the
-      // next start works it out again before Home shows review counts.
-      forgetHiddenIds();
       // Merged again with what is stored now, so answers given since the
       // preview (in another tab, say) are kept; written only if the import
       // adds something.

@@ -97,10 +97,13 @@ export function saveAllAttempts(all: AllItems): boolean {
   return writeStored(KEY, all);
 }
 
-/** A record's last answer in epoch ms; an unreadable date counts as older than any real one. */
+/**
+ * A record's last answer in epoch ms. An unreadable date, or one more than a
+ * day in the future (a hand-edited "9999", say), counts as older than any real one.
+ */
 const answeredAt = (r: ItemRecord) => {
   const ms = Date.parse(r.lastSeen);
-  return Number.isNaN(ms) ? -Infinity : ms;
+  return Number.isNaN(ms) || ms > Date.now() + 86_400_000 ? -Infinity : ms;
 };
 
 /**
@@ -119,48 +122,29 @@ export function newerRecord(a: ItemRecord, b: ItemRecord): ItemRecord {
 }
 
 // Answer history is one store that only answers, imports and Reset change.
-// Stored answers to questions this build no longer asks (such as the voicings
-// Module 4 dropped on 2026-12-07) stay in it: they are exported, and count
-// again if their question returns. Review counts, due dates and Stats leave
-// them out, using a list of their IDs that src/review/eligibility.ts works out
-// once per build and again after an import or a change from another tab. Until
-// the list is known, Home holds back review counts.
-const HIDDEN_KEY = 'musicgame.attempts.hidden';
-export const HISTORY_KEYS = [KEY, HIDDEN_KEY] as const;
-type HiddenIds = Partial<Record<GameId, ReadonlySet<string>>>;
-// The list for this page when storage refused to keep it.
-let unsaved: HiddenIds | null = null;
+// Answers to questions this build no longer asks (such as the voicings Module 4
+// dropped on 2026-12-07) stay in it: they are exported, and count again if
+// their question returns. Review counts, due dates and Stats leave them out,
+// asking a test that comes from the question banks (src/review/eligibility.ts).
+// The banks load outside the startup bundle, so App provides the test once they
+// have loaded; until then Home and Stats hold back review counts. The test is
+// about questions, not records, so it holds for answers written later, by an
+// import or by another tab, and nothing about it is saved.
+export const ATTEMPTS_KEY = KEY;
+type AskedTest = (gameId: GameId, itemId: string) => boolean;
+let asked: AskedTest | null = null;
+let askedIsFallback = false;
 
-const toSets = (ids: Record<string, unknown>): HiddenIds => Object.fromEntries(Object.entries(ids)
-  .filter(([, list]) => Array.isArray(list))
-  .map(([gameId, list]) => [gameId, new Set((list as unknown[]).filter((id): id is string => typeof id === 'string'))]));
+/** Whether review counts can be shown: App has provided the test, or given up and shows them unfiltered. */
+export const historyChecked = () => asked !== null;
+/** Whether the real test is in place, rather than the unfiltered fallback. */
+export const askedTestLoaded = () => asked !== null && !askedIsFallback;
 
-/** IDs of stored answers to questions this build no longer asks; null until worked out for this build. */
-export function hiddenIds(): HiddenIds | null {
-  const saved = readStored(HIDDEN_KEY);
-  if (isObject(saved) && saved.build === __BUILD_ID__ && isObject(saved.ids)) return toSets(saved.ids);
-  return unsaved;
+/** Installs the test; `fallback` marks the unfiltered stand-in used when the banks cannot load. */
+export function setAskedTest(test: AskedTest | null, { fallback = false } = {}): void {
+  asked = test;
+  askedIsFallback = test !== null && fallback;
 }
-
-/** Whether review counts can be shown: the hidden IDs are known for this build. */
-export const historyChecked = () => hiddenIds() !== null;
-
-/** Saves the hidden IDs for this build; if storage refuses, they still hold for this page. */
-export function setHiddenIds(ids: Record<string, string[]>): void {
-  unsaved = writeStored(HIDDEN_KEY, { build: __BUILD_ID__, ids }) ? null : toSets(ids);
-}
-
-/** After an import: the stored answers may include IDs this build does not ask, so the list must be worked out again. */
-export function forgetHiddenIds(): void {
-  unsaved = null;
-  removeStored(HIDDEN_KEY);
-}
-
-/** Drops this page's unsaved list, as when another tab changed the history. */
-export function dropUnsavedHiddenIds(): void {
-  unsaved = null;
-}
-
 
 /**
  * Adds imported answer history to this. For a question answered in both
@@ -193,7 +177,7 @@ export function recordAttempt(gameId: GameId, itemId: string, result: AttemptRes
     streak: result === 'correct' ? (prev?.streak ?? 0) + 1 : 0,
     last: result,
     lastSeen: new Date(now).toISOString(),
-    avgMs: Math.round(((prev?.avgMs ?? 0) * (seen - 1) + Math.max(0, ms)) / seen),
+    avgMs: Math.round((prev?.avgMs ?? 0) + (Math.max(0, ms) - (prev?.avgMs ?? 0)) / seen),
     box: nextBox(prev?.box, result),
   };
   // Only this item is rewritten; other records keep their saved form.
@@ -216,10 +200,7 @@ export function getAttempts(gameId: GameId): Record<string, ItemRecord> {
   return out;
 }
 
-const visible = (gameId: GameId, hidden: HiddenIds | null) => {
-  const gone = hidden?.[gameId];
-  return Object.entries(getAttempts(gameId)).filter(([id]) => !gone?.has(id));
-};
+const visible = (gameId: GameId) => Object.entries(getAttempts(gameId)).filter(([id]) => !asked || asked(gameId, id));
 
 /** Whether any of these games has answer history, hidden answers included (Stats offers Reset for them). */
 export function hasAttempts(gameIds: readonly GameId[]): boolean {
@@ -251,8 +232,7 @@ const seenAt = (item: ItemRecord) => Date.parse(item.lastSeen) || 0;
  * box, then the lowest accuracy, then the longest since last seen.
  */
 export function weakItems(gameIds: readonly GameId[], now = Date.now()): ReviewCandidate[] {
-  const hidden = hiddenIds();
-  const candidates = gameIds.flatMap(gameId => visible(gameId, hidden).map(([itemId, record]) => ({
+  const candidates = gameIds.flatMap(gameId => visible(gameId).map(([itemId, record]) => ({
     gameId, itemId, record, due: dueAt(record) <= now, accuracy: record.correct / record.seen,
   })));
   return candidates.sort((a, b) => Number(b.due) - Number(a.due) || a.record.box - b.record.box
@@ -266,8 +246,7 @@ export function dueItems(gameIds: readonly GameId[], now = Date.now()): ReviewCa
 
 /** When the next of these games' answered items comes due, in epoch milliseconds; null without history. */
 export function nextDueAt(gameIds: readonly GameId[]): number | null {
-  const hidden = hiddenIds();
-  const times = gameIds.flatMap(gameId => visible(gameId, hidden).map(([, record]) => dueAt(record)));
+  const times = gameIds.flatMap(gameId => visible(gameId).map(([, record]) => dueAt(record)));
   return times.length ? Math.min(...times) : null;
 }
 

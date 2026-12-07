@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { loadSettings } from './SettingsContext';
-import { forgetHiddenIds, getAttempts, recordAttempt } from './store/attempts';
+import { askedTestLoaded, getAttempts, recordAttempt } from './store/attempts';
 import { getScore, recordScore, resetAllScores } from './store/scores';
 
 // Notation rendering is exercised in the browser.
@@ -50,7 +50,8 @@ describe('review weak spots', () => {
     recordAttempt('notas-teclado', 'D', 'wrong', 900);
     render(<App />);
     const module1 = () => within(screen.getByRole('region', { name: 'Music-reading foundations' }));
-    fireEvent.click(module1().getByRole('button', { name: 'Review weak spots · 1' }));
+    // A fresh start: the review appears once the question banks have loaded.
+    fireEvent.click(await module1().findByRole('button', { name: 'Review weak spots · 1' }, { timeout: 10000 }));
     expect(await screen.findByText('Round 1 of 1', {}, { timeout: 5000 })).toBeDefined();
     expect(screen.getByRole('heading', { name: 'Review · Module 1' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'D' }));
@@ -100,7 +101,6 @@ describe('answer history after a new build', () => {
     // One question Module 4 still asks and one it dropped on 2026-12-07; no build has checked them yet.
     recordAttempt('tetrades-formacoes', 'degree-C-maj7-3:10_2:12_1:12_0:12-1', 'wrong', 900);
     recordAttempt('tetrades-formacoes', 'order-C-maj7-4:3_2:4_1:5_0:3', 'wrong', 900);
-    forgetHiddenIds();
     render(<App />);
     const module4 = () => within(screen.getByRole('region', { name: 'Seventh chords and harmonic application' }));
     expect(module4().queryByRole('button', { name: /Review weak spots/ })).toBeNull();
@@ -113,8 +113,8 @@ describe('answer history changed in another tab', () => {
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter' }));
     render(<App />);
     const module4 = () => within(screen.getByRole('region', { name: 'Seventh chords and harmonic application' }));
-    expect(module4().queryByRole('button', { name: /Review weak spots/ })).toBeNull();
-    // Another tab, perhaps of an older build, saved answers to a kept and a dropped question.
+    // Once the banks have loaded, another tab (perhaps of an older build) saves answers to a kept and a dropped question.
+    await vi.waitFor(() => expect(askedTestLoaded()).toBe(true), { timeout: 10000 });
     recordAttempt('tetrades-formacoes', 'degree-C-maj7-3:10_2:12_1:12_0:12-1', 'wrong', 900);
     recordAttempt('tetrades-formacoes', 'order-C-maj7-4:3_2:4_1:5_0:3', 'wrong', 900);
     window.dispatchEvent(new StorageEvent('storage', { key: 'musicgame.attempts' }));

@@ -2,6 +2,8 @@ import { DIFFICULTIES, type Difficulty, type GameId, type PlayRecord, type Score
 import { readStored, removeStored, writeStored } from './storage';
 
 const KEY = 'musicgame.scores';
+/** The storage key, so other tabs' changes can be noticed. */
+export const SCORES_KEY = KEY;
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isObject = (value: unknown): value is Record<string, unknown> =>
