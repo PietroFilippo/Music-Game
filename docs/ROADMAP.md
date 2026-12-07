@@ -1,6 +1,6 @@
 # Guitar curriculum roadmap
 
-Updated 2026-10-15. Guitar and electric guitar are the primary instruments for this project.
+Updated 2026-12-07. Guitar and electric guitar are the primary instruments for this project.
 
 ## Original plan and present scope
 
@@ -50,7 +50,15 @@ All four sections can be expanded or collapsed independently, and the browser re
 
 8. **Desktop app for Windows** (2026-10-16). A Tauri build has a frameless window with the app's own caption buttons, and lives in the tray: about 5 MB when idle, with the window rebuilt on demand. It also has a tray menu, starting with Windows, and progress export/import to move scores and answer history between the browser and the desktop app. See the README and `docs/design/DESKTOP.md`.
 
-**Next step:** test all four modules with learners, on real guitars and on phones, where the fretboard's touch targets are small. Compare the generated triad and seventh-chord shapes with the teacher's handouts. Test the tuner with real guitars and setups before starting play-to-answer. Use the feedback to refine explanations, difficulty and navigation.
+**Next step:** test all four modules with learners, on real guitars and on phones, where the fretboard's touch targets are small. Test the tuner with real guitars and setups before starting play-to-answer. Use the feedback to refine explanations, difficulty and navigation.
+
+### 2026-12-07: Reference screen and the handouts compared
+
+1. **Reference**, a header icon on Home, for looking things up outside lessons and quizzes: every note on the neck (frets 0–12), and the two teacher handouts redrawn from any root, with the selected shape on the whole neck and Listen buttons. See the README.
+2. **The handouts, transcribed and compared.** The scanned pages are still not in the repository; `src/music/handouts.ts` holds their shapes as data, and `handouts.test.ts` checks every printed dot of the triad sheet and the degree order of every seventh-chord voicing in all twelve keys.
+   - **Arpejos de Tríades.pdf** holds the five CAGED positions of the major and the minor triad, in the order A, G, E, D, C, which is also their order up the neck. Each diagram is every chord tone within four or five frets, on all six strings, with the roots drawn hollow. Module 3's arpeggio questions use a different, smaller shape: one octave from the root, on adjacent strings.
+   - **Tétrades.pdf** has four rows of seven qualities (7M, m7, m7(♭5), 7, 7M(♯5), m7M, °), all with the root in the bass: 1–7–3–5 on strings 6–4–3–2, 1–5–7–3 on 4–3–2–1, 1–3–5–7 on 5–4–3–2 and 1–5–7–3 on 5–4–3–2. In the 1–3–5–7 row the m7 and 7 shapes are redrawn by hand as R–♭3–♭7–R and R–3–♭7–R, without the fifth, and the handout marks barres on three shapes.
+   - **Open decision:** Module 4 matches three of those layouts, but it builds 1–3–5–7 on strings 4–3–2–1 instead of 5–4–3–2, and adds 1–7–3–5 on strings 5–3–2–1, which the handout does not have. Changing the quiz layouts would change their question IDs, and with them the answer history used by Review weak spots.
 
 ## Module 2: fretboard and intervals
 
@@ -82,7 +90,7 @@ Suggested games: build a triad, identify its quality, select its chord tones on 
 - close voicings on the string sets 1–2–3 to 4–5–6, with the inversion set by the lowest note;
 - introductory arpeggios with roots on strings 6, 5 and 4, skipping no strings and stretching at most three frets.
 
-The progressions topic covers the harmonized major scale (I, IIm, IIIm, IV, V, VIm, VIIm(♭5) / I, ii, iii, IV, V, vi, vii°), I–IV–V, I–V–vi–IV and ii–V–I, transposition and common tones. The shapes still need comparing with **Arpejos de Tríades.pdf**.
+The progressions topic covers the harmonized major scale (I, IIm, IIIm, IV, V, VIm, VIIm(♭5) / I, ii, iii, IV, V, vi, vii°), I–IV–V, I–V–vi–IV and ii–V–I, transposition and common tones. The handout was compared on 2026-12-07: it teaches the five full-position (CAGED) shapes, which the Reference screen draws; these quizzes keep their one-octave shapes.
 
 ## Module 4: tetrads and harmonic application
 
@@ -102,7 +110,7 @@ Suggested games: identify a seventh-chord quality, find a missing chord tone, ma
 - **Voicings.** They are generated in the handout's layouts, as described above: 1–7–3–5 on strings 6–4–3–2 and 5–3–2–1, 1–5–7–3 on 5–4–3–2 and 4–3–2–1, and 1–3–5–7 on 4–3–2–1. Each has the root in the bass, every chord tone once, frets 0–12 and a span of at most five frets.
 - **Progressions.** They cover the harmonized major scale in tetrads, ii–V–I in eight keys, guide tones (the 7th falling by step to the next 3rd) and chord-tone targets in solos.
 
-The handout itself was not available when this was built, so these voicings follow its layouts as described in this roadmap. They should be compared with the handout and tried on real guitars, especially for the five-fret stretches and the muting of skipped strings.
+The handout was not available when this was built. Compared on 2026-12-07, three of the five layouts match it; see [the comparison](#2026-12-07-reference-screen-and-the-handouts-compared). The voicings should still be tried on real guitars, especially for the five-fret stretches and the muting of skipped strings.
 
 ## Practice features across modules
 
@@ -178,6 +186,6 @@ The spec and its approved decisions are in [`docs/design/REDESIGN.md`](design/RE
 - Use both chord accompaniment and melodic applications; arpeggios recur in modules 3 and 4 as the harmony becomes richer.
 - Preserve Portuguese and English support. Explain the equivalence of symbols such as `7M` and `maj7`.
 - Keep written guitar pitch and sounding pitch explicit when extending notation or adding audio: standard guitar notation sounds an octave below the written pitch. `src/music/guitar.ts` maps fretboard positions to written notes on this basis; audio would need the sounding pitch.
-- Treat the teacher PDFs as curriculum references. Their scanned pages have not been embedded in the app or added to the repository. The Module 3 and 4 games follow the layouts described above, but their shapes are generated and still need comparing with the handouts.
+- Treat the teacher PDFs as curriculum references. Their scanned pages have not been embedded in the app or added to the repository; the Reference screen redraws their shapes from data transcribed in `src/music/handouts.ts`. The Module 3 and 4 games generate their own shapes, compared with the handouts on 2026-12-07.
 
 The progression is consistent with the topics in [Berklee's Guitar Fundamentals syllabus](https://online.berklee.edu/courses/guitar-fundamentals), which connects fretboard knowledge, scales, reading, triads and seventh chords. This is supporting background, not the source of the project's original module plan.

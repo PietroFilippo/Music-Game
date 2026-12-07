@@ -10,10 +10,11 @@ import { LESSONS } from './lessons';
 import { useI18n } from './hooks/useI18n';
 import type { GameId } from './types';
 
-type Route = 'menu' | 'stats' | 'tuner' | GameId | `learn:${GameId}` | `review:${string}`;
+type Route = 'menu' | 'stats' | 'tuner' | 'reference' | GameId | `learn:${GameId}` | `review:${string}`;
 
 const Stats = lazy(() => import('./Stats').then(m => ({ default: m.Stats })));
 const Tuner = lazy(() => import('./Tuner').then(m => ({ default: m.Tuner })));
+const Reference = lazy(() => import('./reference/Reference').then(m => ({ default: m.Reference })));
 const ReviewSession = lazy(() => import('./review/ReviewSession').then(m => ({ default: m.ReviewSession })));
 
 function Loading() {
@@ -67,6 +68,7 @@ export default function App() {
         )}
         {route === 'stats' && <Stats onBack={back} onStart={id => setRoute(`learn:${id}`)} />}
         {route === 'tuner' && <Tuner onBack={back} />}
+        {route === 'reference' && <Reference onBack={back} />}
         {Game && <QuizNavContext.Provider value={nav}><Game key={route} onExit={back} /></QuizNavContext.Provider>}
         {reviewModule && <ReviewSession key={route} moduleId={reviewModule} onExit={back} />}
         {lesson}

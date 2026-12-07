@@ -12,7 +12,7 @@ import type { GameId, ScoreRecord } from './types';
 const EXPANSION_KEY = 'musicgame.modules';
 const GOOD_ENOUGH = 80;
 
-export type Destination = 'stats' | 'tuner';
+export type Destination = 'reference' | 'stats' | 'tuner';
 
 interface Props {
   onPlay: (id: GameId) => void;
@@ -103,6 +103,7 @@ export function Menu({ onPlay, onLearn, onReview, onNavigate }: Props) {
     <div className="page home">
       <header className="topbar" data-tauri-drag-region="deep">
         <h1 className="wordmark">{t('menu.title')}</h1>
+        <button type="button" className="ibtn" aria-label={t('menu.tab.reference')} onClick={() => onNavigate('reference')}><Icon name="neck" /></button>
         <button type="button" className="ibtn" aria-label={t('menu.tab.stats')} onClick={() => onNavigate('stats')}><Icon name="stats" /></button>
         <button type="button" className="ibtn" aria-label={t('menu.tab.tuner')} onClick={() => onNavigate('tuner')}><Icon name="tuner" /></button>
         <button type="button" className="ibtn" aria-label={t('settings.title')} onClick={() => setSettingsOpen(true)}><Icon name="settings" /></button>

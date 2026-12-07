@@ -5,7 +5,7 @@ import { OPEN_STRING_LETTERS, STRING_COUNT, parsePositionKey, positionKey, type 
 import { shortNoteLabel } from '../music/notes';
 import { useSettings } from '../SettingsContext';
 
-export type MarkerTone = 'accent' | 'plain' | 'root' | 'wrong';
+export type MarkerTone = 'accent' | 'plain' | 'quiet' | 'root' | 'rootRing' | 'solid' | 'wrong';
 export type StringLabelMode = 'name' | 'number' | 'both' | 'none';
 
 // A highlighted position. Labels can be note names, fret numbers, roots ("R")
@@ -34,7 +34,12 @@ interface Props {
 const TONES: Record<MarkerTone, { fill: string; stroke: string; text: string }> = {
   accent: { fill: 'var(--accent)', stroke: 'var(--accent)', text: 'var(--on-accent)' },
   plain: { fill: 'var(--surface)', stroke: 'var(--fg)', text: 'var(--fg)' },
+  // Present but in the background, e.g. sharps and flats on a map of natural notes.
+  quiet: { fill: 'var(--bg-sunken)', stroke: 'var(--outline)', text: 'var(--muted)' },
   root: { fill: 'var(--amber)', stroke: 'var(--amber)', text: 'var(--on-accent)' },
+  // Unlabeled shapes drawn like a printed chart: the root hollow, the other notes filled.
+  rootRing: { fill: 'var(--surface)', stroke: 'var(--amber)', text: 'var(--amber)' },
+  solid: { fill: 'var(--fg)', stroke: 'var(--fg)', text: 'var(--bg)' },
   wrong: { fill: 'var(--danger)', stroke: 'var(--danger)', text: 'var(--on-accent)' },
 };
 
@@ -199,7 +204,7 @@ export function Fretboard({
               <circle cx={x(m.fret)} cy={y(m.string)} r={wide ? 14 : 11} fill={tone.fill} stroke={tone.stroke} strokeWidth={2} />
               {text && (
                 <text x={x(m.fret)} y={y(m.string) + 4} fontSize={wide ? 10 : 11} textAnchor="middle" fill={tone.text}
-                  fontWeight={m.tone === 'plain' || !m.tone ? 500 : 700}>
+                  fontWeight={m.tone === 'plain' || m.tone === 'quiet' || !m.tone ? 500 : 700}>
                   {text}
                 </text>
               )}

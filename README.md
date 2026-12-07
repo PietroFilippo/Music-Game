@@ -10,7 +10,11 @@ The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000
 
 - **Home** is a course board. A Continue band on top recommends the most recent topic if its last score was under 80%, otherwise the next unplayed topic, otherwise the weakest one. Below it, every module has a progress ring, a due-for-review badge and its topics, each with Learn and Practice. On wide windows the modules sit side by side (four columns from 1600 px) with every topic listed; in one column, modules whose topics have all been played start collapsed.
 - **Review weak spots:** once a module has answer history, its card offers Review weak spots with the number of questions due, or says "Nothing to review today" and when the next review comes. A session takes up to ten due questions across the module's topics, missed ones first, and does not change scores.
-- **Header icons** open Stats, the Tuner and Settings.
+- **Header icons** open the Reference, Stats, the Tuner and Settings.
+- **Reference** is for looking things up rather than practicing, in three views:
+  - **Notes** labels every position from the open strings to fret 12, sharps and flats in a quieter style, with a switch to naturals only and to flat names. Pick a note name, or tap a position, to light up every place that note is played; a tapped position also shows its tab, its written note and a Listen button.
+  - **Triads** and **Seventh chords** redraw the teacher's two handouts (*Arpejos de Tríades* and *Tétrades*) from any of twelve roots: rows of small diagrams as on the printed page, labeled with degrees, note names or plain dots (the root hollow, as printed). The selected shape is shown on the whole neck (a large diagram on phones) with its notes, its degrees from the lowest note up, and Listen buttons for the chord and the arpeggio. Note names that would need a double sharp or flat use a single-accidental equivalent.
+  - The screen reopens on the last view, root and labels.
 - **Settings** opens as a centered dialog on wide screens and as a bottom sheet on phones, also during a quiz.
 - **Quizzes:**
   - The header shows a round strip, correct and wrong counts, a countdown ring when timed, and a sound toggle.
