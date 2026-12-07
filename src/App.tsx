@@ -3,7 +3,7 @@ import { SettingsProvider } from './SettingsContext';
 import { DesktopBridge, type DesktopRoute } from './desktop/DesktopBridge';
 import { DesktopChrome } from './desktop/DesktopChrome';
 import { QuizNavContext, type QuizNav } from './components/QuizNav';
-import { historyUnchecked, markHistoryChecked, markHistoryUnchecked, needsHistoryCheck } from './store/attempts';
+import { dropUnsavedHiddenIds, HISTORY_KEYS, historyChecked, setHiddenIds } from './store/attempts';
 import { PROGRESS_CHANGED } from './store/transfer';
 import { Menu, recommendTopic } from './Menu';
 import { GAMES } from './games';
@@ -32,37 +32,53 @@ export default function App() {
     window.addEventListener(PROGRESS_CHANGED, progressChanged);
     return () => window.removeEventListener(PROGRESS_CHANGED, progressChanged);
   }, []);
-  // Set aside answers to questions the course no longer asks, so Home's review
-  // counts match what a session can show. Needed after a new build or an
-  // import; Home holds back review counts until it is done. Decided before the
-  // first render, so Home never shows counts it will take back.
-  useState(() => {
-    if (needsHistoryCheck()) markHistoryUnchecked();
-  });
+  // Works out which stored answers are to questions this build no longer
+  // asks, so review counts leave them out (see src/store/attempts.ts): on a
+  // new build, after an import, and when another tab changes the history.
+  // Home holds back review counts until it is known. The question banks load
+  // with it, outside the startup bundle.
   useEffect(() => {
     let cancelled = false;
     let timer = 0;
-    const check = () => {
+    let failures = 0;
+    const check = (delay = 0) => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        void import('./review/reconcile').then(m => {
+        import('./review/eligibility').then(m => {
           if (cancelled) return;
-          if (m.reconcileAttempts().saved) markHistoryChecked();
+          m.checkHistory();
+          failures = 0;
           progressChanged();
+        }).catch(() => {
+          if (cancelled) return;
+          // The banks did not load (offline, say): try again, then show counts unfiltered
+          // rather than hide review; a review session still skips unknown questions.
+          failures += 1;
+          if (failures < 3) check(2000 * failures);
+          else {
+            setHiddenIds({});
+            progressChanged();
+          }
         });
-      }, 0);
+      }, delay);
     };
-    const onProgress = (event: Event) => {
-      // Not in reply to the check's own event ('reconciled', from review/reconcile.ts,
-      // spelled out so that module stays out of the startup bundle).
-      if ((event as CustomEvent).detail !== 'reconciled' && historyUnchecked()) check();
+    const onProgress = () => {
+      if (!historyChecked()) check();
     };
-    if (historyUnchecked()) check();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && !(HISTORY_KEYS as readonly string[]).includes(event.key)) return;
+      // Another tab answered, imported or reset: its build may ask other questions.
+      dropUnsavedHiddenIds();
+      check();
+    };
+    if (!historyChecked()) check();
     window.addEventListener(PROGRESS_CHANGED, onProgress);
+    window.addEventListener('storage', onStorage);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       window.removeEventListener(PROGRESS_CHANGED, onProgress);
+      window.removeEventListener('storage', onStorage);
     };
   }, []);
   // The tray menu opens the tuner or the recommended topic.

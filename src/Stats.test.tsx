@@ -94,14 +94,14 @@ describe('stats resets and reviews', () => {
   });
 });
 
-describe('stats and set-aside history', () => {
-  it('offers Reset when the only history is set aside, and clears it', () => {
+describe('stats and history of removed topics', () => {
+  it('offers Reset when the only history belongs to a topic the course no longer has', () => {
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));
     const record = { seen: 1, correct: 0, streak: 0, last: 'wrong', lastSeen: '2026-12-01T10:00:00.000Z', avgMs: 900, box: 1 };
-    localStorage.setItem('musicgame.attempts.retired', JSON.stringify({ 'tetrades-formacoes': { 'order-old': record } }));
+    localStorage.setItem('musicgame.attempts', JSON.stringify({ 'removed-topic': { 'old-question': record } }));
     const { button, confirm } = showStats();
     fireEvent.click(button('Reset all progress'));
     confirm();
-    expect(localStorage.getItem('musicgame.attempts.retired')).toBeNull();
+    expect(localStorage.getItem('musicgame.attempts')).toBeNull();
   });
 });

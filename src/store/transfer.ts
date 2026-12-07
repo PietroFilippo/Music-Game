@@ -1,5 +1,5 @@
 import type { Language } from '../types';
-import { allAttempts, everyAttempt, markHistoryUnchecked, mergeAttempts, parseAttempts, saveAllAttempts } from './attempts';
+import { allAttempts, forgetHiddenIds, mergeAttempts, parseAttempts, saveAllAttempts } from './attempts';
 import { allScores, mergeScores, parseScores, saveAllScores } from './scores';
 import { readStored, writeStored } from './storage';
 
@@ -21,7 +21,7 @@ export interface ProgressExport {
 }
 
 export function buildExport(language: Language, now = new Date()): ProgressExport {
-  return { app: 'musicgame', version: EXPORT_VERSION, exportedAt: now.toISOString(), language, scores: allScores(), attempts: everyAttempt() };
+  return { app: 'musicgame', version: EXPORT_VERSION, exportedAt: now.toISOString(), language, scores: allScores(), attempts: allAttempts() };
 }
 
 /** musicgame-progress-YYYY-MM-DD.json, in local time. */
@@ -59,8 +59,7 @@ export function checkImport(text: string): ImportCheck {
   const incomingScores = parseScores(file.scores);
   const incomingAttempts = parseAttempts(file.attempts);
   const scores = mergeScores(allScores(), incomingScores);
-  // Compared with set-aside records too, so importing your own export adds nothing.
-  const attempts = mergeAttempts(everyAttempt(), incomingAttempts);
+  const attempts = mergeAttempts(allAttempts(), incomingAttempts);
   return {
     ok: true,
     plays: scores.newPlays,
@@ -68,13 +67,16 @@ export function checkImport(text: string): ImportCheck {
     answers: attempts.changed,
     /** False if storage refused part of the import. */
     apply: () => {
+      // Imported answers may be to questions this build no longer asks: the
+      // list of hidden IDs is dropped first, so even if the app closes now the
+      // next start works it out again before Home shows review counts.
+      forgetHiddenIds();
       // Merged again with what is stored now, so answers given since the
-      // preview (in another tab, say) are kept. Imported records join the
-      // active ones; set-aside records stay where they are, and App sorts
-      // both again when PROGRESS_CHANGED fires.
+      // preview (in another tab, say) are kept; written only if the import
+      // adds something.
       const savedScores = saveAllScores(mergeScores(allScores(), incomingScores).merged);
-      const savedAttempts = saveAllAttempts(mergeAttempts(allAttempts(), incomingAttempts).merged);
-      markHistoryUnchecked();
+      const answers = mergeAttempts(allAttempts(), incomingAttempts);
+      const savedAttempts = answers.changed === 0 || saveAllAttempts(answers.merged);
       window.dispatchEvent(new Event(PROGRESS_CHANGED));
       return savedScores && savedAttempts;
     },

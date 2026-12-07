@@ -66,20 +66,28 @@ function readAll(): Attempts {
 
 type AllItems = Partial<Record<GameId, Record<string, ItemRecord>>>;
 
+/** Own keys only: a stored ID such as "constructor" must not find Object.prototype's. */
+export const hasOwn = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
+
+/** Sets a key as plain data: assigning "__proto__" would replace the object's prototype instead. */
+export function setOwn<T>(object: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 /** The well-formed answer records in saved or imported data, by game and question. */
 export function parseAttempts(saved: unknown): AllItems {
   if (!isObject(saved)) return {};
-  const out: AllItems = {};
+  const out: Record<string, Record<string, ItemRecord>> = {};
   for (const [gameId, items] of Object.entries(saved)) {
     if (!isObject(items)) continue;
     const valid: Record<string, ItemRecord> = {};
     for (const [id, raw] of Object.entries(items)) {
       const item = readItem(raw);
-      if (item) valid[id] = item;
+      if (item) setOwn(valid, id, item);
     }
-    if (Object.keys(valid).length) out[gameId as GameId] = valid;
+    if (Object.keys(valid).length) setOwn(out, gameId, valid);
   }
-  return out;
+  return out as AllItems;
 }
 
 /** Every saved answer record, for exporting progress. */
@@ -89,16 +97,19 @@ export function saveAllAttempts(all: AllItems): boolean {
   return writeStored(KEY, all);
 }
 
-/** Own keys only: a stored ID such as "constructor" must not find Object.prototype's. */
-export const hasOwn = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
+/** A record's last answer in epoch ms; an unreadable date counts as older than any real one. */
+const answeredAt = (r: ItemRecord) => {
+  const ms = Date.parse(r.lastSeen);
+  return Number.isNaN(ms) ? -Infinity : ms;
+};
 
 /**
- * Which of two records of one question to keep: the later answer, and on a
- * tie the one with more answers, then more correct ones. The choice depends
- * only on the records, never on where each copy was stored.
+ * Which of two records of one question to keep when an import meets stored
+ * history: the later answer, and on a tie the one with more answers, then more
+ * correct ones. The choice depends only on the records.
  */
 export function newerRecord(a: ItemRecord, b: ItemRecord): ItemRecord {
-  const order = (r: ItemRecord) => [r.lastSeen, r.seen, r.correct, r.streak, r.box, r.avgMs, r.last] as const;
+  const order = (r: ItemRecord) => [answeredAt(r), r.seen, r.correct, r.streak, r.box, r.avgMs, r.last] as const;
   const x = order(a);
   const y = order(b);
   for (let i = 0; i < x.length; i++) {
@@ -107,37 +118,49 @@ export function newerRecord(a: ItemRecord, b: ItemRecord): ItemRecord {
   return a;
 }
 
-// Records of questions the course no longer asks, set aside by
-// reconcileAttempts (src/review/reconcile.ts) rather than deleted: exports stay
-// complete, and a question that comes back finds its history. Review counts,
-// due dates and Stats read only the active records above.
-const RETIRED_KEY = 'musicgame.attempts.retired';
+// Answer history is one store that only answers, imports and Reset change.
+// Stored answers to questions this build no longer asks (such as the voicings
+// Module 4 dropped on 2026-12-07) stay in it: they are exported, and count
+// again if their question returns. Review counts, due dates and Stats leave
+// them out, using a list of their IDs that src/review/eligibility.ts works out
+// once per build and again after an import or a change from another tab. Until
+// the list is known, Home holds back review counts.
+const HIDDEN_KEY = 'musicgame.attempts.hidden';
+export const HISTORY_KEYS = [KEY, HIDDEN_KEY] as const;
+type HiddenIds = Partial<Record<GameId, ReadonlySet<string>>>;
+// The list for this page when storage refused to keep it.
+let unsaved: HiddenIds | null = null;
 
-export const retiredAttempts = (): AllItems => parseAttempts(readStored(RETIRED_KEY));
+const toSets = (ids: Record<string, unknown>): HiddenIds => Object.fromEntries(Object.entries(ids)
+  .filter(([, list]) => Array.isArray(list))
+  .map(([gameId, list]) => [gameId, new Set((list as unknown[]).filter((id): id is string => typeof id === 'string'))]));
 
-export function saveRetiredAttempts(all: AllItems): boolean {
-  if (Object.keys(all).length > 0) return writeStored(RETIRED_KEY, all);
-  removeStored(RETIRED_KEY);
-  return true;
+/** IDs of stored answers to questions this build no longer asks; null until worked out for this build. */
+export function hiddenIds(): HiddenIds | null {
+  const saved = readStored(HIDDEN_KEY);
+  if (isObject(saved) && saved.build === __BUILD_ID__ && isObject(saved.ids)) return toSets(saved.ids);
+  return unsaved;
 }
 
-// Whether the records have been sorted into active and retired since the
-// last change that could unsettle them: a new build may ask different
-// questions, and an import may bring retired ones back. Until App has
-// reconciled them, Home holds back review counts. The build is remembered, so
-// an ordinary start skips the check.
-const CHECKED_KEY = 'musicgame.attempts.checkedBuild';
-let unchecked = false;
+/** Whether review counts can be shown: the hidden IDs are known for this build. */
+export const historyChecked = () => hiddenIds() !== null;
 
-export const historyUnchecked = () => unchecked;
-export const needsHistoryCheck = () => unchecked || readStored(CHECKED_KEY) !== __BUILD_ID__;
-export function markHistoryUnchecked(): void {
-  unchecked = true;
+/** Saves the hidden IDs for this build; if storage refuses, they still hold for this page. */
+export function setHiddenIds(ids: Record<string, string[]>): void {
+  unsaved = writeStored(HIDDEN_KEY, { build: __BUILD_ID__, ids }) ? null : toSets(ids);
 }
-export function markHistoryChecked(): void {
-  unchecked = false;
-  writeStored(CHECKED_KEY, __BUILD_ID__);
+
+/** After an import: the stored answers may include IDs this build does not ask, so the list must be worked out again. */
+export function forgetHiddenIds(): void {
+  unsaved = null;
+  removeStored(HIDDEN_KEY);
 }
+
+/** Drops this page's unsaved list, as when another tab changed the history. */
+export function dropUnsavedHiddenIds(): void {
+  unsaved = null;
+}
+
 
 /**
  * Adds imported answer history to this. For a question answered in both
@@ -145,28 +168,24 @@ export function markHistoryChecked(): void {
  * same answers twice when a file is imported again.
  */
 export function mergeAttempts(current: AllItems, incoming: AllItems): { merged: AllItems; changed: number } {
-  const merged: AllItems = { ...current };
+  const merged = { ...current } as Record<string, Record<string, ItemRecord>>;
   let changed = 0;
   for (const [gameId, items] of Object.entries(incoming) as [GameId, Record<string, ItemRecord>][]) {
-    const mine = { ...(hasOwn(current, gameId) ? current[gameId] : {}) };
+    const mine = { ...(hasOwn(current, gameId) ? current[gameId] : {}) } as Record<string, ItemRecord>;
     for (const [id, item] of Object.entries(items)) {
       if (hasOwn(mine, id) && newerRecord(mine[id], item) === mine[id]) continue;
-      mine[id] = item;
+      setOwn(mine, id, item);
       changed += 1;
     }
-    merged[gameId] = mine;
+    setOwn(merged, gameId, mine);
   }
-  return { merged, changed };
+  return { merged: merged as AllItems, changed };
 }
 
 export function recordAttempt(gameId: GameId, itemId: string, result: AttemptResult, ms: number, now = Date.now()): ItemRecord {
   const all = readAll();
   const items = hasOwn(all, gameId) && isObject(all[gameId]) ? all[gameId]! : {};
-  // A question can return while its record is still set aside; carry on from the newer record.
-  const active = hasOwn(items, itemId) ? readItem(items[itemId]) : null;
-  const retired = retiredAttempts()[gameId];
-  const setAside = retired && hasOwn(retired, itemId) ? retired[itemId] : null;
-  const prev = (active && setAside ? newerRecord(active, setAside) : active ?? setAside) ?? undefined;
+  const prev = (hasOwn(items, itemId) ? readItem(items[itemId]) : null) ?? undefined;
   const seen = (prev?.seen ?? 0) + 1;
   const next: ItemRecord = {
     seen,
@@ -178,27 +197,37 @@ export function recordAttempt(gameId: GameId, itemId: string, result: AttemptRes
     box: nextBox(prev?.box, result),
   };
   // Only this item is rewritten; other records keep their saved form.
-  all[gameId] = { ...items, [itemId]: next };
+  const updated = { ...items };
+  setOwn(updated, itemId, next);
+  setOwn(all as Record<string, unknown>, gameId, updated);
   writeStored(KEY, all);
   return next;
 }
 
 export function getAttempts(gameId: GameId): Record<string, ItemRecord> {
-  const items = readAll()[gameId];
+  const all = readAll();
+  const items = hasOwn(all, gameId) ? all[gameId] : undefined;
   if (!isObject(items)) return {};
   const out: Record<string, ItemRecord> = {};
   for (const [id, raw] of Object.entries(items)) {
     const item = readItem(raw);
-    if (item) out[id] = item;
+    if (item) setOwn(out, id, item);
   }
   return out;
 }
 
-/** Whether any of these games has answer history, set-aside records included (Stats offers Reset for them). */
+const visible = (gameId: GameId, hidden: HiddenIds | null) => {
+  const gone = hidden?.[gameId];
+  return Object.entries(getAttempts(gameId)).filter(([id]) => !gone?.has(id));
+};
+
+/** Whether any of these games has answer history, hidden answers included (Stats offers Reset for them). */
 export function hasAttempts(gameIds: readonly GameId[]): boolean {
-  const retired = retiredAttempts();
-  return gameIds.some(id => Object.keys(getAttempts(id)).length > 0 || Object.keys(retired[id] ?? {}).length > 0);
+  return gameIds.some(id => Object.keys(getAttempts(id)).length > 0);
 }
+
+/** Whether any answer history is stored at all, under any topic, even one the course no longer has. */
+export const hasAnyHistory = () => Object.keys(allAttempts()).length > 0;
 
 /** When an item is next due, in epoch milliseconds; an unreadable date makes it due now. */
 export function dueAt(item: ItemRecord): number {
@@ -222,7 +251,8 @@ const seenAt = (item: ItemRecord) => Date.parse(item.lastSeen) || 0;
  * box, then the lowest accuracy, then the longest since last seen.
  */
 export function weakItems(gameIds: readonly GameId[], now = Date.now()): ReviewCandidate[] {
-  const candidates = gameIds.flatMap(gameId => Object.entries(getAttempts(gameId)).map(([itemId, record]) => ({
+  const hidden = hiddenIds();
+  const candidates = gameIds.flatMap(gameId => visible(gameId, hidden).map(([itemId, record]) => ({
     gameId, itemId, record, due: dueAt(record) <= now, accuracy: record.correct / record.seen,
   })));
   return candidates.sort((a, b) => Number(b.due) - Number(a.due) || a.record.box - b.record.box
@@ -236,7 +266,8 @@ export function dueItems(gameIds: readonly GameId[], now = Date.now()): ReviewCa
 
 /** When the next of these games' answered items comes due, in epoch milliseconds; null without history. */
 export function nextDueAt(gameIds: readonly GameId[]): number | null {
-  const times = gameIds.flatMap(gameId => Object.values(getAttempts(gameId)).map(dueAt));
+  const hidden = hiddenIds();
+  const times = gameIds.flatMap(gameId => visible(gameId, hidden).map(([, record]) => dueAt(record)));
   return times.length ? Math.min(...times) : null;
 }
 
@@ -249,16 +280,9 @@ export function calendarDaysUntil(at: number, now = Date.now()): number {
 export function resetAttempts(gameId?: GameId): void {
   if (!gameId) {
     removeStored(KEY);
-    removeStored(RETIRED_KEY);
     return;
   }
   const all = readAll();
   delete all[gameId];
   writeStored(KEY, all);
-  const retired = retiredAttempts();
-  delete retired[gameId];
-  saveRetiredAttempts(retired);
 }
-
-/** Active and retired records together: what an export holds and what an import is compared with. */
-export const everyAttempt = (): AllItems => mergeAttempts(allAttempts(), retiredAttempts()).merged;

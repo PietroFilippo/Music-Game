@@ -3,7 +3,7 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 import { Icon } from './components/Icon';
 import { COURSE_MODULES } from './curriculum';
 import { useI18n } from './hooks/useI18n';
-import { dueItems, hasAttempts, resetAttempts } from './store/attempts';
+import { dueItems, hasAnyHistory, hasAttempts, historyChecked, resetAttempts } from './store/attempts';
 import { getScore, resetAllScores, resetScore } from './store/scores';
 import { GAME_IDS, type GameId, type PlayRecord } from './types';
 
@@ -30,8 +30,10 @@ export function Stats({ onBack, onStart }: Props) {
   const totalPlays = played.reduce((sum, s) => sum + (s.rec?.plays ?? 0), 0);
   const overall = average(played.flatMap(s => s.rec?.history ?? []));
   // Answers are recorded before a quiz ends, so history can exist without a score; resets must reach it.
-  const anyHistory = played.length > 0 || hasAttempts(GAME_IDS);
-  const due = Object.fromEntries(COURSE_MODULES.map(m => [m.id, dueItems(m.games).length]));
+  const anyHistory = played.length > 0 || hasAnyHistory();
+  // Due counts wait, as on Home, until the answers to dropped questions are known.
+  const checked = historyChecked();
+  const due = Object.fromEntries(COURSE_MODULES.map(m => [m.id, checked ? dueItems(m.games).length : 0]));
   const totalDue = Object.values(due).reduce((sum, n) => sum + n, 0);
   const firstTopic = COURSE_MODULES[0].games[0];
 
@@ -78,7 +80,7 @@ export function Stats({ onBack, onStart }: Props) {
               <div className="stats-tile"><b className="readout">{totalPlays}</b><span>{t('stats.plays')}</span></div>
               <div className="stats-tile"><b className="readout">{overall === null ? '—' : `${overall}%`}</b><span>{t('stats.overall')}</span></div>
               <div className="stats-tile"><b className="readout">{played.length}/{GAME_IDS.length}</b><span>{t('stats.topicsLabel')}</span></div>
-              <div className="stats-tile"><b className="readout">{totalDue}</b><span>{t('stats.dueLabel')}</span></div>
+              <div className="stats-tile"><b className="readout">{checked ? totalDue : '—'}</b><span>{t('stats.dueLabel')}</span></div>
             </div>
             <div className="stats-modules">
               {COURSE_MODULES.filter(m => m.games.length > 0).map(module => (
