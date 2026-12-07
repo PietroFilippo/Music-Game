@@ -32,9 +32,17 @@ export function DesktopBridge({ onNavigate, screen, busy }: {
   const navigate = useRef(onNavigate);
   navigate.current = onNavigate;
 
+  // The handshake with the shell: listen first, let the page paint in its
+  // theme (the settings provider has applied it by now), then say ready. The
+  // shell shows a newly built window on that signal (so it never shows the
+  // stock background first) and answers with the newest route the tray asked
+  // for; later requests arrive as "navigate" events. A hidden web view may not
+  // run animation frames, so a timer backs up the frame.
   useEffect(() => {
     if (!isDesktop()) return;
     let disposed = false;
+    let frame = 0;
+    let timer = 0;
     const unlisten: (() => void)[] = [];
     void (async () => {
       const stop = await Promise.all([
@@ -43,35 +51,22 @@ export function DesktopBridge({ onNavigate, screen, busy }: {
       ]);
       unlisten.push(...stop);
       if (disposed) return unlisten.forEach(u => u());
-      // A window rebuilt by the tray learns where to open once it is listening.
-      const pending = await invokeShell<string | null>('take_pending_route');
-      if (!disposed && isRoute(pending)) navigate.current(pending);
+      await new Promise<void>(resolve => {
+        frame = requestAnimationFrame(() => setTimeout(resolve, 0));
+        timer = window.setTimeout(resolve, 100);
+      });
+      if (disposed) return;
+      let route: unknown = null;
+      try {
+        route = await invokeShell<string | null>('window_ready');
+      } catch { /* A shell without the command shows the window itself. */ }
+      if (!disposed && isRoute(route)) navigate.current(route);
     })();
     return () => {
       disposed = true;
-      unlisten.forEach(u => u());
-    };
-  }, []);
-
-  // The shell keeps a newly built window hidden until this says the page has
-  // its theme (the settings provider has applied it by now), so the window
-  // never shows the stock background first. A hidden web view may not run
-  // animation frames, so a timer backs up the frame.
-  useEffect(() => {
-    if (!isDesktop()) return;
-    let sent = false;
-    const ready = () => {
-      if (sent) return;
-      sent = true;
-      void (async () => {
-        try { await invokeShell('window_ready'); } catch { /* A shell without the command shows the window itself. */ }
-      })();
-    };
-    const frame = requestAnimationFrame(() => setTimeout(ready, 0));
-    const timer = setTimeout(ready, 100);
-    return () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
+      unlisten.forEach(u => u());
     };
   }, []);
 

@@ -10,21 +10,35 @@
     <script>
       // Paints the saved theme before the app loads. src/theme/apply.ts caches
       // the palette with the settings it was derived from; it is used only when
-      // those are still the saved settings and every value is a known colour
-      // role, and nothing is written otherwise: src/styles/base.css then shows
-      // Mint in the system's mode until the app applies the theme.
+      // those are still the saved settings and both palettes hold the kind of
+      // value the app writes for each colour role, and nothing is written
+      // otherwise: src/styles/base.css then shows Mint in the system's mode
+      // until the app applies the theme.
       // src/theme/theme.test.tsx keeps these lists equal to the app's.
       (function () {
         try {
           var ROLES = 'bg bg-sunken surface surface-hover elevated elevated-hover fg fg-2 muted line line-strong outline fret staff-line accent accent-strong accent-hover accent-soft on-accent focus hero hero-line zone danger danger-soft danger-line root warn key-white key-black key-ink key-edge scrim shadow'.split(' ');
+          var ALPHA_ROLES = ['accent-soft', 'danger-soft', 'scrim', 'shadow'];
           var THEMES = ['mint', 'ocean', 'ember', 'iris', 'graphite', 'custom'];
           var PREFERENCES = ['system', 'light', 'dark'];
           var CUSTOM = { canvas: '#151816', accent: '#7fe0b4' };
-          var VALUE = /^(#[0-9a-f]{6}|rgba\(\d{1,3}, \d{1,3}, \d{1,3}, (0|1|0?\.\d+)\))$/i;
+          var RGBA = /^rgba\(\d{1,3}, \d{1,3}, \d{1,3}, (0|1|0?\.\d+)\)$/;
           var HEX = /^#[0-9a-f]{6}$/i;
+          var isHex = function (value) { return typeof value === 'string' && HEX.test(value); };
+          var isPalette = function (palette) {
+            if (!palette || typeof palette !== 'object') return false;
+            for (var i = 0; i < ROLES.length; i++) {
+              var value = palette[ROLES[i]];
+              var pattern = ALPHA_ROLES.indexOf(ROLES[i]) >= 0 ? RGBA : HEX;
+              if (typeof value !== 'string' || !pattern.test(value)) return false;
+            }
+            return true;
+          };
           var store = window.localStorage;
           var cache = JSON.parse(store.getItem('musicgame.palette'));
           if (!cache || typeof cache !== 'object' || cache.v !== 2) return;
+          if (!isPalette(cache.light) || !isPalette(cache.dark)) return;
+          if (!cache.custom || typeof cache.custom !== 'object' || !isHex(cache.custom.canvas) || !isHex(cache.custom.accent)) return;
           // The saved settings, read the way loadSettings reads them.
           var saved = JSON.parse(store.getItem('musicgame.settings'));
           if (!saved || typeof saved !== 'object') saved = {};
@@ -33,19 +47,15 @@
           if (cache.theme !== theme || cache.appearance !== preference) return;
           if (theme === 'custom') {
             var seeds = saved.customTheme && typeof saved.customTheme === 'object' ? saved.customTheme : {};
-            var canvas = HEX.test(seeds.canvas) ? seeds.canvas.toLowerCase() : CUSTOM.canvas;
-            var accent = HEX.test(seeds.accent) ? seeds.accent.toLowerCase() : CUSTOM.accent;
+            var canvas = isHex(seeds.canvas) ? seeds.canvas.toLowerCase() : CUSTOM.canvas;
+            var accent = isHex(seeds.accent) ? seeds.accent.toLowerCase() : CUSTOM.accent;
             if (!cache.custom || cache.custom.canvas !== canvas || cache.custom.accent !== accent) return;
           }
           var appearance = preference !== 'system' ? preference
             : window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
           var palette = cache[appearance];
-          if (!palette || typeof palette !== 'object' || typeof palette.bg !== 'string' || !HEX.test(palette.bg)) return;
-          for (var i = 0; i < ROLES.length; i++) {
-            if (typeof palette[ROLES[i]] !== 'string' || !VALUE.test(palette[ROLES[i]])) return;
-          }
           var root = document.documentElement;
-          for (i = 0; i < ROLES.length; i++) root.style.setProperty('--' + ROLES[i], palette[ROLES[i]]);
+          for (var i = 0; i < ROLES.length; i++) root.style.setProperty('--' + ROLES[i], palette[ROLES[i]]);
           root.style.colorScheme = appearance;
           root.setAttribute('data-appearance', appearance);
           root.setAttribute('data-theme', theme);

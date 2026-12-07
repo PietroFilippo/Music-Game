@@ -397,7 +397,7 @@ Every colour in the stylesheets and components is one of these custom properties
 | `--staff-line` | stave and tab lines |
 | `--accent`, `--accent-strong`, `--accent-hover`, `--accent-soft`, `--on-accent`, `--focus` | selection, correct, the highlighted note; primary buttons and their hover; halos; text on accent fills; focus ring |
 | `--hero`, `--hero-line` | the Up next band's gradient and border |
-| `--zone` (new) | the tuner's in-tune zone, an accent tint flat enough for the needle to read on it |
+| `--zone` (new) | the tuner's in-tune zone: an accent tint flat enough for the needle to read on it, outlined in `--accent` so it reads against the track |
 | `--danger`, `--danger-soft`, `--danger-line` | wrong; its tint; the outline of destructive buttons |
 | `--root` (was `--amber`) | the root marker on the neck and in chord diagrams |
 | `--warn` | due for review, low scores, off pitch (text, so it can be darker than `--root` in light themes) |
@@ -429,27 +429,30 @@ A custom canvas serves the appearance its own lightness belongs to (L ≥ 0.5 is
 
 ### Rules, enforced by `src/theme/palette.test.ts`
 
-`contrastPairs` in `palette.ts` lists every foreground and background the app paints together; tinted backgrounds are flattened first (a tint at opacity α over a background, blended in sRGB as the browser does). The tests check them for every built-in theme in both appearances, for 50 deterministic pseudo-random custom seed pairs and for a few picked by hand (the review's #114246 / #700536; red, pink, amber and grey accents; white and black canvases), each in both appearances (WCAG 2.x ratios):
+`contrastPairs` in `palette.ts` lists every foreground and background the app paints together; tinted backgrounds are flattened first (a tint at opacity α over a background, blended in sRGB as the browser does). The tests check them for every built-in theme in both appearances, for 50 deterministic pseudo-random custom seed pairs and for a few picked by hand (the reviews' #114246 / #700536 and #0158c2 / #f7bfd3; red, pink, amber and grey accents; white and black canvases), each in both appearances (WCAG 2.x ratios). A sweep repeats every rule and distinct pair for about 800 more seeds in both appearances: pastel, mid and deep accents every 15° of hue on nine canvases from black to white, and 150 random pairs.
 
 | Pair | Minimum |
 | --- | --- |
-| `--fg` on `--bg`, `--surface`, `--elevated`, `--surface-hover`, `--elevated-hover`, `--hero` | 7 |
-| `--fg-2` on `--bg`, `--surface`; `--muted` on those and on `--bg-sunken`, `--elevated`, `--surface-hover`, `--hero` | 4.5 |
+| `--fg` on `--bg`, `--bg-sunken` (segmented controls), `--surface`, `--elevated`, `--surface-hover`, `--elevated-hover`, `--hero` | 7 |
+| `--fg-2` on `--bg`, `--surface`, `--surface-hover`; `--muted` on `--bg`, `--surface`, `--bg-sunken`, `--elevated`, `--surface-hover`, `--hero` | 4.5 |
 | `--on-accent` on `--accent`, `--accent-strong`, `--accent-hover`, `--root`, `--danger`; the Continue key hint (on-accent at 75 %) on `--accent-strong` | 4.5 |
-| `--accent` on `--bg`, `--surface`, `--elevated`, `--surface-hover`, and on its own 12–14 % tint over the page and over a panel (verdicts, halos) | 4.5 |
+| `--accent` on `--bg`, `--surface`, `--elevated`, `--surface-hover`, `--elevated-hover` (the chosen theme card under the pointer), and on its own 12–14 % tint over the page and over a panel (verdicts, halos) | 4.5 |
 | `--danger` on `--bg`, `--surface`, `--elevated` and on its tint over the page; `--warn` on `--bg`, `--surface` | 4.5 |
 | `--focus`, `--staff-line` on `--bg`, `--surface`; `--root` on `--bg`, `--surface`, `--surface-hover` | 3 |
-| `--fret` on `--bg`, `--surface`, `--surface-hover` (a hovered chord card), and across a lit string's lane (accent at 10 %) | 3 |
-| The tuner needle: `--accent` on `--zone` and `--line-strong`, `--warn` on `--line-strong` | 3 |
+| `--fret` on `--bg`, `--surface`, `--surface-hover` (a hovered chord card) and across a lit string's lane (accent at 6 %); under a hovered position, whose 8 % accent tint covers fret and background alike, on the page, a panel and a lane | 3 |
+| The tuner: the needle (`--accent`) on `--zone`; the needle and the zone's edge (`--accent`) on the track (`--line-strong`); the off-pitch needle (`--warn`) on the track | 3 |
+| Progress fills (`--accent`) on `--line`; the switch knob (`--fg`) on `--outline`; switches and slider thumbs (`--accent-strong`) on `--surface` | 3 |
 | `--key-ink` / `--key-edge` on `--key-white` | 7 / 3 |
 
-**Distinct** pairs (`DISTINCT_PAIRS`): accent and wrong, accent and root, root and wrong, accent-strong and wrong (the answer buttons), and accent and warn (the tuner needle) are at least 30° apart in OKLCH hue (when both have chroma ≥ 0.05) and at least 0.10 apart in OKLab (ΔE_OK), measured on the final colours. Mint dark sits at 52° and 0.14 for root against wrong, its closest pair.
+**Distinct** pairs (`DISTINCT_PAIRS`): accent and wrong, accent and root, root and wrong, accent-strong and wrong (the answer buttons), and accent and warn (the tuner needle) are at least 30° apart in OKLCH hue (when both have chroma ≥ 0.05) and at least 0.10 apart in OKLab (ΔE_OK), measured on the final colours. When no wrong colour keeps that margin from the correct-answer button, the derivation moves `--accent-strong` in lightness (within its own contrast limits, the key hint included) and tries again. Mint dark sits at 52° and 0.14 for root against wrong, its closest pair.
 
-The 3 : 1 rule for lines that carry meaning applies to `--fret`, not `--line-strong`: today's `--line-strong` (#3a423b, 1.7 : 1) is kept for decorative tracks so Mint dark stays exactly as it was, and the fret wires moved to the new `--fret` (#727e76 in Mint dark: 4.2 : 1 on the page, 3.5 : 1 on a hovered card; the lane behind a lit string is what sets it). The inlay dots stay `--line-strong`.
+Disabled controls (faded with opacity) and the caption glyphs of an inactive window are exempt, as in WCAG. The "—" for an unplayed topic in Stats is text and now uses `--muted`.
+
+The 3 : 1 rule for lines that carry meaning applies to `--fret`, not `--line-strong`: today's `--line-strong` (#3a423b, 1.7 : 1) is kept for decorative tracks so Mint dark stays exactly as it was, and the fret wires moved to the new `--fret` (#727e76 in Mint dark: 4.2 : 1 on the page, 3.5 : 1 on a hovered card; a hovered position on a lit string's lane is what sets it). The inlay dots stay `--line-strong`.
 
 ### Applying it
 
 - `applyPalette` writes the tokens on `<html>` and sets `color-scheme`, `data-appearance`, `data-theme` and `<meta name="theme-color">`. It runs in a layout effect of the settings provider.
-- **First paint:** both appearances of the current theme are cached in `localStorage` (`musicgame.palette`), together with the theme, appearance preference and custom seeds they were derived from. An inline script in `index.html` applies the cache before the app loads only when those still match the saved settings (read the way `loadSettings` reads them) and every value is a known colour role holding `#rrggbb` or `rgba()`; otherwise it writes nothing. In that case, and on a first visit, `base.css` shows Mint (dark, or light under `@media (prefers-color-scheme: light)`) until the app applies the theme, so a chosen theme can flash Mint once, for example after the cache could not be saved. Tests keep the script's lists equal to the app's and the two `base.css` blocks equal to the derived Mint palettes; `applyPalette` validates the same way.
+- **First paint:** both appearances of the current theme are cached in `localStorage` (`musicgame.palette`), together with the theme, appearance preference and custom seeds they were derived from. An inline script in `index.html` applies the cache before the app loads only when those still match the saved settings (read the way `loadSettings` reads them) and both palettes are complete, every role holding `#rrggbb` except the four painted with transparency (`--accent-soft`, `--danger-soft`, `--scrim`, `--shadow`), which hold `rgba()`; saved seeds are type-checked before they are matched. Otherwise it writes nothing. In that case, and on a first visit, `base.css` shows Mint (dark, or light under `@media (prefers-color-scheme: light)`) until the app applies the theme, so a chosen theme can flash Mint once, for example after the cache could not be saved. Tests keep the script's lists equal to the app's and the two `base.css` blocks equal to the derived Mint palettes; `applyPalette` validates the same way.
 - **Snapshots:** notation copies the colour behind each drawing for the tab-number boxes, so `Staff`, `GuitarTab`, `StaffDiagram` and `MeasureNotation` draw again whenever a palette is applied (`usePaletteVersion`). Everything else uses `var()` and follows live.
-- **Desktop:** the caption buttons use the tokens (the close button keeps the red of Windows). A newly built window, at start or rebuilt from the tray, stays hidden until the page calls `window_ready` after the theme is applied (or for at most 1.5 s), so it does not show the Mint dark background of `tauri.conf.json` first; while it runs, the app sets the window and web-view background to the theme's `--bg`. Settings stay out of progress export, as before.
+- **Desktop:** the caption buttons use the tokens (the close button keeps the red of Windows). A newly built window, at start or rebuilt from the tray, stays hidden until the page calls `window_ready` after the theme is applied (or for at most 1.5 s, a timeout tied to that window), so it does not show the Mint dark background of `tauri.conf.json` first; while it runs, the app sets the window and web-view background to the theme's `--bg`. Settings stay out of progress export, as before.

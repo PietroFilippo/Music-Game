@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contrast, deltaE, HEX, hueDistance, toOklch } from './color';
+import { contrast, deltaE, fromOklch, HEX, hueDistance, toOklch } from './color';
 import {
   ALPHA, APPEARANCES, CHROMATIC, contrastPairs, derivePalette, distinct, DISTINCT_PAIRS, MIN_DELTA_E, MIN_HUE_GAP,
   mirrorCanvas, over, ROLES, type Appearance, type Palette,
@@ -21,8 +21,9 @@ const next = random(20261207);
 const randomHex = () => `#${Math.floor(next() * 0x1000000).toString(16).padStart(6, '0')}`;
 const CUSTOM_SEEDS = [
   ...Array.from({ length: 50 }, () => ({ canvas: randomHex(), accent: randomHex() })),
-  // Found in review: a dark raspberry accent made correct and wrong answers look alike.
-  { canvas: '#114246', accent: '#700536' },
+  // Found in review: a dark raspberry accent, then a pastel pink on a saturated blue,
+  // made correct and wrong answers look alike.
+  { canvas: '#114246', accent: '#700536' }, { canvas: '#0158c2', accent: '#f7bfd3' },
   // Accents on the reds, the amber and grey, and the extremes of the canvas.
   { canvas: '#ffffff', accent: '#ff0000' }, { canvas: '#000000', accent: '#e0245e' },
   { canvas: '#202020', accent: '#f2b84b' }, { canvas: '#f0f0f0', accent: '#808080' },
@@ -120,6 +121,46 @@ describe('palette derivation', () => {
     const p = customPalette({ canvas: '#114246', accent: '#700536' }, 'light');
     expect(distinct(p['accent-strong'], p.danger)).toBe(true);
     expect(distinct(p.accent, p.danger)).toBe(true);
+    const q = customPalette({ canvas: '#0158c2', accent: '#f7bfd3' }, 'dark');
+    expect(deltaE(q['accent-strong'], q.danger)).toBeGreaterThanOrEqual(MIN_DELTA_E);
+    expect(distinct(q['accent-strong'], q.danger)).toBe(true);
+  });
+
+  // A broader sweep: pastel and saturated accents all round the hue circle on
+  // canvases from black to white, plus random pairs, in both appearances.
+  it('holds every rendered pair to its minimum across a sweep of seeds', () => {
+    const canvases = ['#000000', '#0158c2', '#114246', '#5a0d16', '#202020', '#2a1f33', '#d9d9d9', '#f5ecd7', '#ffffff'];
+    const accents = Array.from({ length: 24 }, (_, i) => [
+      fromOklch({ l: 0.65, c: 0.15, h: i * 15 }), fromOklch({ l: 0.88, c: 0.09, h: i * 15 }), fromOklch({ l: 0.4, c: 0.12, h: i * 15 }),
+    ]).flat();
+    const sweep = random(7122026);
+    const hexAt = () => `#${Math.floor(sweep() * 0x1000000).toString(16).padStart(6, '0')}`;
+    const seeds = [
+      ...canvases.flatMap(canvas => accents.map(accent => ({ canvas, accent }))),
+      ...Array.from({ length: 150 }, () => ({ canvas: hexAt(), accent: hexAt() })),
+    ];
+    const failures: string[] = [];
+    for (const seed of seeds) {
+      for (const appearance of APPEARANCES) {
+        const p = customPalette(seed, appearance);
+        const name = `${seed.canvas} ${seed.accent} ${appearance}`;
+        for (const pair of contrastPairs(p, appearance)) {
+          const ratio = contrast(pair.fg, pair.bg);
+          if (ratio < pair.min) failures.push(`${name}: ${pair.what} ${ratio.toFixed(2)}`);
+        }
+        for (const [a, b] of DISTINCT_PAIRS) {
+          if (!distinct(p[a], p[b])) failures.push(`${name}: ${a} ${p[a]} / ${b} ${p[b]} ΔE ${deltaE(p[a], p[b]).toFixed(3)}`);
+        }
+      }
+    }
+    expect(seeds.length).toBeGreaterThan(700);
+    expect(failures).toEqual([]);
+  }, 120_000);
+
+  it('uses the opacities the stylesheets paint with', () => {
+    const css = (file: string) => readFileSync(resolve(process.cwd(), 'src/styles', file), 'utf8');
+    expect(css('notation.css')).toContain(`.fret-cell:hover { fill: color-mix(in srgb, var(--accent) ${ALPHA.cellHover * 100}%, transparent); }`);
+    expect(css('quiz.css')).toMatch(new RegExp(`\\.continue-hint \\{[^}]*opacity: ${ALPHA.hint};`));
   });
 
   it('keeps the root and wrong clearly coloured, and wrong a red', () => {

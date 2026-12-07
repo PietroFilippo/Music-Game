@@ -9,7 +9,7 @@
 // docs/design/DESKTOP.md).
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -71,14 +71,71 @@ impl TrayState {
   }
 }
 
+/// The main window's page, from the moment the window is built until the page
+/// says it is ready (window_ready): whether the window still waits to be shown
+/// and where the page should go. Pure, so the handover is unit-tested below.
+#[derive(Default, Debug)]
+struct Page {
+  /// Bumped for every window built, so a timeout only ever reveals its own window.
+  generation: u64,
+  /// The window is hidden until its page has painted (or SHOW_FALLBACK passes).
+  awaiting_paint: bool,
+  /// The page has called window_ready and listens for "navigate" events.
+  ready: bool,
+  /// Where the page should go once ready: the newest tray request before that.
+  route: Option<String>,
+}
+
+impl Page {
+  /// A window is about to be built; returns its generation.
+  fn building(&mut self, route: Option<&str>) -> u64 {
+    self.generation += 1;
+    self.awaiting_paint = true;
+    self.ready = false;
+    self.route = route.map(String::from);
+    self.generation
+  }
+
+  /// Building failed: nothing is waiting any more.
+  fn build_failed(&mut self) {
+    self.awaiting_paint = false;
+    self.route = None;
+  }
+
+  /// A tray request while the window exists: whether to show the window now,
+  /// and the route to send now. Until the page is ready, the route waits for it.
+  fn request(&mut self, route: Option<&str>) -> (bool, Option<String>) {
+    if self.ready {
+      return (!self.awaiting_paint, route.map(String::from));
+    }
+    if let Some(route) = route {
+      self.route = Some(route.to_string());
+    }
+    (!self.awaiting_paint, None)
+  }
+
+  /// The page is ready: whether to reveal the window, and the route to open.
+  /// The route is handed over even when the timeout already showed the window.
+  fn ready(&mut self) -> (bool, Option<String>) {
+    self.ready = true;
+    (std::mem::take(&mut self.awaiting_paint), self.route.take())
+  }
+
+  /// The timeout of the window built as `generation`: whether to reveal it.
+  fn timed_out(&mut self, generation: u64) -> bool {
+    if self.generation != generation || !self.awaiting_paint {
+      return false;
+    }
+    self.awaiting_paint = false;
+    true
+  }
+}
+
 #[derive(Default)]
 struct Shell {
   /// Bumped every time the window is shown; a pending release checks it.
   shown: AtomicU64,
-  /// Where a newly built window should open; the app takes it once loaded.
-  pending_route: Mutex<Option<String>>,
-  /// A newly built window is hidden until its page has painted (or SHOW_FALLBACK).
-  awaiting_paint: AtomicBool,
+  page: Mutex<Page>,
   tray: Mutex<TrayState>,
   /// The tray icon in use, as (light taskbar, size in pixels).
   tray_icon: Mutex<Option<(bool, u32)>>,
@@ -112,51 +169,49 @@ fn save_tray_state<R: Runtime>(app: &AppHandle<R>, state: &TrayState) {
 fn show_main<R: Runtime>(app: &AppHandle<R>, route: Option<&str>) {
   let shell = app.state::<Shell>();
   shell.shown.fetch_add(1, Ordering::SeqCst);
-  if shell.awaiting_paint.load(Ordering::SeqCst) && app.get_webview_window(MAIN).is_some() {
-    // Still loading: it shows by itself in a moment, and opens the newest route.
-    if let Some(route) = route {
-      *shell.pending_route.lock().unwrap() = Some(route.to_string());
-    }
-    return;
-  }
   if let Some(window) = app.get_webview_window(MAIN) {
-    let _ = window.emit("shell-hidden", false);
-    let _ = window.unminimize();
-    let _ = window.show();
-    let _ = window.set_focus();
-    if let Some(route) = route {
+    // While the page loads the route waits for window_ready, and a window that
+    // still waits for its first paint shows by itself in a moment.
+    let (show, navigate) = shell.page.lock().unwrap().request(route);
+    if show {
+      let _ = window.emit("shell-hidden", false);
+      let _ = window.unminimize();
+      let _ = window.show();
+      let _ = window.set_focus();
+    }
+    if let Some(route) = navigate {
       let _ = window.emit("navigate", route);
     }
     return;
   }
-  *shell.pending_route.lock().unwrap() = route.map(String::from);
-  if let Err(error) = build_main(app) {
+  if let Err(error) = build_main(app, route) {
+    shell.page.lock().unwrap().build_failed();
     eprintln!("could not open the main window: {error}");
   }
 }
 
-fn build_main<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
+fn build_main<R: Runtime>(app: &AppHandle<R>, route: Option<&str>) -> tauri::Result<WebviewWindow<R>> {
   let config = app.config().app.windows.iter().find(|w| w.label == MAIN)
     .expect("tauri.conf.json defines the main window").clone();
   // The window starts hidden so it appears at its saved size and position, and
   // only once the page has painted in the player's theme (window_ready), so it
   // never flashes the stock background first.
+  let generation = app.state::<Shell>().page.lock().unwrap().building(route);
   let window = WebviewWindowBuilder::from_config(app, &config)?.build()?;
   let _ = window.restore_state(saved_state());
-  app.state::<Shell>().awaiting_paint.store(true, Ordering::SeqCst);
   let handle = app.clone();
   tauri::async_runtime::spawn(async move {
     tokio::time::sleep(SHOW_FALLBACK).await;
-    reveal_main(&handle);
+    // Only this window: by now it may have been closed, released and rebuilt.
+    let reveal = handle.state::<Shell>().page.lock().unwrap().timed_out(generation);
+    if reveal {
+      reveal_main(&handle);
+    }
   });
   Ok(window)
 }
 
-/// Shows a newly built window, once: when its page is ready or at SHOW_FALLBACK.
 fn reveal_main<R: Runtime>(app: &AppHandle<R>) {
-  if !app.state::<Shell>().awaiting_paint.swap(false, Ordering::SeqCst) {
-    return;
-  }
   if let Some(window) = app.get_webview_window(MAIN) {
     let _ = window.show();
     let _ = window.set_focus();
@@ -301,16 +356,15 @@ fn set_autostart<R: Runtime>(app: &AppHandle<R>, enabled: bool) -> Result<(), St
   result.map_err(|e| e.to_string())
 }
 
-/// The page has painted with its theme: a newly built window can show.
+/// The page listens for "navigate" and has painted with its theme: a newly
+/// built window can show. Returns the route the tray asked for until now.
 #[tauri::command]
-fn window_ready<R: Runtime>(app: AppHandle<R>) {
-  reveal_main(&app);
-}
-
-/// The route a newly built window should open, if the tray asked for one.
-#[tauri::command]
-fn take_pending_route(shell: tauri::State<'_, Shell>) -> Option<String> {
-  shell.pending_route.lock().unwrap().take()
+fn window_ready<R: Runtime>(app: AppHandle<R>) -> Option<String> {
+  let (reveal, route) = app.state::<Shell>().page.lock().unwrap().ready();
+  if reveal {
+    reveal_main(&app);
+  }
+  route
 }
 
 #[derive(Deserialize)]
@@ -355,7 +409,7 @@ pub fn run() {
     .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![MINIMIZED_ARG])))
     .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(saved_state()).build())
     .manage(Shell::default())
-    .invoke_handler(tauri::generate_handler![window_ready, take_pending_route, set_tray_state, autostart_enabled, set_autostart_enabled])
+    .invoke_handler(tauri::generate_handler![window_ready, set_tray_state, autostart_enabled, set_autostart_enabled])
     .setup(|app| {
       let handle = app.handle();
       *handle.state::<Shell>().tray.lock().unwrap() = load_tray_state(handle);
@@ -414,4 +468,60 @@ pub fn run() {
         api.prevent_exit();
       }
     });
+}
+
+#[cfg(test)]
+mod tests {
+  use super::Page;
+
+  #[test]
+  fn a_new_window_opens_the_route_it_was_built_for() {
+    let mut page = Page::default();
+    page.building(Some("tuner"));
+    assert_eq!(page.ready(), (true, Some("tuner".to_string())));
+  }
+
+  #[test]
+  fn a_tray_request_during_startup_is_handed_over_when_the_page_is_ready() {
+    let mut page = Page::default();
+    page.building(Some("tuner"));
+    // Continue picked before window_ready: it waits, the window stays hidden.
+    assert_eq!(page.request(Some("continue")), (false, None));
+    assert_eq!(page.ready(), (true, Some("continue".to_string())));
+  }
+
+  #[test]
+  fn the_route_does_not_depend_on_the_visibility_timeout() {
+    let mut page = Page::default();
+    let generation = page.building(None);
+    assert!(page.timed_out(generation));
+    // Shown by the timeout but not ready yet: show now, send the route later.
+    assert_eq!(page.request(Some("tuner")), (true, None));
+    assert_eq!(page.ready(), (false, Some("tuner".to_string())));
+    // Once ready, routes go straight to the page.
+    assert_eq!(page.request(Some("continue")), (true, Some("continue".to_string())));
+    assert_eq!(page.ready(), (false, None));
+  }
+
+  #[test]
+  fn a_timeout_only_reveals_its_own_window() {
+    let mut page = Page::default();
+    let first = page.building(None);
+    assert_eq!(page.ready(), (true, None));
+    // Closed, released and rebuilt within the first window's timeout.
+    let second = page.building(None);
+    assert!(!page.timed_out(first));
+    assert!(!page.request(None).0);
+    assert!(page.timed_out(second));
+    assert!(!page.timed_out(second));
+  }
+
+  #[test]
+  fn a_failed_build_leaves_nothing_waiting() {
+    let mut page = Page::default();
+    let generation = page.building(Some("tuner"));
+    page.build_failed();
+    assert!(!page.timed_out(generation));
+    assert_eq!(page.route, None);
+  }
 }

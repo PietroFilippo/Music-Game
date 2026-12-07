@@ -4,6 +4,8 @@
 // section 11 (Themes).
 import { contrast, deltaE, fromOklch, HEX, hueDistance, mix, toOklch, withAlpha, type Oklch } from './color';
 
+export { HEX };
+
 export const APPEARANCES = ['light', 'dark'] as const;
 export type Appearance = typeof APPEARANCES[number];
 
@@ -26,8 +28,15 @@ export const ROLES = [
 export type Role = typeof ROLES[number];
 export type Palette = Record<Role, string>;
 
-/** What a role may hold: #rrggbb, or rgba() for the tints and overlays. */
-export const COLOR_VALUE = /^(#[0-9a-f]{6}|rgba\(\d{1,3}, \d{1,3}, \d{1,3}, (0|1|0?\.\d+)\))$/i;
+/** The roles painted with transparency, as rgba(); every other role is #rrggbb. */
+export const ALPHA_ROLES: readonly Role[] = ['accent-soft', 'danger-soft', 'scrim', 'shadow'];
+/** An rgba() value as the derivation writes it. */
+export const RGBA_VALUE = /^rgba\(\d{1,3}, \d{1,3}, \d{1,3}, (0|1|0?\.\d+)\)$/;
+
+/** Whether `value` is something the app would write for `role`. */
+export function isColorValue(role: Role, value: unknown): value is string {
+  return typeof value === 'string' && (ALPHA_ROLES.includes(role) ? RGBA_VALUE : HEX).test(value);
+}
 
 export interface Seeds {
   /** The page background, #rrggbb. */
@@ -49,12 +58,14 @@ export const CONTRAST = {
 
 // Opacities the stylesheets paint with; composites are flattened with them.
 export const ALPHA = {
-  /** --accent-soft: verdict panels, note halos, a hovered fret. */
+  /** --accent-soft: verdict panels, note halos. */
   accentSoft: { dark: 0.14, light: 0.12 },
   /** --danger-soft: the wrong verdict panel. */
   dangerSoft: { dark: 0.14, light: 0.1 },
   /** The lane behind a highlighted string (Fretboard.tsx). */
-  lane: 0.1,
+  lane: 0.06,
+  /** A hovered position on the neck (.fret-cell:hover in notation.css), painted over the frets. */
+  cellHover: 0.08,
   /** The key hint on Continue (.continue-hint). */
   hint: 0.75,
 } as const;
@@ -104,12 +115,15 @@ export const over = (base: string, tint: string, alpha: number) => mix(base, tin
  * for a tint of the colour itself.
  */
 function reach(color: Oklch, against: string[] | ((hex: string) => string[]), min: number, appearance: Appearance): Oklch {
+  return reachWhere(color, hex => (typeof against === 'function' ? against(hex) : against).every(b => contrast(hex, b) >= min), appearance);
+}
+
+/** Like reach, until `ok` holds for the colour as hex. */
+function reachWhere(color: Oklch, ok: (hex: string) => boolean, appearance: Appearance): Oklch {
   const step = appearance === 'dark' ? 0.005 : -0.005;
   let c = { ...color };
   for (let i = 0; i < 200; i++) {
-    const hex = fromOklch(c);
-    const backs = typeof against === 'function' ? against(hex) : against;
-    if (backs.every(b => contrast(hex, b) >= min)) return c;
+    if (ok(fromOklch(c))) return c;
     const l = c.l + step;
     if (l < 0 || l > 1) break;
     c = { ...c, l };
@@ -131,7 +145,7 @@ function separation(a: string, b: string): number {
  * applies its contrast limits) stays clearly coloured and scores at least 1;
  * otherwise the best one found.
  */
-function choose(hues: number[], base: (hue: number) => Oklch, fit: (c: Oklch) => Oklch, score: (hex: string) => number): string {
+function choose(hues: number[], base: (hue: number) => Oklch, fit: (c: Oklch) => Oklch, score: (hex: string) => number): { hex: string; score: number } {
   let best = '';
   let bestScore = -1;
   for (const hue of hues) {
@@ -141,7 +155,7 @@ function choose(hues: number[], base: (hue: number) => Oklch, fit: (c: Oklch) =>
         const hex = fromOklch(fit({ l: clamp(b.l + move, 0, 1), c, h: hue }));
         // Near white or black a colour loses its chroma and, with it, its meaning.
         const s = toOklch(hex).c < CHROMATIC + 0.01 ? 0 : score(hex);
-        if (s >= 1) return hex;
+        if (s >= 1) return { hex, score: s };
         if (s > bestScore) {
           best = hex;
           bestScore = s;
@@ -149,8 +163,11 @@ function choose(hues: number[], base: (hue: number) => Oklch, fit: (c: Oklch) =>
       }
     }
   }
-  return best;
+  return { hex: best, score: bestScore };
 }
+
+/** Lightness moves tried on the correct-answer button when no wrong colour keeps clear of it. */
+const STRONG_MOVES = [-0.02, 0.02, -0.04, 0.04, -0.06, 0.06, -0.08, 0.08, -0.1, 0.1];
 
 /** The canvas the seed gives for an appearance: lightness and chroma kept within range. */
 export function fitCanvas(canvas: string, appearance: Appearance): Oklch {
@@ -210,15 +227,37 @@ export function derivePalette(seeds: Seeds, appearance: Appearance): Palette {
   const aC = clamp(seed.c, CHROMATIC + 0.01, 0.17);
   const onAccent = hex(dark ? lch(0.19, 0.02, aH) : lch(0.995, 0.004, aH));
   const softA = ALPHA.accentSoft[appearance];
-  // Used as text on the page, on cards and buttons, and on its own tint (verdicts, halos).
-  const accentLch = fits(fits(lch(dark ? clamp(seed.l, 0.72, 0.9) : clamp(seed.l, 0.42, 0.6), aC, aH),
-    h => [...textOn, over(bg, h, softA), over(surface, h, softA)], CONTRAST.small + 0.2), [onAccent], CONTRAST.small + 0.2);
+  // Used as text on the page, on cards and buttons (also hovered) and on its own
+  // tint (verdicts, halos); as a needle and a progress fill on the tracks.
+  const accentLch = fits(fits(fits(lch(dark ? clamp(seed.l, 0.72, 0.9) : clamp(seed.l, 0.42, 0.6), aC, aH),
+    h => [...textOn, elevatedHover, over(bg, h, softA), over(surface, h, softA)], CONTRAST.small + 0.2),
+  [line, lineStrong], CONTRAST.graphic + 0.2), [onAccent], CONTRAST.small + 0.2);
   const accent = hex(accentLch);
-  // Primary buttons: on-accent text, and the key hint at ALPHA.hint.
-  const strongLch = fits(
-    dark ? lch(accentLch.l - 0.071, Math.min(aC + 0.037, 0.19), aH) : lch(accentLch.l - 0.05, Math.min(aC + 0.02, 0.19), aH),
-    h => [onAccent, over(h, onAccent, ALPHA.hint)], CONTRAST.small + 0.2);
-  const accentStrong = hex(strongLch);
+  // Primary buttons: on-accent text and the key hint at ALPHA.hint; as a
+  // switch or a slider thumb it also reads on a panel.
+  const strongBase = dark ? lch(accentLch.l - 0.071, Math.min(aC + 0.037, 0.19), aH) : lch(accentLch.l - 0.05, Math.min(aC + 0.02, 0.19), aH);
+  const fitStrong = (c: Oklch) => hex(fits(fits(c, h => [onAccent, over(h, onAccent, ALPHA.hint)], CONTRAST.small + 0.2), [surface], CONTRAST.graphic + 0.2));
+
+  // Wrong keeps its own hue, chosen on the final colours so it stays apart
+  // from the accent and from the correct-answer button. If no wrong colour
+  // can, the button moves instead, within its own contrast limits.
+  const softD = ALPHA.dangerSoft[appearance];
+  const dangerFor = (strong: string) => choose(DANGER_HUES, h => (dark ? lch(0.74, 0.1265, h) : lch(0.54, 0.17, h)),
+    c => fits(fits(c, h => [...textOn, over(bg, h, softD)], CONTRAST.small + 0.2), [onAccent], CONTRAST.small + 0.2),
+    h => Math.min(separation(h, accent), separation(h, strong)));
+  let accentStrong = fitStrong(strongBase);
+  let wrong = dangerFor(accentStrong);
+  for (const move of STRONG_MOVES) {
+    if (wrong.score >= 1) break;
+    const strong = fitStrong({ ...strongBase, l: clamp(strongBase.l + move, 0, 1) });
+    const pick = dangerFor(strong);
+    if (pick.score > wrong.score) {
+      accentStrong = strong;
+      wrong = pick;
+    }
+  }
+  const danger = wrong.hex;
+  const strongLch = toOklch(accentStrong);
   const accentHover = hex(fits(
     dark ? lch((accentLch.l + strongLch.l) / 2, (aC + strongLch.c) / 2, aH) : lch(strongLch.l - 0.05, strongLch.c, aH),
     [onAccent], CONTRAST.small + 0.2));
@@ -226,21 +265,21 @@ export function derivePalette(seeds: Seeds, appearance: Appearance): Palette {
     dark ? lch(Math.min(accentLch.l + 0.057, 0.95), Math.max(aC - 0.016, CHROMATIC), aH) : lch(accentLch.l - 0.03, aC, aH),
     panes, CONTRAST.graphic + 1));
 
-  // Wrong and the root keep their own hues, chosen on the final colours so
-  // they stay apart from the accent family and from each other.
-  const softD = ALPHA.dangerSoft[appearance];
-  const danger = choose(DANGER_HUES, h => (dark ? lch(0.74, 0.1265, h) : lch(0.54, 0.17, h)),
-    c => fits(fits(c, h => [...textOn, over(bg, h, softD)], CONTRAST.small + 0.2), [onAccent], CONTRAST.small + 0.2),
-    h => Math.min(separation(h, accent), separation(h, accentStrong)));
+  // The root likewise, apart from the accent and wrong; the off-pitch needle
+  // (warn, derived from the root) apart from the in-tune accent.
   const warnFor = (root: string) => hex(fits(fits(toOklch(root), textOn, CONTRAST.small + 0.2), [lineStrong], CONTRAST.graphic + 0.2));
   const root = choose(ROOT_HUES, h => (dark ? lch(0.8165, 0.14, h) : lch(0.6, 0.13, h)),
     c => fits(fits(c, [...panes, surfaceHover], CONTRAST.graphic + 0.5), [onAccent], CONTRAST.small + 0.2),
-    h => Math.min(separation(h, accent), separation(h, danger), separation(warnFor(h), accent)));
+    h => Math.min(separation(h, accent), separation(h, danger), separation(warnFor(h), accent))).hex;
   const warn = warnFor(root);
 
-  // Frets read on the page, on cards (also hovered) and across a lit string's lane.
-  const fret = hex(fits(grey(at(0.32, -0.32), 3, 0.04),
-    [...panes, surfaceHover, over(bg, accent, ALPHA.lane), over(surface, accent, ALPHA.lane)], CONTRAST.graphic + 0.05));
+  // Frets read on the page, on cards (also hovered), across a lit string's
+  // lane, and under the tint of a hovered position, which covers them too.
+  const lanes = [over(bg, accent, ALPHA.lane), over(surface, accent, ALPHA.lane)];
+  const hovered = (c: string) => over(c, accent, ALPHA.cellHover);
+  const fret = hex(reachWhere(grey(at(0.32, -0.32), 3, 0.04), f =>
+    [...panes, surfaceHover, ...lanes].every(b => contrast(f, b) >= CONTRAST.graphic + 0.05)
+    && [...panes, ...lanes].every(b => contrast(hovered(f), hovered(b)) >= CONTRAST.graphic + 0.05), appearance));
   // The tuner's in-tune zone: as much accent as keeps the needle (accent) readable on it.
   const zoneBase = dark ? lineStrong : surface;
   const zone = [0.35, 0.3, 0.25, 0.2, 0.15, 0.1, 0.05].map(t => over(zoneBase, accent, t))
@@ -303,30 +342,47 @@ export function contrastPairs(p: Palette, appearance: Appearance): ContrastPair[
   const roles = (...names: Role[]) => Object.fromEntries(names.map(n => [n, p[n]]));
   const accentTint = (base: Role) => over(p[base], p.accent, ALPHA.accentSoft[appearance]);
   const lane = (base: Role) => over(p[base], p.accent, ALPHA.lane);
+  const hovered = (c: string) => over(c, p.accent, ALPHA.cellHover);
 
-  on('fg', roles('bg', 'surface', 'elevated', 'surface-hover', 'elevated-hover', 'hero'), text);
-  on('fg-2', roles('bg', 'surface'), small);
+  // Segmented controls sit on --bg-sunken; secondary buttons and theme cards hover to --elevated-hover.
+  on('fg', roles('bg', 'bg-sunken', 'surface', 'elevated', 'surface-hover', 'elevated-hover', 'hero'), text);
+  // --fg-2 is also the barre of a chord diagram on a hovered card.
+  on('fg-2', roles('bg', 'surface', 'surface-hover'), small);
   on('muted', roles('bg', 'bg-sunken', 'surface', 'elevated', 'surface-hover', 'hero'), small);
   on('on-accent', roles('accent', 'accent-strong', 'accent-hover', 'root', 'danger'), small);
   pairs.push({ what: 'key hint on accent-strong', fg: over(p['accent-strong'], p['on-accent'], ALPHA.hint), bg: p['accent-strong'], min: small });
-  on('accent', { ...roles('bg', 'surface', 'elevated', 'surface-hover'), 'accent-soft over bg': accentTint('bg'), 'accent-soft over surface': accentTint('surface') }, small);
+  // The chosen theme card names itself in the accent on --elevated, or --elevated-hover under the pointer.
+  on('accent', {
+    ...roles('bg', 'surface', 'elevated', 'surface-hover', 'elevated-hover'),
+    'accent-soft over bg': accentTint('bg'), 'accent-soft over surface': accentTint('surface'),
+  }, small);
   on('danger', { ...roles('bg', 'surface', 'elevated'), 'danger-soft over bg': over(p.bg, p.danger, ALPHA.dangerSoft[appearance]) }, small);
   on('warn', roles('bg', 'surface'), small);
   on('focus', roles('bg', 'surface'), graphic);
   on('fret', { ...roles('bg', 'surface', 'surface-hover'), 'lane over bg': lane('bg'), 'lane over surface': lane('surface') }, graphic);
+  // A hovered position tints everything under it, the fret included.
+  for (const [name, bg] of Object.entries({ bg: p.bg, surface: p.surface, 'lane over bg': lane('bg'), 'lane over surface': lane('surface') })) {
+    pairs.push({ what: `hovered fret on hovered ${name}`, fg: hovered(p.fret), bg: hovered(bg), min: graphic });
+  }
   on('staff-line', roles('bg', 'surface'), graphic);
   on('root', roles('bg', 'surface', 'surface-hover'), graphic);
-  // The tuner: the needle is the accent in tune, the warning colour off pitch.
-  on('accent', roles('zone', 'line-strong'), graphic);
+  // The tuner: the needle is the accent in tune, the warning colour off pitch;
+  // the edge of the zone is the accent too, so the zone reads against the track.
+  pairs.push({ what: 'needle (accent) on zone', fg: p.accent, bg: p.zone, min: graphic });
+  pairs.push({ what: 'needle and zone edge (accent) on the track (line-strong)', fg: p.accent, bg: p['line-strong'], min: graphic });
   on('warn', roles('line-strong'), graphic);
+  // Progress fills on their tracks, the switch knob, and switches and thumbs on a panel.
+  on('accent', roles('line'), graphic);
+  on('fg', roles('outline'), graphic);
+  on('accent-strong', roles('surface'), graphic);
   on('key-ink', roles('key-white'), text);
   on('key-edge', roles('key-white'), graphic);
   return pairs;
 }
 
-/** True for a palette with every role set to a colour value the app writes. */
+/** True for a palette with every role set to the kind of value the app writes for it. */
 export function isPalette(value: unknown): value is Palette {
   if (!value || typeof value !== 'object') return false;
   const p = value as Record<string, unknown>;
-  return ROLES.every(role => typeof p[role] === 'string' && COLOR_VALUE.test(p[role] as string)) && HEX.test(p.bg as string);
+  return ROLES.every(role => isColorValue(role, p[role]));
 }
