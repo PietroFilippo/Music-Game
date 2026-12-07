@@ -53,12 +53,16 @@ export function writePaletteCache(cache: Omit<PaletteCache, 'v'>) {
   writeStored(PALETTE_KEY, { v: PALETTE_CACHE_VERSION, ...cache });
 }
 
+const isHex = (value: unknown): value is string => typeof value === 'string' && HEX.test(value);
+
 /** The cached palettes, or null unless every field is one the app writes. */
 export function readPaletteCache(): PaletteCache | null {
   const c = readStored(PALETTE_KEY) as Partial<PaletteCache> | undefined;
   if (!c || typeof c !== 'object' || c.v !== PALETTE_CACHE_VERSION) return null;
   if (!THEME_IDS.includes(c.theme as ThemeId) || !APPEARANCE_PREFERENCES.includes(c.appearance as AppearancePreference)) return null;
-  if (!c.custom || !HEX.test(c.custom.canvas) || !HEX.test(c.custom.accent)) return null;
+  const custom = c.custom as Partial<Record<keyof Seeds, unknown>> | undefined;
+  // Typed first: a regex would coerce an array such as ['#151816'] to its text.
+  if (!custom || typeof custom !== 'object' || !isHex(custom.canvas) || !isHex(custom.accent)) return null;
   if (!isPalette(c.light) || !isPalette(c.dark)) return null;
   return c as PaletteCache;
 }

@@ -4,6 +4,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { OPEN_STRING_LETTERS, STRING_COUNT, parsePositionKey, positionKey, type FretPosition } from '../music/guitar';
 import { shortNoteLabel } from '../music/notes';
 import { useSettings } from '../SettingsContext';
+import { ALPHA } from '../theme/palette';
 
 export type MarkerTone = 'accent' | 'plain' | 'quiet' | 'root' | 'rootRing' | 'solid' | 'wrong';
 export type StringLabelMode = 'name' | 'number' | 'both' | 'none';
@@ -175,7 +176,7 @@ export function Fretboard({
       >
         {highlightStrings.map(s => (
           <rect key={'lane' + s} x={labelW} y={y(s) - stringGap * 0.42} width={width - PAD_R - labelW + 4}
-            height={stringGap * 0.84} rx={stringGap / 4} fill="var(--accent)" fillOpacity={0.1} />
+            height={stringGap * 0.84} rx={stringGap / 4} fill="var(--accent)" fillOpacity={ALPHA.lane} />
         ))}
         {Array.from({ length: STRING_COUNT }, (_, s) => {
           const lit = highlightStrings.includes(s);

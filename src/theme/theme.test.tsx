@@ -6,7 +6,8 @@ import { GuitarTab } from '../components/GuitarTab';
 import { SettingsSheet } from '../components/SettingsSheet';
 import { loadSettings, SettingsProvider } from '../SettingsContext';
 import { applyPalette, PALETTE_KEY, readPaletteCache, writePaletteCache } from './apply';
-import { COLOR_VALUE, ROLES, type Palette } from './palette';
+import { HEX } from './color';
+import { ALPHA_ROLES, RGBA_VALUE, ROLES, type Palette } from './palette';
 import {
   APPEARANCE_PREFERENCES, DEFAULT_CUSTOM, THEME_IDS, themePalette, type AppearancePreference, type ThemeId,
 } from './themes';
@@ -199,7 +200,9 @@ describe('first paint (index.html)', () => {
     expect(new Function(`return ${list('THEMES')}`)()).toEqual([...THEME_IDS]);
     expect(new Function(`return ${list('PREFERENCES')}`)()).toEqual([...APPEARANCE_PREFERENCES]);
     expect(new Function(`return ${list('CUSTOM')}`)()).toEqual(DEFAULT_CUSTOM);
-    expect(list('VALUE')).toBe(`/${COLOR_VALUE.source}/i`);
+    expect(new Function(`return ${list('ALPHA_ROLES')}`)()).toEqual([...ALPHA_ROLES]);
+    expect(list('RGBA')).toBe(`/${RGBA_VALUE.source}/`);
+    expect(list('HEX')).toBe(`/${HEX.source}/i`);
   });
 
   it('caches both appearances, with the settings they belong to, whenever the theme is applied', () => {
@@ -278,6 +281,13 @@ describe('first paint (index.html)', () => {
       { ...good, dark: { ...good.dark, gutter: '123px', bg: undefined } },
       { ...good, dark: { ...good.dark, fg: 'red; display: none' } },
       { ...good, dark: { ...good.dark, bg: 'rgba(0, 0, 0, 0.5)' } },
+      // Transparency only where the app paints with it.
+      { ...good, dark: { ...good.dark, fg: 'rgba(0, 0, 0, 0)' } },
+      { ...good, light: { ...good.light, 'accent-soft': '#000000' } },
+      // Both palettes are checked, not only the one on screen.
+      { ...good, light: undefined },
+      { ...good, light: { ...good.light, muted: 'red' } },
+      { ...good, custom: { canvas: ['#151816'], accent: '#7fe0b4' } },
       { ...good, dark: 'nope' },
       { ...good, theme: 'neon' },
       'not an object',
@@ -299,6 +309,16 @@ describe('first paint (index.html)', () => {
     runFirstPaint();
     expect(cssVar('bg')).toBe(themePalette('ocean', 'dark').bg);
     expect(cssVar('gutter')).toBe('');
+  });
+
+  it('reads saved seeds by type before matching them, as loadSettings does', () => {
+    save('custom', 'dark');
+    localStorage.setItem('musicgame.settings', JSON.stringify({
+      theme: 'custom', appearance: 'dark', customTheme: { canvas: ['#151816'], accent: '#7fe0b4' },
+    }));
+    expect(loadSettings().customTheme).toEqual(DEFAULT_CUSTOM);
+    expect(() => runFirstPaint()).not.toThrow();
+    expect(appliedPalette()).toEqual(themePalette('custom', 'dark', DEFAULT_CUSTOM));
   });
 
   it('never writes an invalid palette from the app either', () => {
