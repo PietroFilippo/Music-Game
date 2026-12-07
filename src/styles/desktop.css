@@ -39,4 +39,6 @@
    their own above every bar instead of covering its buttons. */
 @container (max-width: 560px) {
   .desktop .topbar { padding-top: 34px; padding-right: 10px; }
+  /* Screens that scroll a section under the bar keep it clear of the taller bar. */
+  .desktop .page { --topbar-h: 84px; }
 }

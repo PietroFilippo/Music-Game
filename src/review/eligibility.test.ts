@@ -109,21 +109,22 @@ describe('stored question IDs, dates and averages', () => {
     expect(Object.getPrototypeOf(parseAttempts(JSON.parse(file).attempts)[TOPIC as never])).toBe(Object.prototype);
   });
 
-  it('replaces a stored record only with one that is clearly later', () => {
+  it('replaces a stored record only with one whose last answer is later', () => {
     const at = (ms: number) => new Date(ms).toISOString();
     const now = Date.now();
-    const stored = record({ lastSeen: at(now), seen: 5 });
-    // More than two days apart: the later one wins, whatever the counts.
-    expect(importReplaces(stored, record({ lastSeen: at(now + 3 * 86_400_000), seen: 1 }))).toBe(true);
-    expect(importReplaces(stored, record({ lastSeen: at(now - 3 * 86_400_000), seen: 9 }))).toBe(false);
-    // Within two days either clock may be off: more answers win, a tie keeps the stored record.
-    expect(importReplaces(stored, record({ lastSeen: at(now + 86_400_000), seen: 4 }))).toBe(false);
-    expect(importReplaces(stored, record({ lastSeen: at(now - 86_400_000), seen: 6 }))).toBe(true);
-    expect(importReplaces(stored, record({ lastSeen: at(now + 3600_000), seen: 5 }))).toBe(false);
-    // Dates that are not a full ISO date and time are unreadable: they never win, and always lose.
+    const stored = record({ lastSeen: at(now), seen: 5, box: 5, streak: 5, correct: 5, last: 'correct' });
+    expect(importReplaces(stored, record({ lastSeen: at(now + 3600_000), seen: 1 }))).toBe(true);
+    // An older record never replaces a newer one, however many answers it has:
+    // the same day, ten answers ending in a miss must not undo a newer box 5.
+    expect(importReplaces(stored, record({ lastSeen: at(now - 3600_000), seen: 10, last: 'wrong' }))).toBe(false);
+    // The same instant: more answers win; a tie keeps the stored record.
+    expect(importReplaces(stored, record({ lastSeen: at(now), seen: 6 }))).toBe(true);
+    expect(importReplaces(stored, record({ lastSeen: at(now), seen: 5 }))).toBe(false);
+    // Only full ISO dates and times of real days are readable; unreadable ones never win and always lose.
     expect(importReplaces(stored, record({ lastSeen: '9999', seen: 99 }))).toBe(false);
+    expect(importReplaces(stored, record({ lastSeen: '2026-02-30T10:00:00Z', seen: 99 }))).toBe(false);
     expect(importReplaces(record({ lastSeen: 'not-a-date', seen: 99 }), stored)).toBe(true);
-    expect(importReplaces(stored, record({ lastSeen: '2026-12-07T10:00+03:00', seen: 1 }))).toBe(false);
+    expect(importReplaces(record({ lastSeen: '2026-12-01T10:00Z' }), record({ lastSeen: '2026-12-01T13:30+03:00', seen: 2 }))).toBe(true);
   });
 
   it('keeps newer history after a clock that ran fast was corrected', () => {

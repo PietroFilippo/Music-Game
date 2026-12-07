@@ -100,30 +100,34 @@ export function saveAllAttempts(all: AllItems): boolean {
 // A full ISO 8601 date and time with its offset, as toISOString writes it.
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
 
-/** A record's last answer in epoch ms (a UTC instant), or null when the date is not a full ISO date and time. */
+/**
+ * A record's last answer as a UTC instant in ms, or null unless it is a full
+ * ISO 8601 date and time of a real calendar day: the parser would roll
+ * 30 February over to 2 March.
+ */
 const answeredAt = (r: ItemRecord): number | null => {
   if (!ISO_INSTANT.test(r.lastSeen)) return null;
   const ms = Date.parse(r.lastSeen);
-  return Number.isNaN(ms) ? null : ms;
+  if (Number.isNaN(ms)) return null;
+  const [year, month, day] = r.lastSeen.slice(0, 10).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? ms : null;
 };
 
-/** Two answers this close in time may be in either order: either device's clock may have been off. */
-const CLOCK_SKEW_MS = 2 * 86_400_000;
-
 /**
- * Whether an imported record of one question should replace the stored one.
- * Only when it is clearly later. When the two are within two days of each
- * other, the one with more answers wins and a tie keeps the stored record:
- * a clock that ran fast and was then corrected must not let an older backup
- * replace newer history. A record with an unreadable date never replaces a
- * readable one, and is replaced by one.
+ * Whether an imported record of one question replaces the stored one: when
+ * its last answer is later, as importing has always worked. At the same
+ * instant the one with more answers wins, and a tie keeps the stored record.
+ * A record with an unreadable date never replaces a readable one, and is
+ * replaced by one. Two histories that diverged on two devices cannot be
+ * combined into one record this way; docs/ROADMAP.md lists that gap.
  */
 export function importReplaces(stored: ItemRecord, incoming: ItemRecord): boolean {
   const before = answeredAt(stored);
   const after = answeredAt(incoming);
   if (after === null) return false;
   if (before === null) return true;
-  if (Math.abs(after - before) > CLOCK_SKEW_MS) return after > before;
+  if (after !== before) return after > before;
   return incoming.seen > stored.seen;
 }
 

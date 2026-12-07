@@ -19,7 +19,7 @@
 
 /* Handouts: controls, the selected shape, then the sheet */
 .ref-sheet { display: flex; flex-direction: column; gap: var(--s4); }
-.ref-detail { display: flex; flex-direction: column; gap: var(--s4); scroll-margin-top: 64px; }
+.ref-detail { display: flex; flex-direction: column; gap: var(--s4); scroll-margin-top: calc(var(--topbar-h, 56px) + 8px); }
 .ref-detail-info { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
 .ref-detail-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--s3); font-size: var(--t3); line-height: 1.2; }
 .card h2.ref-detail-title { margin: 0; font-size: var(--t3); }
@@ -65,5 +65,5 @@
    sheet scrolls, so picking a card in the last row still shows its detail.
    Keep in step with STICKY_DETAIL in ShapeSheet.tsx. */
 @media (min-width: 1000px) and (min-height: 820px) {
-  .ref-detail { position: sticky; top: 60px; z-index: 3; box-shadow: 0 -16px 0 4px var(--bg); }
+  .ref-detail { position: sticky; top: calc(var(--topbar-h, 56px) + 4px); z-index: 3; box-shadow: 0 -16px 0 4px var(--bg); }
 }
