@@ -3,6 +3,7 @@ import { Formatter, TabNote, TabStave } from 'vexflow/bravura';
 import type { FretPosition } from '../music/guitar';
 import { useStringNames } from './useStringNames';
 import { drawStrings, fitDrawing, hideTabLines, INK, startDrawing, STRING_NAMES_WIDTH, styleStave, TAB_FONT } from './notation';
+import { usePaletteVersion } from '../theme/useTheme';
 
 interface Props {
   positions: FretPosition[];
@@ -21,6 +22,8 @@ export function GuitarTab({ positions, width = 280, height = 140 }: Props) {
   const fret = first?.fret;
   const nameKey = names.join('|');
 
+  // startDrawing copies the colour behind the drawing, so draw again after a theme change.
+  const palette = usePaletteVersion();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -37,7 +40,7 @@ export function GuitarTab({ positions, width = 280, height = 140 }: Props) {
       Formatter.FormatAndDraw(ctx, stave, [note]);
     }
     fitDrawing(el, width, height);
-  }, [string, fret, width, height, nameKey]);
+  }, [string, fret, width, height, nameKey, palette]);
 
   return <div className="vex-stave vex-tab" ref={ref} />;
 }

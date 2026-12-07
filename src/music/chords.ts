@@ -1,5 +1,5 @@
 import type { Language } from '../types';
-import { LETTERS, PITCH_CLASS, type Accidental, type SpelledNote } from './notes';
+import { LETTERS, PITCH_CLASS, type Accidental, type LetterNote, type SpelledNote } from './notes';
 
 /** A chord tone: its letter distance from the root (3 = a 3rd), size in semitones and degree label. */
 export interface ChordTone {
@@ -125,6 +125,29 @@ export function spellChordTone(root: SpelledNote, tone: ChordTone): SpelledNote 
   const accidental = ACCIDENTAL_FOR[diff];
   return accidental === undefined ? null : { letter, accidental };
 }
+
+/** A note name whose accidental may be double: shift -2 is ♭♭, +2 is ♯♯. */
+export interface ExactNote {
+  letter: LetterNote;
+  shift: number;
+}
+
+/**
+ * The chord tone spelled by letter distance even when that needs a double
+ * accidental: the ♭♭7 of C is B♭♭, the ♯5 of C♯ is G♯♯. The letter is what
+ * shows the degree, so a reference chart keeps it.
+ */
+export function spellChordToneExact(root: SpelledNote, tone: ChordTone): ExactNote {
+  const letter = LETTERS[(LETTERS.indexOf(root.letter) + tone.number - 1) % 7];
+  const rootPitch = PITCH_CLASS[root.letter] + SHIFT[root.accidental];
+  let shift = tone.semitones - (PITCH_CLASS[letter] - rootPitch + 24) % 12;
+  if (shift > 6) shift -= 12;
+  if (shift < -6) shift += 12;
+  return { letter, shift };
+}
+
+/** ♭♭, ♭, nothing, ♯ or ♯♯. Written as two signs rather than 𝄫 or 𝄪, which many phone fonts cannot draw. */
+export const accidentalSigns = (shift: number) => (shift < 0 ? '♭'.repeat(-shift) : '♯'.repeat(shift));
 
 /** The chord's notes from the root up, or null if any tone needs a double accidental. */
 export function chordNotes(root: SpelledNote, quality: ChordQuality): SpelledNote[] | null {

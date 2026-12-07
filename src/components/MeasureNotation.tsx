@@ -7,6 +7,7 @@ import {
   drawHalo, drawStrings, fitDrawing, hideTabLines, INK, inkNote, startDrawing, STRING_NAMES_WIDTH, styleStave, TAB_FONT,
 } from './notation';
 import { useStringNames } from './useStringNames';
+import { usePaletteVersion } from '../theme/useTheme';
 
 interface Props {
   notes: MeasureNote[];
@@ -25,6 +26,8 @@ export function MeasureNotation({ notes, label, highlightIndex }: Props) {
   // Timers and inline lesson arrays must not trigger another VexFlow render.
   const content = JSON.stringify(notes);
 
+  // startDrawing copies the colour behind the drawing, so draw again after a theme change.
+  const palette = usePaletteVersion();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -67,7 +70,7 @@ export function MeasureNotation({ notes, label, highlightIndex }: Props) {
     tabVoice.draw(ctx, tab);
     beams.forEach(beam => beam.setContext(ctx).draw());
     fitDrawing(el, width, HEIGHT);
-  }, [content, width, highlightIndex, names]);
+  }, [content, width, highlightIndex, names, palette]);
 
   return <div className="vex-stave vex-measure" role="img" aria-label={label} ref={ref} />;
 }

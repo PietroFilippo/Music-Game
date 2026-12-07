@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  chordMidi, chordNotes, chordSymbol, SEVENTH_QUALITIES, SEVENTHS, spellChordTone, spellsCleanly, TRIAD_QUALITIES, TRIADS,
+  accidentalSigns, chordMidi, chordNotes, chordSymbol, SEVENTH_QUALITIES, SEVENTHS, spellChordTone, spellChordToneExact, spellsCleanly,
+  TRIAD_QUALITIES, TRIADS, type ChordTone,
 } from './chords';
 import { spelledPitchClass, type SpelledNote } from './notes';
 
@@ -65,3 +66,28 @@ describe('chords', () => {
     expect(chordMidi(45, SEVENTHS.m7)).toEqual([45, 48, 52, 55]);
   });
 });
+
+describe('exact chord-tone spelling', () => {
+  const name = (letter: SpelledNote['letter'], accidental: SpelledNote['accidental'], tone: ChordTone) => {
+    const n = spellChordToneExact({ letter, accidental }, tone);
+    return `${n.letter}${accidentalSigns(n.shift)}`;
+  };
+  it('keeps the letter of the degree, with double accidentals when needed', () => {
+    expect(name('C', '', SEVENTHS.dim7.tones[3])).toBe('B♭♭');
+    expect(name('C', '#', SEVENTHS['maj7#5'].tones[2])).toBe('G♯♯');
+    expect(name('E', 'b', SEVENTHS.dim7.tones[2])).toBe('B♭♭');
+    expect(name('F', '#', SEVENTHS.mMaj7.tones[3])).toBe('E♯');
+    expect(name('B', 'b', SEVENTHS.m7.tones[1])).toBe('D♭');
+  });
+  it('agrees with the single-accidental spelling wherever that exists', () => {
+    for (const letter of ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const) for (const accidental of ['', '#', 'b'] as const) {
+      for (const quality of [...Object.values(TRIADS), ...Object.values(SEVENTHS)]) for (const tone of quality.tones) {
+        const single = spellChordTone({ letter, accidental }, tone);
+        if (!single) continue;
+        const exact = spellChordToneExact({ letter, accidental }, tone);
+        expect(`${exact.letter}${accidentalSigns(exact.shift)}`).toBe(`${single.letter}${accidentalSigns(single.accidental === '#' ? 1 : single.accidental === 'b' ? -1 : 0)}`);
+      }
+    }
+  });
+});
+

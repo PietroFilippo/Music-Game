@@ -5,10 +5,20 @@ import { pitchClassAt, soundingMidi } from './guitar';
 import { majorSevenths } from './harmony';
 import { spelledPitchClass } from './notes';
 import { scaleNotes } from './scales';
-import { ROOTS, VOICING_LAYOUTS } from '../games/module-four/common';
+import { ROOTS, VOICING_EXAMPLES, VOICING_LAYOUTS } from '../games/module-four/common';
 import { MAJOR_KEYS } from '../games/module-three/progressions';
 
 describe('seventh-chord theory', () => {
+  it('quizzes the four voicings of the handout, without the shapes it redraws by hand', () => {
+    const name = (l: typeof VOICING_LAYOUTS[number]) => `${l.order.map(i => [1, 3, 5, 7][i]).join('-')} on ${l.strings.map(s => s + 1).join('-')}`;
+    expect(VOICING_LAYOUTS.map(name)).toEqual(['1-7-3-5 on 6-4-3-2', '1-5-7-3 on 4-3-2-1', '1-3-5-7 on 5-4-3-2', '1-5-7-3 on 5-4-3-2']);
+    expect(VOICING_LAYOUTS.map(l => l.skip)).toEqual([[], [], ['m7', 'dom7'], []]);
+    const used = new Set(VOICING_EXAMPLES.map(e => `${e.shape.map(t => [1, 3, 5, 7][t.toneIndex]).join('-')} on ${e.shape.map(t => t.position.string + 1).join('-')} ${e.quality}`));
+    expect([...used].filter(u => u.startsWith('1-3-5-7') && / (m7|dom7)$/.test(u))).toEqual([]);
+    expect(VOICING_LAYOUTS.every(l => [...used].some(u => u.startsWith(name(l))))).toBe(true);
+    expect([...used].every(u => VOICING_LAYOUTS.some(l => u.startsWith(name(l))))).toBe(true);
+  });
+
   it('generates each tone exactly once in the requested pitch order, with a root bass', () => {
     for (const layout of VOICING_LAYOUTS) {
       let count = 0;

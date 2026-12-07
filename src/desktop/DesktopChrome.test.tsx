@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SettingsProvider } from '../SettingsContext';
 import { DesktopChrome } from './DesktopChrome';
 import { DesktopSettings } from './DesktopSettings';
+import { themePalette } from '../theme/themes';
 
 const { win, invoke, handlers } = vi.hoisted(() => ({
   win: {
@@ -15,12 +16,14 @@ const { win, invoke, handlers } = vi.hoisted(() => ({
     resized: undefined as undefined | (() => void),
     onResized: vi.fn(async (handler: () => void) => { win.resized = handler; return () => {}; }),
     onFocusChanged: vi.fn(async () => () => {}),
+    setBackgroundColor: vi.fn(async () => {}),
   },
   invoke: vi.fn(),
   handlers: new Map<string, (payload: unknown) => void>(),
 }));
 vi.mock('./shell', () => ({
   currentWindow: async () => win,
+  currentWebviewWindow: async () => win,
   invokeShell: (...args: unknown[]) => invoke(...args),
   listenShell: async (name: string, handler: (payload: unknown) => void) => {
     handlers.set(name, handler);
@@ -61,6 +64,14 @@ describe('desktop window chrome', () => {
     await flush();
     expect(screen.getByRole('button', { name: 'Restore' })).toBeDefined();
     expect(document.documentElement.hasAttribute('data-maximized')).toBe(true);
+  });
+
+  it('paints the window background in the theme', async () => {
+    desktop();
+    localStorage.setItem('musicgame.settings', JSON.stringify({ appearance: 'dark', theme: 'ocean' }));
+    render(<SettingsProvider><DesktopChrome /></SettingsProvider>);
+    await flush();
+    expect(win.setBackgroundColor).toHaveBeenLastCalledWith(themePalette('ocean', 'dark').bg);
   });
 
   it('shows the tray note when the window first closes', async () => {

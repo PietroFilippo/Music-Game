@@ -66,53 +66,120 @@ function readAll(): Attempts {
 
 type AllItems = Partial<Record<GameId, Record<string, ItemRecord>>>;
 
+/** Own keys only: a stored ID such as "constructor" must not find Object.prototype's. */
+export const hasOwn = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
+
+/** Sets a key as plain data: assigning "__proto__" would replace the object's prototype instead. */
+export function setOwn<T>(object: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 /** The well-formed answer records in saved or imported data, by game and question. */
 export function parseAttempts(saved: unknown): AllItems {
   if (!isObject(saved)) return {};
-  const out: AllItems = {};
+  const out: Record<string, Record<string, ItemRecord>> = {};
   for (const [gameId, items] of Object.entries(saved)) {
     if (!isObject(items)) continue;
     const valid: Record<string, ItemRecord> = {};
     for (const [id, raw] of Object.entries(items)) {
       const item = readItem(raw);
-      if (item) valid[id] = item;
+      if (item) setOwn(valid, id, item);
     }
-    if (Object.keys(valid).length) out[gameId as GameId] = valid;
+    if (Object.keys(valid).length) setOwn(out, gameId, valid);
   }
-  return out;
+  return out as AllItems;
 }
 
 /** Every saved answer record, for exporting progress. */
 export const allAttempts = (): AllItems => parseAttempts(readStored(KEY));
 
-export function saveAllAttempts(all: AllItems): void {
-  writeStored(KEY, all);
+export function saveAllAttempts(all: AllItems): boolean {
+  return writeStored(KEY, all);
+}
+
+// A full ISO 8601 date and time with its offset, as toISOString writes it.
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * A record's last answer as a UTC instant in ms, or null unless it is a full
+ * ISO 8601 date and time of a real calendar day: the parser would roll
+ * 30 February over to 2 March.
+ */
+const answeredAt = (r: ItemRecord): number | null => {
+  if (!ISO_INSTANT.test(r.lastSeen)) return null;
+  const ms = Date.parse(r.lastSeen);
+  if (Number.isNaN(ms)) return null;
+  const [year, month, day] = r.lastSeen.slice(0, 10).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? ms : null;
+};
+
+/**
+ * Whether an imported record of one question replaces the stored one: when
+ * its last answer is later, as importing has always worked. At the same
+ * instant the one with more answers wins, and a tie keeps the stored record.
+ * A record with an unreadable date never replaces a readable one, and is
+ * replaced by one. Two histories that diverged on two devices cannot be
+ * combined into one record this way; docs/ROADMAP.md lists that gap.
+ */
+export function importReplaces(stored: ItemRecord, incoming: ItemRecord): boolean {
+  const before = answeredAt(stored);
+  const after = answeredAt(incoming);
+  if (after === null) return false;
+  if (before === null) return true;
+  if (after !== before) return after > before;
+  return incoming.seen > stored.seen;
+}
+
+// Answer history is one store that only answers, imports and Reset change.
+// Answers to questions this build no longer asks (such as the voicings Module 4
+// dropped on 2026-12-07) stay in it: they are exported, and count again if
+// their question returns. Review counts, due dates and Stats leave them out,
+// asking a test that comes from the question banks (src/review/eligibility.ts).
+// The banks load outside the startup bundle, so App provides the test once they
+// have loaded; until then Home and Stats hold back review counts. The test is
+// about questions, not records, so it holds for answers written later, by an
+// import or by another tab, and nothing about it is saved.
+export const ATTEMPTS_KEY = KEY;
+type AskedTest = (gameId: GameId, itemId: string) => boolean;
+let asked: AskedTest | null = null;
+let askedIsFallback = false;
+
+/** Whether review counts can be shown: App has provided the test, or given up and shows them unfiltered. */
+export const historyChecked = () => asked !== null;
+/** Whether the real test is in place, rather than the unfiltered fallback. */
+export const askedTestLoaded = () => asked !== null && !askedIsFallback;
+
+/** Installs the test; `fallback` marks the unfiltered stand-in used when the banks cannot load. */
+export function setAskedTest(test: AskedTest | null, { fallback = false } = {}): void {
+  asked = test;
+  askedIsFallback = test !== null && fallback;
 }
 
 /**
  * Adds imported answer history to this. For a question answered in both
- * places, the more recent record wins: adding counts together would count the
- * same answers twice when a file is imported again.
+ * places, one record is kept (see importReplaces): adding counts together
+ * would count the same answers twice when a file is imported again.
  */
 export function mergeAttempts(current: AllItems, incoming: AllItems): { merged: AllItems; changed: number } {
-  const merged: AllItems = { ...current };
+  const merged = { ...current } as Record<string, Record<string, ItemRecord>>;
   let changed = 0;
   for (const [gameId, items] of Object.entries(incoming) as [GameId, Record<string, ItemRecord>][]) {
-    const mine = { ...(current[gameId] ?? {}) };
+    const mine = { ...(hasOwn(current, gameId) ? current[gameId] : {}) } as Record<string, ItemRecord>;
     for (const [id, item] of Object.entries(items)) {
-      if (mine[id] && mine[id].lastSeen >= item.lastSeen) continue;
-      mine[id] = item;
+      if (hasOwn(mine, id) && !importReplaces(mine[id], item)) continue;
+      setOwn(mine, id, item);
       changed += 1;
     }
-    merged[gameId] = mine;
+    setOwn(merged, gameId, mine);
   }
-  return { merged, changed };
+  return { merged: merged as AllItems, changed };
 }
 
 export function recordAttempt(gameId: GameId, itemId: string, result: AttemptResult, ms: number, now = Date.now()): ItemRecord {
   const all = readAll();
-  const items = isObject(all[gameId]) ? all[gameId]! : {};
-  const prev = readItem(items[itemId]) ?? undefined;
+  const items = hasOwn(all, gameId) && isObject(all[gameId]) ? all[gameId]! : {};
+  const prev = (hasOwn(items, itemId) ? readItem(items[itemId]) : null) ?? undefined;
   const seen = (prev?.seen ?? 0) + 1;
   const next: ItemRecord = {
     seen,
@@ -120,29 +187,38 @@ export function recordAttempt(gameId: GameId, itemId: string, result: AttemptRes
     streak: result === 'correct' ? (prev?.streak ?? 0) + 1 : 0,
     last: result,
     lastSeen: new Date(now).toISOString(),
-    avgMs: Math.round(((prev?.avgMs ?? 0) * (seen - 1) + Math.max(0, ms)) / seen),
+    avgMs: Math.round((prev?.avgMs ?? 0) + (Math.max(0, ms) - (prev?.avgMs ?? 0)) / seen),
     box: nextBox(prev?.box, result),
   };
   // Only this item is rewritten; other records keep their saved form.
-  all[gameId] = { ...items, [itemId]: next };
+  const updated = { ...items };
+  setOwn(updated, itemId, next);
+  setOwn(all as Record<string, unknown>, gameId, updated);
   writeStored(KEY, all);
   return next;
 }
 
 export function getAttempts(gameId: GameId): Record<string, ItemRecord> {
-  const items = readAll()[gameId];
+  const all = readAll();
+  const items = hasOwn(all, gameId) ? all[gameId] : undefined;
   if (!isObject(items)) return {};
   const out: Record<string, ItemRecord> = {};
   for (const [id, raw] of Object.entries(items)) {
     const item = readItem(raw);
-    if (item) out[id] = item;
+    if (item) setOwn(out, id, item);
   }
   return out;
 }
 
+const visible = (gameId: GameId) => Object.entries(getAttempts(gameId)).filter(([id]) => !asked || asked(gameId, id));
+
+/** Whether any of these games has answer history, hidden answers included (Stats offers Reset for them). */
 export function hasAttempts(gameIds: readonly GameId[]): boolean {
   return gameIds.some(id => Object.keys(getAttempts(id)).length > 0);
 }
+
+/** Whether any answer history is stored at all, under any topic, even one the course no longer has. */
+export const hasAnyHistory = () => Object.keys(allAttempts()).length > 0;
 
 /** When an item is next due, in epoch milliseconds; an unreadable date makes it due now. */
 export function dueAt(item: ItemRecord): number {
@@ -166,7 +242,7 @@ const seenAt = (item: ItemRecord) => Date.parse(item.lastSeen) || 0;
  * box, then the lowest accuracy, then the longest since last seen.
  */
 export function weakItems(gameIds: readonly GameId[], now = Date.now()): ReviewCandidate[] {
-  const candidates = gameIds.flatMap(gameId => Object.entries(getAttempts(gameId)).map(([itemId, record]) => ({
+  const candidates = gameIds.flatMap(gameId => visible(gameId).map(([itemId, record]) => ({
     gameId, itemId, record, due: dueAt(record) <= now, accuracy: record.correct / record.seen,
   })));
   return candidates.sort((a, b) => Number(b.due) - Number(a.due) || a.record.box - b.record.box
@@ -180,7 +256,7 @@ export function dueItems(gameIds: readonly GameId[], now = Date.now()): ReviewCa
 
 /** When the next of these games' answered items comes due, in epoch milliseconds; null without history. */
 export function nextDueAt(gameIds: readonly GameId[]): number | null {
-  const times = gameIds.flatMap(gameId => Object.values(getAttempts(gameId)).map(dueAt));
+  const times = gameIds.flatMap(gameId => visible(gameId).map(([, record]) => dueAt(record)));
   return times.length ? Math.min(...times) : null;
 }
 

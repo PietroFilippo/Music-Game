@@ -136,7 +136,7 @@ export function createQuestionPool(id: ModuleOneId, language: Language, notation
     }));
     case 'notas-teclado': return LETTERS.map(note => ({
       id: note,
-      prompt: text('Qual é a nota da tecla verde?', 'Which note is the green key?'),
+      prompt: text('Qual é a nota da tecla destacada?', 'Which note is the highlighted key?'),
       visual: { kind: 'keyboard', note },
       choices: choices(note), correct: note,
       explanation: text(`A sequência das teclas brancas é Dó, Ré, Mi, Fá, Sol, Lá, Si. A tecla marcada é ${name(note)}.`,

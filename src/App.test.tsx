@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { loadSettings } from './SettingsContext';
-import { getAttempts, recordAttempt } from './store/attempts';
+import { askedTestLoaded, getAttempts, recordAttempt } from './store/attempts';
 import { getScore, recordScore, resetAllScores } from './store/scores';
 
 // Notation rendering is exercised in the browser.
@@ -16,6 +16,7 @@ describe('settings and storage', () => {
     }));
     expect(loadSettings()).toEqual({
       language: 'en', notation: 'letter', advanceMode: 'auto', autoAdvanceDelayMs: 900, difficulty: 'hard', sound: true,
+      appearance: 'system', theme: 'mint', customTheme: { canvas: '#151816', accent: '#7fe0b4' },
     });
     localStorage.setItem('musicgame.settings', 'not json');
     expect(loadSettings().language).toBe('en');
@@ -50,8 +51,9 @@ describe('review weak spots', () => {
     recordAttempt('notas-teclado', 'D', 'wrong', 900);
     render(<App />);
     const module1 = () => within(screen.getByRole('region', { name: 'Music-reading foundations' }));
-    fireEvent.click(module1().getByRole('button', { name: 'Review weak spots · 1' }));
-    expect(await screen.findByText('Round 1 of 1', {}, { timeout: 5000 })).toBeDefined();
+    // A fresh start: the review appears once the question banks have loaded.
+    fireEvent.click(await module1().findByRole('button', { name: 'Review weak spots · 1' }, { timeout: 10000 }));
+    expect(await screen.findByText('Round 1 of 1', {}, { timeout: 10000 })).toBeDefined();
     expect(screen.getByRole('heading', { name: 'Review · Module 1' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'D' }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -61,7 +63,8 @@ describe('review weak spots', () => {
     expect(module1().getByText('Nothing to review today')).toBeDefined();
     expect(getAttempts('notas-teclado').D).toMatchObject({ seen: 2, box: 2 });
     expect(getScore('notas-teclado')).toBeUndefined();
-  });
+    // A cold start loads the question banks before Home offers review, and the session loads them too.
+  }, 20000);
 });
 
 describe('menu', () => {
@@ -92,4 +95,31 @@ describe('menu', () => {
     }
     expect(module3.queryByText('Coming next')).toBeNull();
   });
+});
+
+describe('answer history after a new build', () => {
+  it('sets aside answers to dropped questions before Home offers review', async () => {
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter' }));
+    // One question Module 4 still asks and one it dropped on 2026-12-07; no build has checked them yet.
+    recordAttempt('tetrades-formacoes', 'degree-C-maj7-3:10_2:12_1:12_0:12-1', 'wrong', 900);
+    recordAttempt('tetrades-formacoes', 'order-C-maj7-4:3_2:4_1:5_0:3', 'wrong', 900);
+    render(<App />);
+    const module4 = () => within(screen.getByRole('region', { name: 'Seventh chords and harmonic application' }));
+    expect(module4().queryByRole('button', { name: /Review weak spots/ })).toBeNull();
+    expect(await module4().findByRole('button', { name: 'Review weak spots · 1' }, { timeout: 10000 })).toBeDefined();
+  }, 20000);
+});
+
+describe('answer history changed in another tab', () => {
+  it('works out the hidden answers again and updates Home', async () => {
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter' }));
+    render(<App />);
+    const module4 = () => within(screen.getByRole('region', { name: 'Seventh chords and harmonic application' }));
+    // Once the banks have loaded, another tab (perhaps of an older build) saves answers to a kept and a dropped question.
+    await vi.waitFor(() => expect(askedTestLoaded()).toBe(true), { timeout: 10000 });
+    recordAttempt('tetrades-formacoes', 'degree-C-maj7-3:10_2:12_1:12_0:12-1', 'wrong', 900);
+    recordAttempt('tetrades-formacoes', 'order-C-maj7-4:3_2:4_1:5_0:3', 'wrong', 900);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'musicgame.attempts' }));
+    expect(await module4().findByRole('button', { name: 'Review weak spots · 1' }, { timeout: 10000 })).toBeDefined();
+  }, 20000);
 });

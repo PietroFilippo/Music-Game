@@ -110,7 +110,7 @@ describe('Review weak spots', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.37);
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter', advanceMode: 'manual' }));
     const reading: QuizItem = { family: 'reading', gameId: 'notas-teclado', question: {
-      id: 'C', prompt: 'Which note is the green key?', visual: { kind: 'keyboard', note: 'C' },
+      id: 'C', prompt: 'Which note is the highlighted key?', visual: { kind: 'keyboard', note: 'C' },
       choices: [{ value: 'C', label: 'C' }, { value: 'D', label: 'D' }], correct: 'C', explanation: 'White keys run C to B.',
     } };
     const board = createQuestionPool('notas-braco', 'en', 'letter').find(q => q.answer.kind === 'board')!;

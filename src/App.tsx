@@ -3,6 +3,8 @@ import { SettingsProvider } from './SettingsContext';
 import { DesktopBridge, type DesktopRoute } from './desktop/DesktopBridge';
 import { DesktopChrome } from './desktop/DesktopChrome';
 import { QuizNavContext, type QuizNav } from './components/QuizNav';
+import { askedTestLoaded, ATTEMPTS_KEY, setAskedTest } from './store/attempts';
+import { SCORES_KEY } from './store/scores';
 import { PROGRESS_CHANGED } from './store/transfer';
 import { Menu, recommendTopic } from './Menu';
 import { GAMES } from './games';
@@ -10,10 +12,11 @@ import { LESSONS } from './lessons';
 import { useI18n } from './hooks/useI18n';
 import type { GameId } from './types';
 
-type Route = 'menu' | 'stats' | 'tuner' | GameId | `learn:${GameId}` | `review:${string}`;
+type Route = 'menu' | 'stats' | 'tuner' | 'reference' | GameId | `learn:${GameId}` | `review:${string}`;
 
 const Stats = lazy(() => import('./Stats').then(m => ({ default: m.Stats })));
 const Tuner = lazy(() => import('./Tuner').then(m => ({ default: m.Tuner })));
+const Reference = lazy(() => import('./reference/Reference').then(m => ({ default: m.Reference })));
 const ReviewSession = lazy(() => import('./review/ReviewSession').then(m => ({ default: m.ReviewSession })));
 
 function Loading() {
@@ -29,6 +32,50 @@ export default function App() {
   useEffect(() => {
     window.addEventListener(PROGRESS_CHANGED, progressChanged);
     return () => window.removeEventListener(PROGRESS_CHANGED, progressChanged);
+  }, []);
+  // Loads the test of which questions this build asks, so review counts leave
+  // out stored answers to dropped ones (see src/store/attempts.ts). Home holds
+  // back review counts until then. If the question banks do not load in time,
+  // it tries twice more, then shows counts unfiltered for this page; a review
+  // session still skips questions it cannot show.
+  useEffect(() => {
+    if (askedTestLoaded()) return;
+    let cancelled = false;
+    let timer = 0;
+    let failures = 0;
+    const load = (delay: number) => {
+      timer = window.setTimeout(() => {
+        const deadline = new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('timeout')), 15_000));
+        Promise.race([import('./review/eligibility'), deadline]).then(m => {
+          if (cancelled) return;
+          m.prepareAskedTest();
+          setAskedTest(m.isAsked);
+          progressChanged();
+        }).catch(() => {
+          if (cancelled) return;
+          failures += 1;
+          if (failures < 3) {
+            load(2000 * failures);
+          } else {
+            setAskedTest(() => true, { fallback: true });
+            progressChanged();
+          }
+        });
+      }, delay);
+    };
+    load(0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
+  // Another tab answered, imported or reset: read progress again.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === ATTEMPTS_KEY || event.key === SCORES_KEY) progressChanged();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
   // The tray menu opens the tuner or the recommended topic.
   const openFromTray = (to: DesktopRoute) => setRoute(to === 'tuner' ? 'tuner' : recommendTopic().id);
@@ -67,6 +114,7 @@ export default function App() {
         )}
         {route === 'stats' && <Stats onBack={back} onStart={id => setRoute(`learn:${id}`)} />}
         {route === 'tuner' && <Tuner onBack={back} />}
+        {route === 'reference' && <Reference onBack={back} />}
         {Game && <QuizNavContext.Provider value={nav}><Game key={route} onExit={back} /></QuizNavContext.Provider>}
         {reviewModule && <ReviewSession key={route} moduleId={reviewModule} onExit={back} />}
         {lesson}

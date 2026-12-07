@@ -198,8 +198,8 @@ export function ModuleOneLesson({ id, onExit, onPractice }: LessonProps & { id: 
         'Note names are the same across instruments. On guitar, each fret changes pitch by one semitone. On the high E string, E and F are at frets 0 and 1; F and G are at frets 1 and 3.',
         <Fretboard positions={[0, 1, 3].map(fret => ({ string: 0, fret }))} highlightFirst={false} />),
       step('Como jogar', 'How to play',
-        'Identifique a tecla verde pelo grupo de teclas pretas mais próximo. Escolha seu nome. Depois da resposta, os nomes aparecem no teclado para você conferir e reforçar o mapa.',
-        'Identify the green key using the nearest black-key group, then choose its name. After you answer, labels appear on the keyboard so you can check and reinforce the pattern.',
+        'Identifique a tecla destacada pelo grupo de teclas pretas mais próximo. Escolha seu nome. Depois da resposta, os nomes aparecem no teclado para você conferir e reforçar o mapa.',
+        'Identify the highlighted key using the nearest black-key group, then choose its name. After you answer, labels appear on the keyboard so you can check and reinforce the pattern.',
         <Keyboard highlighted="D" language={lang} notation={settings.notation} />),
     ],
   };

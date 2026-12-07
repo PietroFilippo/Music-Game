@@ -41,7 +41,7 @@ export function lastExport(): Date | null {
 }
 
 export type ImportCheck =
-  | { ok: true; plays: number; topics: number; answers: number; apply: () => void }
+  | { ok: true; plays: number; topics: number; answers: number; apply: () => boolean }
   | { ok: false; error: 'notExport' | 'newer' };
 
 /** Reads an export and reports what importing it would add, without saving anything yet. */
@@ -56,17 +56,25 @@ export function checkImport(text: string): ImportCheck {
   const file = data as Partial<ProgressExport>;
   if (file.app !== 'musicgame' || typeof file.version !== 'number') return { ok: false, error: 'notExport' };
   if (file.version > EXPORT_VERSION) return { ok: false, error: 'newer' };
-  const scores = mergeScores(allScores(), parseScores(file.scores));
-  const attempts = mergeAttempts(allAttempts(), parseAttempts(file.attempts));
+  const incomingScores = parseScores(file.scores);
+  const incomingAttempts = parseAttempts(file.attempts);
+  const scores = mergeScores(allScores(), incomingScores);
+  const attempts = mergeAttempts(allAttempts(), incomingAttempts);
   return {
     ok: true,
     plays: scores.newPlays,
     topics: scores.topics,
     answers: attempts.changed,
+    /** False if storage refused part of the import. */
     apply: () => {
-      saveAllScores(scores.merged);
-      saveAllAttempts(attempts.merged);
+      // Merged again with what is stored now, so answers given since the
+      // preview (in another tab, say) are kept; written only if the import
+      // adds something.
+      const savedScores = saveAllScores(mergeScores(allScores(), incomingScores).merged);
+      const answers = mergeAttempts(allAttempts(), incomingAttempts);
+      const savedAttempts = answers.changed === 0 || saveAllAttempts(answers.merged);
       window.dispatchEvent(new Event(PROGRESS_CHANGED));
+      return savedScores && savedAttempts;
     },
   };
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '../hooks/useI18n';
 import { isDesktop } from './DesktopBridge';
-import { currentWindow, listenShell } from './shell';
+import { usePaletteVersion } from '../theme/useTheme';
+import { currentWebviewWindow, currentWindow, listenShell } from './shell';
 
 // Window chrome for the frameless desktop window, direction B of
 // docs/design/DESKTOP.md: Windows 11 caption buttons flush in the top-right
@@ -95,6 +96,21 @@ function TrayHint() {
   return visible ? <div className="tray-hint" role="status">{t('window.trayHint')}</div> : null;
 }
 
+/**
+ * Gives the window and its web view the page colour, so a resize or a slow
+ * repaint shows the theme's background instead of the stock one set in
+ * tauri.conf.json (which is Mint dark, what a rebuilt window starts with).
+ */
+function WindowBackground() {
+  const palette = usePaletteVersion();
+  useEffect(() => {
+    const bg = document.documentElement.style.getPropertyValue('--bg').trim();
+    if (!/^#[0-9a-f]{6}$/i.test(bg)) return;
+    void currentWebviewWindow().then(win => win.setBackgroundColor(bg)).catch(() => {});
+  }, [palette]);
+  return null;
+}
+
 export function DesktopChrome() {
   if (!isDesktop()) return null;
   return (
@@ -103,6 +119,7 @@ export function DesktopChrome() {
       <div className="drag-strip" data-tauri-drag-region="" />
       <TrayHint />
       <WindowControls />
+      <WindowBackground />
     </>
   );
 }

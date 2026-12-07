@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TWO_PANE } from './hooks/useMediaQuery';
 import { Menu, recommendTopic } from './Menu';
 import { SettingsProvider } from './SettingsContext';
-import { recordAttempt } from './store/attempts';
+import { recordAttempt, setAskedTest } from './store/attempts';
 import type { GameId, ScoreRecord } from './types';
 
 const save = (records: Partial<Record<GameId, Pick<ScoreRecord, 'best' | 'last'> & { date: string }>>) => {
@@ -32,6 +32,8 @@ const twoPane = () => vi.stubGlobal('matchMedia', (query: string) => ({
   matches: query === TWO_PANE, addEventListener: () => {}, removeEventListener: () => {},
 }));
 
+// Home on its own: every stored answer is to a question the course asks.
+beforeEach(() => setAskedTest(() => true));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('continue recommendation', () => {
@@ -143,5 +145,32 @@ describe('review entry on module cards', () => {
     const { module2 } = showMenu('pt');
     expect(module2.getByText('Nada para revisar hoje')).toBeDefined();
     expect(module2.getByText('Próxima revisão em 3 dias')).toBeDefined();
+  });
+});
+
+describe('header', () => {
+  it('opens the reference, stats and tuner', () => {
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));
+    const onNavigate = vi.fn();
+    render(<SettingsProvider><Menu onPlay={() => {}} onLearn={() => {}} onReview={() => {}} onNavigate={onNavigate} /></SettingsProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Reference: notes, chords and arpeggios' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stats' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tuner' }));
+    expect(onNavigate.mock.calls).toEqual([['reference'], ['stats'], ['tuner']]);
+  });
+});
+
+describe('review counts while answer history is checked', () => {
+  it('holds back review until the history has been sorted', () => {
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));
+    recordAttempt('notas-teclado', 'D', 'wrong', 900);
+    setAskedTest(null);
+    const menu = <SettingsProvider><Menu onPlay={() => {}} onLearn={() => {}} onReview={() => {}} onNavigate={() => {}} /></SettingsProvider>;
+    const { rerender } = render(menu);
+    const module1 = () => within(screen.getByRole('region', { name: 'Music-reading foundations' }));
+    expect(module1().queryByRole('button', { name: /Review weak spots/ })).toBeNull();
+    setAskedTest(() => true);
+    rerender(<SettingsProvider><Menu onPlay={() => {}} onLearn={() => {}} onReview={() => {}} onNavigate={() => {}} /></SettingsProvider>);
+    expect(module1().getByRole('button', { name: 'Review weak spots · 1' })).toBeDefined();
   });
 });

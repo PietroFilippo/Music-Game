@@ -4,8 +4,9 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { OPEN_STRING_LETTERS, STRING_COUNT, parsePositionKey, positionKey, type FretPosition } from '../music/guitar';
 import { shortNoteLabel } from '../music/notes';
 import { useSettings } from '../SettingsContext';
+import { ALPHA } from '../theme/palette';
 
-export type MarkerTone = 'accent' | 'plain' | 'root' | 'wrong';
+export type MarkerTone = 'accent' | 'plain' | 'quiet' | 'root' | 'rootRing' | 'solid' | 'wrong';
 export type StringLabelMode = 'name' | 'number' | 'both' | 'none';
 
 // A highlighted position. Labels can be note names, fret numbers, roots ("R")
@@ -25,8 +26,12 @@ interface Props {
   stringLabels?: StringLabelMode;
   highlightStrings?: number[];
   showFretNumbers?: boolean;
+  /** One finger across several strings: drawn as a bar under the markers. Strings run from low to high. */
+  barres?: { fret: number; strings: [number, number] }[];
   /** Makes every string/fret position a button. */
   onSelect?: (position: FretPosition) => void;
+  /** Words added to a position button's name, such as the note it shows. */
+  describeCell?: (position: FretPosition) => string | undefined;
   disabled?: boolean;
   label?: string;
 }
@@ -34,7 +39,12 @@ interface Props {
 const TONES: Record<MarkerTone, { fill: string; stroke: string; text: string }> = {
   accent: { fill: 'var(--accent)', stroke: 'var(--accent)', text: 'var(--on-accent)' },
   plain: { fill: 'var(--surface)', stroke: 'var(--fg)', text: 'var(--fg)' },
-  root: { fill: 'var(--amber)', stroke: 'var(--amber)', text: 'var(--on-accent)' },
+  // Present but in the background, e.g. sharps and flats on a map of natural notes.
+  quiet: { fill: 'var(--bg-sunken)', stroke: 'var(--outline)', text: 'var(--muted)' },
+  root: { fill: 'var(--root)', stroke: 'var(--root)', text: 'var(--on-accent)' },
+  // Unlabeled shapes drawn like a printed chart: the root hollow, the other notes filled.
+  rootRing: { fill: 'var(--surface)', stroke: 'var(--root)', text: 'var(--root)' },
+  solid: { fill: 'var(--fg)', stroke: 'var(--fg)', text: 'var(--bg)' },
   wrong: { fill: 'var(--danger)', stroke: 'var(--danger)', text: 'var(--on-accent)' },
 };
 
@@ -63,7 +73,9 @@ export function Fretboard({
   stringLabels = 'name',
   highlightStrings = [],
   showFretNumbers = false,
+  barres = [],
   onSelect,
+  describeCell,
   disabled = false,
   label,
 }: Props) {
@@ -95,9 +107,13 @@ export function Fretboard({
     return name;
   };
 
-  const cellLabel = (p: FretPosition) => p.fret === 0
-    ? t('fretboard.openCell', { string: p.string + 1 })
-    : t('fretboard.cell', { string: p.string + 1, fret: p.fret });
+  const cellLabel = (p: FretPosition) => {
+    const where = p.fret === 0
+      ? t('fretboard.openCell', { string: p.string + 1 })
+      : t('fretboard.cell', { string: p.string + 1, fret: p.fret });
+    const extra = describeCell?.(p);
+    return extra ? `${where}: ${extra}` : where;
+  };
 
   const select = (p: FretPosition) => {
     if (disabled || !onSelect) return;
@@ -160,7 +176,7 @@ export function Fretboard({
       >
         {highlightStrings.map(s => (
           <rect key={'lane' + s} x={labelW} y={y(s) - stringGap * 0.42} width={width - PAD_R - labelW + 4}
-            height={stringGap * 0.84} rx={stringGap / 4} fill="var(--accent)" fillOpacity={0.1} />
+            height={stringGap * 0.84} rx={stringGap / 4} fill="var(--accent)" fillOpacity={ALPHA.lane} />
         ))}
         {Array.from({ length: STRING_COUNT }, (_, s) => {
           const lit = highlightStrings.includes(s);
@@ -170,10 +186,10 @@ export function Fretboard({
           );
         })}
         <line x1={startX} x2={startX} y1={PAD_T} y2={PAD_T + boardH}
-          stroke={withOpen ? 'var(--fg)' : 'var(--line-strong)'} strokeWidth={withOpen ? 3 : 1} />
+          stroke={withOpen ? 'var(--fg)' : 'var(--fret)'} strokeWidth={withOpen ? 3 : 1} />
         {fretList.filter(f => f > 0).map(f => (
           <line key={'f' + f} x1={startX + (f - offset) * fretGap} x2={startX + (f - offset) * fretGap}
-            y1={PAD_T} y2={PAD_T + boardH} stroke="var(--line-strong)" strokeWidth={1} />
+            y1={PAD_T} y2={PAD_T + boardH} stroke="var(--fret)" strokeWidth={1} />
         ))}
         {SINGLE_INLAYS.filter(inRange).map(f => (
           <circle key={'m' + f} cx={x(f)} cy={PAD_T + boardH / 2} r={5} fill="var(--line-strong)" />
@@ -190,6 +206,10 @@ export function Fretboard({
         {showFretNumbers && fretList.map(f => (
           <text key={'n' + f} x={x(f)} y={height - 6} fontSize={11} fill="var(--muted)" textAnchor="middle">{f}</text>
         ))}
+        {barres.filter(b => inRange(b.fret)).map(b => (
+          <rect key={`b${b.fret}-${b.strings.join('-')}`} x={x(b.fret) - 5} y={y(b.strings[1])} width={10}
+            height={y(b.strings[0]) - y(b.strings[1])} rx={5} fill="var(--fg-2)" pointerEvents="none" />
+        ))}
         {allMarkers.filter(m => inRange(m.fret)).map((m, i) => {
           const tone = TONES[m.tone ?? 'plain'];
           const text = m.label ?? '';
@@ -199,7 +219,7 @@ export function Fretboard({
               <circle cx={x(m.fret)} cy={y(m.string)} r={wide ? 14 : 11} fill={tone.fill} stroke={tone.stroke} strokeWidth={2} />
               {text && (
                 <text x={x(m.fret)} y={y(m.string) + 4} fontSize={wide ? 10 : 11} textAnchor="middle" fill={tone.text}
-                  fontWeight={m.tone === 'plain' || !m.tone ? 500 : 700}>
+                  fontWeight={m.tone === 'plain' || m.tone === 'quiet' || !m.tone ? 500 : 700}>
                   {text}
                 </text>
               )}

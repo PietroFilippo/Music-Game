@@ -32,23 +32,47 @@ export function DesktopBridge({ onNavigate, screen, busy }: {
   const navigate = useRef(onNavigate);
   navigate.current = onNavigate;
 
+  // The handshake with the shell: listen first, let the page paint in its
+  // theme (the settings provider has applied it by now), then say ready. The
+  // shell shows a newly built window on that signal (so it never shows the
+  // stock background first) and answers with the newest route the tray asked
+  // for; later requests arrive as "navigate" events. A hidden web view may not
+  // run animation frames, so a timer backs up the frame.
   useEffect(() => {
     if (!isDesktop()) return;
     let disposed = false;
+    let frame = 0;
+    let timer = 0;
     const unlisten: (() => void)[] = [];
+    // The shell sends "navigate" only after it has answered window_ready, so a
+    // route arriving that way is newer than the answer, which may still be on its way.
+    let followedTray = false;
     void (async () => {
       const stop = await Promise.all([
-        listenShell<unknown>('navigate', route => { if (isRoute(route)) navigate.current(route); }),
+        listenShell<unknown>('navigate', route => {
+          if (!isRoute(route)) return;
+          followedTray = true;
+          navigate.current(route);
+        }),
         listenShell<boolean>('shell-hidden', hidden => setShellHidden(hidden === true)),
       ]);
       unlisten.push(...stop);
       if (disposed) return unlisten.forEach(u => u());
-      // A window rebuilt by the tray learns where to open once it is listening.
-      const pending = await invokeShell<string | null>('take_pending_route');
-      if (!disposed && isRoute(pending)) navigate.current(pending);
+      await new Promise<void>(resolve => {
+        frame = requestAnimationFrame(() => setTimeout(resolve, 0));
+        timer = window.setTimeout(resolve, 100);
+      });
+      if (disposed) return;
+      let route: unknown = null;
+      try {
+        route = await invokeShell<string | null>('window_ready');
+      } catch { /* A shell without the command shows the window itself. */ }
+      if (!disposed && !followedTray && isRoute(route)) navigate.current(route);
     })();
     return () => {
       disposed = true;
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
       unlisten.forEach(u => u());
     };
   }, []);

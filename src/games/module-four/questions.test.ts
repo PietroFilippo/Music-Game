@@ -6,6 +6,7 @@ import { spelledPitchClass } from '../../music/notes';
 import { noteKey } from '../fretboard/model';
 import { GUIDE_TRANSITIONS, MAJOR_KEYS } from './progressions';
 import { createQuestionDeck, createQuestionGroups, createQuestionPool, MODULE_FOUR_IDS } from './questions';
+import legacyDegreeIds from './legacy-degree-ids.json';
 
 describe('module 4 banks', () => {
   it.each(MODULE_FOUR_IDS)('%s has stable IDs, four distinct choices and valid musical feedback in every language/notation', id => {
@@ -240,3 +241,23 @@ describe('module 4 banks', () => {
   });
 });
 
+
+describe('answer history across the 2026-12-07 voicing change', () => {
+  // Every "which degree is marked" question the previous bank asked on a shape
+  // that is still in the quiz. Their IDs carry the answer history used by
+  // Review weak spots, so they must not change.
+  it('keeps the question IDs of every shape still in the quiz', () => {
+    const current = new Set(createQuestionPool('tetrades-formacoes', 'en', 'letter').map(q => q.id));
+    const missing = (legacyDegreeIds as string[]).filter(id => !current.has(id));
+    expect(legacyDegreeIds).toHaveLength(194);
+    expect(missing).toEqual([]);
+  });
+
+  it('marks a degree that does not depend on the order of the bank', () => {
+    const pool = createQuestionPool('tetrades-formacoes', 'en', 'letter');
+    const degrees = pool.filter(q => q.id.startsWith('degree-')).map(q => q.id);
+    expect(degrees).toHaveLength(new Set(degrees.map(id => id.replace(/-\d$/, ''))).size);
+    expect(createQuestionPool('tetrades-formacoes', 'pt', 'solfege').filter(q => q.id.startsWith('degree-')).map(q => q.id).sort())
+      .toEqual([...degrees].sort());
+  });
+});

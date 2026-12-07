@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Stave } from 'vexflow/bravura';
 import { drawNotes, fitDrawing, INK, inkNote, READOUT_FONT, startDrawing, styleStave, TEXT_FONT } from './notation';
+import { usePaletteVersion } from '../theme/useTheme';
 
 export interface DiagramNote {
   vexKey: string;
@@ -29,6 +30,8 @@ export function StaffDiagram({
   // Inline lesson arrays must not trigger another VexFlow render.
   const content = JSON.stringify(notes);
 
+  // startDrawing copies the colour behind the drawing, so draw again after a theme change.
+  const palette = usePaletteVersion();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -71,7 +74,7 @@ export function StaffDiagram({
       ctx.fillText(n.label, x - ctx.measureText(n.label).width / 2, labelY);
     });
     fitDrawing(el, width, height);
-  }, [clef, content, numberLines, numberSpaces, width, height]);
+  }, [clef, content, numberLines, numberSpaces, width, height, palette]);
 
   return <div className="vex-stave vex-diagram" ref={ref} />;
 }

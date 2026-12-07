@@ -60,7 +60,7 @@ p.key-hint, span.key-hint { display: none; }
 .answer:hover:not(:disabled) { border-color: var(--accent); }
 .answer-ok { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }
 .answer-bad { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
-.answer-ok .kbd, .answer-bad .kbd { color: var(--on-accent); border-color: rgba(12, 23, 17, 0.35); background: transparent; }
+.answer-ok .kbd, .answer-bad .kbd { color: var(--on-accent); border-color: color-mix(in srgb, var(--on-accent) 35%, transparent); background: transparent; }
 .answer:disabled:not(.answer-ok):not(.answer-bad) { opacity: 0.55; }
 
 /* The stage, from 1000 px: the visual in the wide left pane, the prompt, the
@@ -115,7 +115,7 @@ p.key-hint, span.key-hint { display: none; }
 .auto-fill { position: relative; overflow: hidden; }
 .auto-fill::after {
   content: ''; position: absolute; left: 0; bottom: 0; height: 4px; width: 0;
-  background: rgba(12, 23, 17, 0.35); animation: advance-fill var(--advance-ms, 900ms) linear forwards;
+  background: color-mix(in srgb, var(--on-accent) 35%, transparent); animation: advance-fill var(--advance-ms, 900ms) linear forwards;
 }
 @keyframes advance-fill { to { width: 100%; } }
 
@@ -128,7 +128,7 @@ p.key-hint, span.key-hint { display: none; }
 .continue-bar {
   position: sticky; bottom: 0; z-index: 3; margin-top: auto;
   padding: var(--s5) 0 var(--s4);
-  background: linear-gradient(180deg, rgba(21, 24, 22, 0), var(--bg) 35%);
+  background: linear-gradient(180deg, transparent, var(--bg) 35%);
 }
 @keyframes feedback-in { from { opacity: 0; transform: translateY(8px); } }
 

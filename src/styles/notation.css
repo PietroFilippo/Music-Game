@@ -20,7 +20,9 @@
 .lesson-panel { --notation-scale: 2; }
 .lesson-panel .notation-pair { --notation-scale: 1.6; }
 .fret-cell { fill: transparent; cursor: pointer; outline: none; }
-.fret-cell:hover { fill: var(--accent-soft); }
+/* The hovered position: a light tint (ALPHA.cellHover in src/theme/palette.ts),
+   which also covers the fret, so frets keep 3 : 1 under it. */
+.fret-cell:hover { fill: color-mix(in srgb, var(--accent) 8%, transparent); }
 .fretboard[aria-disabled='true'] .fret-cell { cursor: default; }
 .fretboard[aria-disabled='true'] .fret-cell:hover { fill: transparent; }
 .fretboard-split { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; }

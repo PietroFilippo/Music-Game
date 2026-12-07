@@ -11,10 +11,14 @@ export function readStored(key: string): unknown {
   }
 }
 
-export function writeStored(key: string, value: unknown): void {
+/** False when the value could not be saved (storage blocked or full). */
+export function writeStored(key: string, value: unknown): boolean {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
-  } catch { /* Keep going without saving. */ }
+    return true;
+  } catch {
+    return false; // Keep going without saving.
+  }
 }
 
 export function removeStored(key: string): void {

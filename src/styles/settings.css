@@ -2,11 +2,11 @@
    dialog, 560 px wide (620 px from 1600 px), that scrolls inside and stays at
    least 32 px from the top and bottom, so it never reaches the desktop caption
    buttons (which also sit above it: z-index 100 against 20). */
-.sheet-backdrop { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, 0.55); }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: var(--scrim); }
 .sheet {
   width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; overscroll-behavior: contain;
   padding: 0 16px 20px; background: var(--surface); border-radius: 20px 20px 0 0;
-  border-top: 1px solid var(--line-strong); box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.45);
+  border-top: 1px solid var(--line-strong); box-shadow: 0 -12px 32px var(--shadow);
   animation: sheet-in 0.18s ease-out; outline: none;
 }
 .sheet-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--outline); margin: 8px auto 0; }
@@ -21,7 +21,7 @@
   .sheet-backdrop { align-items: center; padding: 32px 16px; }
   .sheet {
     max-height: calc(100vh - 64px); padding: 0 20px 20px;
-    border: 1px solid var(--line-strong); border-radius: var(--r-card); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+    border: 1px solid var(--line-strong); border-radius: var(--r-card); box-shadow: 0 24px 64px var(--shadow);
   }
   .sheet-handle { display: none; }
   .sheet-head { padding-top: 14px; }
@@ -78,3 +78,48 @@
 .setting-group { display: flex; flex-direction: column; gap: 10px; padding-top: 18px; border-top: 1px solid var(--line); }
 .setting-name { font-size: var(--t0); font-weight: 600; }
 .setting-group .actions .btn { flex: 1 1 200px; }
+
+/* Theme (Appearance and Theme group): radio cards with a small picture of each
+   theme in the appearance on screen. Two across on a phone, three in the dialog. */
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s2); }
+.theme-card {
+  position: relative; min-height: var(--tap-sm); display: flex; flex-direction: column; gap: 6px;
+  padding: 6px 6px 8px; border: 1px solid var(--outline); border-radius: var(--r-ctl);
+  background: var(--elevated); color: var(--fg); text-align: left;
+}
+.theme-card:hover { background: var(--elevated-hover); }
+.theme-card[aria-checked='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+/* A check beside the name of the chosen theme, so the choice never relies on colour alone. */
+.theme-card[aria-checked='true']::after {
+  content: ''; position: absolute; right: 14px; bottom: 12px; width: 6px; height: 11px;
+  border: solid var(--accent); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
+}
+.theme-card:focus-visible { outline-offset: 2px; }
+.theme-preview {
+  display: flex; align-items: flex-end; gap: 8px; height: 58px; padding: 8px;
+  border: 1px solid; border-radius: 8px; overflow: hidden;
+}
+.theme-preview-card {
+  flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  padding: 4px 8px; border: 1px solid; border-radius: 6px;
+}
+.theme-preview-text { font: 700 15px/1 var(--font-display); }
+.theme-preview-line { width: 70%; height: 3px; border-radius: 2px; }
+.theme-preview-swatches { display: flex; flex-direction: column; gap: 5px; }
+.theme-preview-swatches span { width: 14px; height: 14px; border-radius: 50%; }
+.theme-name { padding: 0 4px; font-size: 15px; font-weight: 600; }
+.theme-card[aria-checked='true'] .theme-name { color: var(--accent); }
+
+.theme-custom { display: flex; flex-direction: column; gap: 10px; }
+.theme-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.color-field { display: flex; align-items: center; gap: 10px; }
+.color-text { display: flex; flex-direction: column; font-size: 15px; line-height: 1.3; }
+.color-text .readout { font-size: var(--t-1); color: var(--muted); text-transform: uppercase; }
+.color-field input[type='color'] {
+  flex: none; width: var(--tap-sm); height: var(--tap-sm); padding: 3px; margin: 0;
+  border: 1px solid var(--outline); border-radius: 10px; background: var(--elevated); cursor: pointer;
+}
+.color-field input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
+.color-field input[type='color']::-webkit-color-swatch { border: 0; border-radius: 6px; }
+.color-field input[type='color']::-moz-color-swatch { border: 0; border-radius: 6px; }
+.theme-colors .btn { margin-left: auto; }

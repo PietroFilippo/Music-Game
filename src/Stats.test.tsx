@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsProvider } from './SettingsContext';
 import { Stats } from './Stats';
-import { dueItems, getAttempts, recordAttempt } from './store/attempts';
+import { dueItems, getAttempts, recordAttempt, setAskedTest } from './store/attempts';
+
+// Stats on its own: every stored answer is to a question the course asks.
+beforeEach(() => setAskedTest(() => true));
 import { getScore, recordScore } from './store/scores';
 
 function showStats(props: { onBack?: () => void; onStart?: (id: string) => void } = {}) {
@@ -91,5 +94,17 @@ describe('stats resets and reviews', () => {
     expect(getAttempts('oitavas')).toEqual({});
     expect(screen.queryByText(/due for review/)).toBeNull();
     expect(button('Start with Module 1')).toBeDefined();
+  });
+});
+
+describe('stats and history of removed topics', () => {
+  it('offers Reset when the only history belongs to a topic the course no longer has', () => {
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));
+    const record = { seen: 1, correct: 0, streak: 0, last: 'wrong', lastSeen: '2026-12-01T10:00:00.000Z', avgMs: 900, box: 1 };
+    localStorage.setItem('musicgame.attempts', JSON.stringify({ 'removed-topic': { 'old-question': record } }));
+    const { button, confirm } = showStats();
+    fireEvent.click(button('Reset all progress'));
+    confirm();
+    expect(localStorage.getItem('musicgame.attempts')).toBeNull();
   });
 });
