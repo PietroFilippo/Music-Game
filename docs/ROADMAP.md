@@ -1,6 +1,6 @@
 # Guitar curriculum roadmap
 
-Updated 2026-12-07. Guitar and electric guitar are the primary instruments for this project.
+Updated 2026-12-08. Guitar and electric guitar are the primary instruments for this project.
 
 ## Original plan and present scope
 
@@ -12,6 +12,8 @@ The README at commit `09d4ca7` planned **four modules**: complete the remaining 
 | 2 | Guitar fretboard, intervals and scale foundations | Interactive fretboard and seven bilingual lesson/quiz pairs available |
 | 3 | Triads, chord shapes and triad arpeggios | Four bilingual lesson/quiz pairs available |
 | 4 | Tetrads/seventh chords, four-note arpeggios and harmonic application | Four bilingual lesson/quiz pairs available |
+| 5 | Reading on the guitar: notes above and below the staff, positions, rests, counting, meters and key signatures | Planned 2026-12-08: ten topics in three phases; see [Module 5](#module-5-reading-on-the-guitar) |
+| 6 | Reading real charts: sixteenths, triplets, technique marks, chord symbols and road maps | Proposed; see [Module 6](#module-6-reading-real-charts-proposed) |
 
 All four sections can be expanded or collapsed independently, and the browser remembers the selection. A module opens by default while it has topics not yet played. Learner and real-instrument testing is pending for every module.
 
@@ -119,6 +121,51 @@ Suggested games: identify a seventh-chord quality, find a missing chord tone, ma
 - **Progressions.** They cover the harmonized major scale in tetrads, ii–V–I in eight keys, guide tones (the 7th falling by step to the next 3rd) and chord-tone targets in solos.
 
 The handout was not available when this was built; after [the comparison](#2026-12-07-reference-screen-and-the-handouts-compared) on 2026-12-07 the layouts were changed to match it. The voicings should still be tried on real guitars, especially for the five-fret stretches and the muting of skipped strings.
+
+## Module 5: reading on the guitar
+
+Planned 2026-12-08. Module 1 reads natural notes inside the staff (E4–F5), and Module 2 counts 4/4 with whole, half, quarter and eighth notes. Module 5 takes the learner from there to reading real guitar melodies. Its topics alternate between pitch and rhythm. All pitches are written guitar pitch, as everywhere in the app. Two reviews shaped the plan before any code: one of the music and the teaching order, one of how each topic fits the code.
+
+| # | Topic | What is new | Quiz questions |
+| --- | --- | --- | --- |
+| 1 | Low notes: ledger lines below | E3–D4; ledger lines below read C, A, F going down, the spaces D, B, G, E | Name the note; tap it on the neck; the same letter in two or three octaves: which string and fret in first position |
+| 2 | First position: the full map | E3–G♯5, one finger per fret on frets 1–4; B4 has two places | Tap a note in first position; which finger; tap a ringed note of a short phrase |
+| 3 | Rests | Whole, half, quarter and eighth rests; rests follow the beats; on guitar a rest is stopped by easing the fretting finger's pressure, not by lifting it off | Which beat the next note starts on; choose the count; which rest completes the measure |
+| 4 | Counting eighths | "1 e 2 e", offbeats, eighth rests, beaming in 4/4 | Choose the count; which count a note falls on; listen and pick the notation |
+| 5 | Dots and ties | Dotted half; dotted quarter and eighth; ties within a measure and over the barline, which is how syncopation is written | How many times you pick; which count the next note starts on |
+| 6 | Time signatures | 2/4, 3/4, C and ¢; 6/8 told from 3/4 by its beaming; pickup measures | Where the barline goes; 3/4 or 6/8; which beat a note falls on in 6/8 |
+| 7 | Key signatures | Up to four sharps and one or two flats, with relative minors; the signature applies in every octave | Tap a note under a signature in several octaves; what the real note is |
+| 8 | Accidentals in the measure | An accidental lasts to the barline, on its own line or space only; the natural sign; a tie carries it over the barline; courtesy accidentals | The pitch of a given note in a mixed measure |
+| 9 | High notes, 8va and the treble clef with an 8 | G5–E6; 8va lasts until "loco" or the end of its line; the 8 under the clef is the guitar's octave transposition, not an instruction | Name and tap the note; 8va or clef 8: where you play it |
+| 10 | Fifth position, one phrase in two positions | Frets 5–8, with stretches to frets 4 and 9 (B4 needs one) | Which position holds the phrase; which finger, stretches included |
+
+**Phases.** Unbuilt topics are listed on the module card as upcoming topics, so Module 5 appears before all of them exist.
+
+1. **Topics 1, 2 and 9.** They use the existing staff and neck questions, plus a staff without tab (a tab would give the answer away), an 8va bracket and the treble clef with an 8. Module 2's reading topic already asks for E3, A3 and C4; its questions stay as they are, so their IDs and answer history do not change.
+2. **Topics 3–6.** These need shared groundwork first:
+   - a note-timing model (`src/music/measure.ts`) with rests, dots and ties;
+   - a notation drawing that can show the staff alone, with rests, dots, ties, and time and key signatures, and that wraps onto a second line on phones;
+   - playback that follows the rhythm (feedback in Module 2's reading topic plays its notes evenly spaced and says so);
+   - beat labels that follow the meter;
+   - questions that do not end on a fretboard.
+3. **Topics 7, 8 and 10.** These need note spelling that follows the key: today a written B♭ would be named A♯.
+
+**Decisions (2026-12-08).**
+
+- All ten topics, shipped in the three phases above.
+- Home's Continue card suggests Module 5 topics alongside Modules 3 and 4 instead of after them, since sight-reading is the learner's main goal: once Module 2 is played, it alternates between a Module 5 topic and the next topic of Modules 3–4. The module cards keep their numbers.
+- Rhythm questions are multiple choice. Answering by tapping the rhythm trains reading better, but it is a separate feature, planned for Module 6.
+
+## Module 6: reading real charts (proposed)
+
+What is too much for Module 5:
+
+- sixteenths and the dotted eighth, which samba and choro use;
+- triplets and swing;
+- technique marks: a slur as hammer-on or pull-off, slides, bends, palm muting, accents;
+- chord symbols and rhythm slashes;
+- repeats, first and second endings, D.C. and D.S.;
+- answering rhythm questions by tapping the rhythm (on screen, or with the space bar).
 
 ## Practice features across modules
 
