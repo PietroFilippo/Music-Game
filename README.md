@@ -2,7 +2,7 @@
 
 Sight-reading practice for electric guitar, built with React, TypeScript, Vite and VexFlow. The exercise structure is inspired by [jogosdemusica.com.br](https://jogosdemusica.com.br); lessons and questions in this repository are written for this app.
 
-The course has five module sections. Each can be expanded independently, and the menu remembers the selection. A module starts expanded while it has topics not yet played; finished modules start collapsed. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4, and plans Module 5, reading on the guitar, whose first three topics are built.
+The course has five module sections. Each can be expanded independently, and the menu remembers the selection. A module starts expanded while it has topics not yet played; finished modules start collapsed. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4, and plans Module 5, reading on the guitar, whose first four topics are built.
 
 ## Interface
 
@@ -21,7 +21,7 @@ The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000
 - **Quizzes:**
   - The header shows a round strip, correct and wrong counts, a countdown ring when timed, and a sound toggle.
   - In two panes the neck, staff or text is on the left (the neck up to 1160 px wide) and the question, answers and feedback are in a column on the right. After an answer the solution is drawn on the same neck and Continue stays at the bottom of the column. In one column the feedback follows the question, with Continue pinned to the bottom of the screen.
-  - Fretboard topics add a Listen button that plays the answer: one note, both notes of an interval, a scale, a strummed chord or an arpeggio.
+  - Fretboard topics add a Listen button that plays the answer: one note, both notes of an interval, a scale, a strummed chord or an arpeggio. A measure plays in its rhythm, each note held for its value and rests silent; Module 5's rhythm topics add a soft click on each beat.
   - Keys 1–9 pick the matching answer; with a mouse, the answers show their number keys. On the neck, the arrow keys move and Enter selects. Enter or Space continues after an answer, and in automatic mode skips the wait.
   - Opening Settings mid-quiz pauses the timer and any automatic advance.
   - Results compare the score with the previous best and last play, list each missed round with the right answer, and offer Play again, Lesson and Back to course. After misses, Review these N replays the missed questions once each, without changing scores. After a perfect score, the next recommended topic is offered.
@@ -97,12 +97,13 @@ The voicings are the four rows of the teacher's handout (*Tétrades*, also drawn
 
 ## Module 5
 
-Module 5, reading on the guitar, is planned in ten topics and three phases ([roadmap](docs/ROADMAP.md#module-5-reading-on-the-guitar)). The first phase is built: three topics in Portuguese and English, each with a six-step lesson that ends with an exercise on a real guitar, and a ten-round quiz. The other seven topics are listed on the module card as coming next. All pitches are written guitar pitch.
+Module 5, reading on the guitar, is planned in ten topics and three phases ([roadmap](docs/ROADMAP.md#module-5-reading-on-the-guitar)). The first phase is built, and the second has begun with Rests: four topics in Portuguese and English, each with a six-step lesson that ends with an exercise on a real guitar, and a ten-round quiz. The other six topics are listed on the module card as coming next. All pitches are written guitar pitch.
 
 | Topic | Practice |
 | --- | --- |
 | Low Notes — Ledger Lines Below | Name E3–D4 (ledger lines C, A, F going down; spaces D, B, G, E), against the notes one ledger line or space away; tap a low note, sharps and flats included, anywhere on frets 0–12; tell octaves apart: where a note is played in first position, against the same letter's other octaves |
 | First Position | Tap any note from E3 to G♯5 in first position (frets 0–4; B4 on the open 2nd string or string 3, fret 4); name the finger, one per fret; read a four-note phrase on the staff alone and tap its ringed note |
+| Rests | On which beat a ringed note starts after rests; choose the count, silent beats in parentheses ("1 (2) 3 4"), against miscounts; which rest completes the measure in place of a "?"; which rest is ringed (the whole rest hangs from the 4th line, the half rest sits on the 3rd). One or two 4/4 measures of first-position notes on the staff alone; the feedback writes the counts under the measure and plays it in rhythm with a click on each beat |
 | High Notes, 8va and the Clef with an 8 | Name G5–E6 (ledger lines A, C, E going up); tap a high note on frets 0–12; under an 8va, play an octave higher (written C5–E5, tapped as C6–E6 on string 1, frets 8–12); on the treble clef with an 8 below, play as written. All three are asked in the same words, so the sign on the staff decides |
 
 Notes between the naturals are spelled as common keys spell them (F♯, C♯, G♯, B♭, E♭). The quiz draws an 8va bracket and the treble clef with an 8, a measure on the staff without its tab (which would give the answer away), and tints first position on the neck. The 8va and clef-8 questions are answered by tapping the neck: a list holding both the written note and its octave would show which pair to pick. In Low Notes' octave questions every choice plays a different pitch. A First Position deck asks about each note and each phrase once. Screen readers hear where a staff question's note sits ("on the 2nd ledger line below the staff, with a sharp"), its octave sign, or which note of a phrase is ringed, without its name; the same description names Module 2's staff questions.
@@ -211,8 +212,9 @@ src/
   components/            Shared UI, notation, keyboard, rhythm and fretboard diagrams
     Fretboard.tsx        Display and interactive fretboard with labeled markers
     FretboardExplorer.tsx  Free exploration of positions, names, tab and staff
-    MeasureNotation.tsx  A 4/4 measure as written notation over rhythmic tab
-    notation.ts          Shared VexFlow drawing: colors, rings, tab strings, scaling
+    MeasureNotation.tsx  A 4/4 measure over rhythmic tab, or a line of measures in any meter with
+                         rests, dots, ties, a pickup and the counts, wrapped one measure per line on phones
+    notation.ts          Shared VexFlow drawing: colors, rings, tab strings, scaling, line layout
     Stage.tsx            The two-pane quiz layout and notation sizing in its left pane
   games/index.tsx        Lazy-loaded game registry
   games/DeckQuiz.tsx     Quiz runner for decks that can mix question types
@@ -229,6 +231,8 @@ src/
   i18n/                  Shared UI strings
   music/                 Notes, rhythm, guitar positions, intervals, scales, chords,
                          chord shapes and harmonized scales
+    timing.ts            When notes and rests start and end: meters, onsets, counts, rest rules,
+                         playback schedules
   store/                 Browser-local scores and safe storage access
   styles.css, styles/    Design tokens (styles/base.css) and one stylesheet per screen
   test/                  Test environment setup
@@ -240,12 +244,12 @@ Games and lessons load on demand. VexFlow is imported with only its Bravura musi
 
 ## Current status
 
-All five modules are playable: 28 lesson/quiz pairs in Portuguese and English.
+All five modules are playable: 29 lesson/quiz pairs in Portuguese and English.
 - Module 1: ten reading-foundation topics.
 - Module 2: seven fretboard topics, from strings and tuning to staff, tab and rhythm.
 - Module 3: four triad topics.
 - Module 4: four seventh-chord topics.
-- Module 5: three of ten reading topics (low notes, first position, high notes with 8va and the clef with an 8); the rest come in two more phases.
+- Module 5: four of ten reading topics (low notes, first position, rests, high notes with 8va and the clef with an 8); the rest come in the remaining stages of phase 2 and in phase 3.
 
 Review weak spots (Leitner-scheduled, per module) and Review these N are implemented, and fretboard feedback can play its answer. Answering by playing into the microphone waits for the tuner to be tested on real guitars, and an accuracy map grouped by note is still open; see the [roadmap](docs/ROADMAP.md#practice-features-across-modules). A visible play-history view and progress export/sync are other possible extensions.
 
