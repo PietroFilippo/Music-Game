@@ -1,7 +1,7 @@
-import { fretsForVexKey, GUITAR_WRITTEN_OFFSET, positionKey, soundingMidi, vexKeyToMidi, type FretPosition } from '../../music/guitar';
+import { fretsForVexKey } from '../../music/guitar';
 import { shuffle } from '../../music/theory';
-import type { Copy, ModuleTwoQuestion as Question } from '../fretboard/model';
-import { diatonicShift, firstPositionOf, misreadLetters, notated, octaveShift, placesOf, readingCopy } from './common';
+import type { BoardView, Copy, ModuleTwoQuestion as Question } from '../fretboard/model';
+import { firstPositionOf, misreadLetters, notated, octaveShift, placesOf, readingCopy } from './common';
 
 /** The natural notes above the staff, G5 to E6 (string 1, fret 12). */
 export const HIGH_NATURALS = ['g/5', 'a/5', 'b/5', 'c/6', 'd/6', 'e/6'];
@@ -16,66 +16,23 @@ export const OTTAVA_NOTES = ['c/5', 'c#/5', 'd/5', 'eb/5', 'e/5'];
 /** Written on the treble clef with an 8 below: played as written. */
 export const CLEF8_NOTES = ['e/4', 'f/4', 'g/4', 'a/4', 'b/4', 'c/5', 'd/5', 'e/5'];
 /**
- * 8va choices may name frets past 12: C6–E6 are on string 1 at frets 8–12 and
- * on string 2 at frets 13–17, and the answer alternates between the two.
- * Choices are text, so the neck drawn after answering shows frets up to 17.
+ * The neck shown after an 8va question goes on to fret 17: past fret 12, C6–E6
+ * are also on string 2 (frets 13–17). The answer is tapped on frets 0–12, where
+ * they are on string 1 only.
  */
 export const OTTAVA_FRETS = 17;
-
-/**
- * Each 8va question's answer string and its wrong choices, as [written note,
- * string]; the frets come from guitar.ts. The wrong notes are the misreadings:
- * playing it as written (ignoring the 8va), a line or a space off, or the
- * accidental ignored. Their strings are chosen so that no pattern in the
- * labels gives the answer away: across the five questions the answer is never
- * the highest or lowest fret or pitch, nor the lower or higher fret on the
- * string named most often, and it moves between strings 1 and 2 and between
- * the 2nd-lowest and 2nd-highest fret. There is always a choice above it.
- */
-export const OTTAVA_CHOICES: Record<string, { answer: number; wrong: [string, number][] }> = {
-  'c/5': { answer: 0, wrong: [['c/5', 1], ['a/5', 1], ['d/6', 0]] },
-  'c#/5': { answer: 1, wrong: [['c#/5', 1], ['d/6', 1], ['e/6', 0]] },
-  'd/5': { answer: 0, wrong: [['d/5', 1], ['e/6', 1], ['f/6', 0]] },
-  'eb/5': { answer: 1, wrong: [['eb/5', 1], ['c/6', 0], ['e/6', 1]] },
-  'e/5': { answer: 0, wrong: [['e/5', 0], ['c/6', 0], ['g/6', 0]] },
-};
-
-/** A written note's place on one string, up to fret 17 on strings 1 and 2. */
-function onString(vexKey: string, string: number): FretPosition {
-  const place = reachable(vexKey, OTTAVA_FRETS).find(p => p.string === string);
-  if (!place) throw new Error(`${vexKey} has no place on string ${string + 1}`);
-  return place;
-}
 
 /** The lowest-fret place of a written note on frets 0–12. */
 const lowest = (vexKey: string) => placesOf(vexKey)[0];
 
-/** Where 8va questions may place a note: frets 0–12, and past them only on strings 1 and 2, up to `maxFret`. */
+/** Where a note can be shown after an 8va question: frets 0–12, and past them only on strings 1 and 2, up to `maxFret`. */
 const reachable = (vexKey: string, maxFret: number) => fretsForVexKey(vexKey, maxFret).filter(p => p.fret <= 12 || p.string <= 1);
 
-/**
- * The answer and three wrong places, each at the place of its pitch nearest
- * the answer's fret, so where a choice sits on the neck gives nothing away.
- * Every choice plays a different pitch, so exactly one is right. Frets past 12
- * are used only on strings 1 and 2, and only up to `maxFret`.
- */
-function choicePlaces(answer: FretPosition, wrong: string[], maxFret: number): FretPosition[] {
-  const picked = [answer];
-  const pitches = new Set([soundingMidi(answer) + GUITAR_WRITTEN_OFFSET]);
-  for (const key of wrong) {
-    const pitch = vexKeyToMidi(key);
-    if (picked.length === 4 || pitches.has(pitch)) continue;
-    const place = reachable(key, maxFret)
-      .filter(p => !picked.some(q => positionKey(q) === positionKey(p)))
-      .sort((a, b) => Math.abs(a.fret - answer.fret) - Math.abs(b.fret - answer.fret) || a.string - b.string)[0];
-    if (!place) continue;
-    pitches.add(pitch);
-    picked.push(place);
-  }
-  return picked;
-}
+const ANSWER_BOARD: BoardView = { stringLabels: 'name', showFretNumbers: true };
 
 // High notes: ledger lines above the staff, 8va and the treble clef with an 8.
+// The 8va and clef-8 questions are answered on the neck, not from a list: a
+// list holding both the written note and its octave would show which pair to pick.
 export function highNoteQuestions(c: Copy): Question[][] {
   const { text } = c;
   const r = readingCopy(c);
@@ -113,10 +70,7 @@ export function highNoteQuestions(c: Copy): Question[][] {
     id: `find-${vexKey}`,
     prompt: text('Toque em qualquer lugar do braço que dê a nota escrita (casas 0 a 12).',
       'Tap any position that plays the written note (frets 0–12).'),
-    answer: {
-      kind: 'board', visual: { kind: 'staff', vexKey },
-      board: { stringLabels: 'name', showFretNumbers: true }, accepts: placesOf(vexKey),
-    },
+    answer: { kind: 'board', visual: { kind: 'staff', vexKey }, board: ANSWER_BOARD, accepts: placesOf(vexKey) },
     explanation: `${sits(vexKey)} ${r.highRule} ${everywhere(vexKey)} ${position(vexKey)}`,
     reveal: r.placesBoard(vexKey),
     notation: notated(lowest(vexKey), vexKey),
@@ -128,53 +82,36 @@ export function highNoteQuestions(c: Copy): Question[][] {
   );
   const ottava = OTTAVA_NOTES.map((vexKey): Question => {
     const played = octaveShift(vexKey, 1);
-    const playedPlaces = reachable(played, OTTAVA_FRETS);
-    // The answer is on string 1 (frets 8–12) or string 2 (frets 13–17).
-    const { answer: answerString, wrong } = OTTAVA_CHOICES[vexKey];
-    const answer = onString(played, answerString);
-    const places = [answer, ...wrong.map(([key, string]) => onString(key, string))];
+    const accepts = placesOf(played);
+    const shown = reachable(played, OTTAVA_FRETS);
+    const higher = shown.filter(p => p.fret > 12);
     return {
       id: `ottava-${vexKey}`,
-      prompt: text('Esta nota está sob um 8va. Onde você a toca?', 'This note is under an 8va. Where do you play it?'),
-      answer: {
-        kind: 'choice', visual: { kind: 'staff', vexKey, ottava: true },
-        choices: r.positionChoices(shuffle(places)), correct: positionKey(answer),
-      },
+      prompt: text('Esta nota está sob um 8va. Toque no braço onde você a toca (casas 0 a 12).',
+        'This note is under an 8va. Tap where you play it (frets 0–12).'),
+      answer: { kind: 'board', visual: { kind: 'staff', vexKey, ottava: true }, board: ANSWER_BOARD, accepts },
       explanation: `${ottavaRule} ${text(
-        `${r.named(vexKey)}, escrito ${r.placeAndSign(vexKey)}, vira ${r.named(played)}: ${r.places(playedPlaces)}. Sem o 8va, você tocaria ${r.named(vexKey)}, por exemplo, na ${c.where(lowest(vexKey))}.`,
-        `The written ${r.named(vexKey)}, ${r.placeAndSign(vexKey)}, becomes ${r.named(played)}: ${r.places(playedPlaces)}. Without the 8va you would play ${r.named(vexKey)}, for example at ${c.where(lowest(vexKey))}.`,
+        `${r.named(vexKey)}, escrito ${r.placeAndSign(vexKey)}, vira ${r.named(played)}: ${r.places(accepts)}${higher.length ? ` (depois da casa 12, também ${r.atPlaces(higher)})` : ''}. Sem o 8va, você tocaria ${r.named(vexKey)}, por exemplo, na ${c.where(lowest(vexKey))}.`,
+        `The written ${r.named(vexKey)}, ${r.placeAndSign(vexKey)}, becomes ${r.named(played)}: ${r.places(accepts)}${higher.length ? ` (past fret 12, also ${r.atPlaces(higher)})` : ''}. Without the 8va you would play ${r.named(vexKey)}, for example at ${c.where(lowest(vexKey))}.`,
       )}`,
-      reveal: { ...r.placesBoard(played, 'accent', OTTAVA_FRETS), markers: playedPlaces.map(p => r.marker(p, played)) },
-      notation: notated(answer, played),
+      reveal: { ...r.placesBoard(played, 'accent', OTTAVA_FRETS), markers: shown.map(p => r.marker(p, played)) },
+      notation: notated(accepts[0], played),
     };
   });
 
-  const clef8 = CLEF8_NOTES.map((vexKey, i): Question => {
-    // As written, at one of the note's places on frets 0–12 (a different string from note to note).
-    const writtenPlaces = placesOf(vexKey);
-    const answer = writtenPlaces[i % writtenPlaces.length];
-    // Wrong choices: an octave lower or higher, or read a line or a space off; there is always one above.
-    const wrong = [
-      [octaveShift(vexKey, -1), diatonicShift(vexKey, 2), octaveShift(vexKey, 1)],
-      [octaveShift(vexKey, -1), diatonicShift(vexKey, -2), octaveShift(vexKey, 1)],
-      [diatonicShift(vexKey, 1), diatonicShift(vexKey, 2), octaveShift(vexKey, 1)],
-    ][i % 3];
-    const places = choicePlaces(answer, wrong, 12);
-    const others = writtenPlaces.filter(p => positionKey(p) !== positionKey(answer));
+  const clef8 = CLEF8_NOTES.map((vexKey): Question => {
+    const accepts = placesOf(vexKey);
     return {
       id: `clef8-${vexKey}`,
-      prompt: text('Esta nota está na clave de sol oitavada (com um 8 embaixo). Onde você a toca?',
-        'The treble clef has an 8 below it. Where do you play this note?'),
-      answer: {
-        kind: 'choice', visual: { kind: 'staff', vexKey, clef: 'treble8' },
-        choices: r.positionChoices(shuffle(places)), correct: positionKey(answer),
-      },
+      prompt: text('Esta nota está na clave de sol oitavada (com um 8 embaixo). Toque no braço onde você a toca (casas 0 a 12).',
+        'The treble clef has an 8 below it. Tap where you play this note (frets 0–12).'),
+      answer: { kind: 'board', visual: { kind: 'staff', vexKey, clef: 'treble8' }, board: ANSWER_BOARD, accepts },
       explanation: text(
-        `O 8 embaixo da clave de sol oitavada só avisa que a guitarra soa uma oitava abaixo do que está escrito, o que já vale para toda música de guitarra. Toque como está escrito: ${r.named(vexKey)}, ${r.placeAndSign(vexKey)}: ${c.where(answer)}${others.length ? ` (ou ${r.atPlaces(others)})` : ''}.`,
-        `The 8 under the clef only states that the guitar sounds an octave below the written note, which is already true of all guitar music. Play it as written: ${r.named(vexKey)}, ${r.placeAndSign(vexKey)}: ${c.where(answer)}${others.length ? ` (or ${others.map(c.where).join(' or ')})` : ''}.`,
+        `O 8 embaixo da clave de sol oitavada só avisa que a guitarra soa uma oitava abaixo do que está escrito, o que já vale para toda música de guitarra; não toque uma oitava abaixo. Toque como está escrito: ${r.named(vexKey)}, ${r.placeAndSign(vexKey)}: ${r.places(accepts)}.`,
+        `The 8 under the clef only states that the guitar sounds an octave below the written note, which is already true of all guitar music; don't play an octave lower. Play it as written: ${r.named(vexKey)}, ${r.placeAndSign(vexKey)}: ${r.places(accepts)}.`,
       ),
       reveal: r.placesBoard(vexKey),
-      notation: answer,
+      notation: notated(accepts[0], vexKey),
     };
   });
 

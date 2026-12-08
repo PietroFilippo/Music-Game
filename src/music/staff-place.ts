@@ -95,7 +95,7 @@ export function describeStaffNote(vexKey: string, language: Language, { ottava =
 
 /**
  * How a rhythm figure is drawn, without saying how long it lasts: reading the
- * figure is what the question asks. `beamed`: an eighth joined to a neighbour.
+ * figure is what the question asks. `beamed`: an eighth joined to a neighbor.
  */
 export function describeFigure(duration: 'w' | 'h' | 'q' | '8', language: Language, beamed = false): string {
   const pt = language === 'pt';
@@ -104,14 +104,16 @@ export function describeFigure(duration: 'w' | 'h' | 'q' | '8', language: Langua
     case 'h': return pt ? 'cabeça vazada, com haste' : 'a hollow notehead with a stem';
     case 'q': return pt ? 'cabeça cheia, com haste' : 'a filled notehead with a stem';
     case '8': return beamed
-      ? (pt ? 'cabeça cheia, com haste unida a uma nota vizinha por uma barra' : 'a filled notehead with a stem joined to a neighbouring note by a beam')
+      ? (pt ? 'cabeça cheia, com haste unida a uma nota vizinha por uma barra' : 'a filled notehead with a stem joined to a neighboring note by a beam')
       : (pt ? 'cabeça cheia, com haste e bandeirola' : 'a filled notehead with a stem and a flag');
   }
 }
 
 /** The ringed note of a measure: which one it is, where it sits and its accidental. */
-export function describeRingedNote(vexKey: string, index: number, language: Language): string {
-  return language === 'pt'
-    ? `a nota ${index + 1} está circulada, ${placeWithAccidental(vexKey, language, { fromBottom: true })}`
-    : `note ${index + 1} is ringed, ${placeWithAccidental(vexKey, language, { fromBottom: true })}`;
+export function describeRingedNote(vexKey: string, index: number, language: Language, figure?: string): string {
+  const place = placeWithAccidental(vexKey, language, { fromBottom: true });
+  if (figure) {
+    return language === 'pt' ? `a nota ${index + 1} está circulada: ${figure}, ${place}` : `note ${index + 1} is ringed: ${figure}, ${place}`;
+  }
+  return language === 'pt' ? `a nota ${index + 1} está circulada, ${place}` : `note ${index + 1} is ringed, ${place}`;
 }

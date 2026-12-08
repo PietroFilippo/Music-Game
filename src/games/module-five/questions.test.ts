@@ -39,25 +39,6 @@ function placeFromLabel(label: string): FretPosition {
   throw new Error(`unexpected label ${label}`);
 }
 
-/**
- * Checks a "where do you play it" question from its labels: each label names
- * its own value's position, exactly one plays `pitch`, and it is the answer.
- * Returns the answer's string and the rank of its pitch among the choices (0 = lowest).
- */
-function checkPlaces(q: FretboardQuestion, pitch: number) {
-  const answer = choiceOf(q);
-  expect(answer.choices).toHaveLength(4);
-  const read = answer.choices.map(c => ({ value: c.value, place: placeFromLabel(c.label) }));
-  for (const { value, place } of read) expect(place).toEqual(parsePositionKey(value));
-  const pitches = read.map(({ place }) => writtenPitch(place));
-  expect(new Set(pitches).size).toBe(4);
-  const right = read.filter(({ place }) => writtenPitch(place) === pitch);
-  expect(right.map(c => c.value)).toEqual([answer.correct]);
-  // Always one plausible choice above the answer.
-  expect(Math.max(...pitches)).toBeGreaterThan(pitch);
-  return { string: right[0].place.string, rank: [...pitches].sort((a, b) => a - b).indexOf(pitch) };
-}
-
 describe('module 5 question banks', () => {
   it.each(MODULE_FIVE_IDS)('%s has valid answers and the same IDs in every language and notation', id => {
     vi.spyOn(Math, 'random').mockReturnValue(0.37);
@@ -306,82 +287,51 @@ describe('high notes (notas-agudas)', () => {
     expect(sortPlaces(boardOf(pool.find(q => q.id === 'find-a/5')!).accepts)).toEqual([{ string: 0, fret: 5 }, { string: 1, fret: 10 }]);
   });
 
-  it('drills 8va on notes at the top of the staff, played an octave higher', () => {
+  it('drills 8va on notes at the top of the staff, tapped an octave higher', () => {
     const ottava = byId(pool, 'ottava-');
     expect(ottava.map(q => keyOf(q.id))).toEqual(OTTAVA_NOTES);
-    const answers = ottava.map(q => {
+    for (const q of ottava) {
       const key = keyOf(q.id);
-      const answer = choiceOf(q);
+      const answer = boardOf(q);
       expect(answer.visual).toEqual({ kind: 'staff', vexKey: key, ottava: true });
-      // Written from the 3rd to the 4th space; played on the 2nd or 3rd ledger line above, which 8va spares.
+      // Written from the 3rd space to the 4th line; played on the 2nd or 3rd ledger line above, which 8va spares.
       expect(staffStep(key)).toBeGreaterThanOrEqual(5);
       expect(staffStep(key)).toBeLessThanOrEqual(7);
-      const choicePitches = answer.choices.map(c => writtenPitch(parsePositionKey(c.value)));
-      // Playing it as written, or reading it a line off below, is among the wrong choices.
-      expect(choicePitches.some(p => p <= vexKeyToMidi(key) + 12 - 3)).toBe(true);
-      for (const c of answer.choices) {
-        const p = parsePositionKey(c.value);
-        expect(p.fret <= 12 || (p.string <= 1 && p.fret <= OTTAVA_FRETS), c.label).toBe(true);
+      const playedKey = key.replace(/\/(\d)$/, (_, octave) => `/${Number(octave) + 1}`);
+      const played = vexKeyToMidi(playedKey);
+      expect(played).toBe(vexKeyToMidi(key) + 12);
+      // Tapped on frets 0–12, where C6–E6 are on string 1 only; the note as written is not accepted.
+      expect(sortPlaces(answer.accepts)).toEqual(sortPlaces(placesOf(playedKey)));
+      for (const p of answer.accepts) {
+        expect(p.string).toBe(0);
+        expect(writtenPitch(p)).toBe(played);
       }
       expect(q.explanation).toContain('loco');
-      // The neck drawn after answering shows every place of the played note, up to fret 17.
-      const played = vexKeyToMidi(key) + 12;
-      // Frets past 12 only on strings 1 and 2.
-      const playedPlaces = OPEN_STRING_MIDI.map((open, string) => ({ string, fret: played - WRITTEN_OFFSET - open }))
-        .filter(p => p.fret >= 0 && (p.fret <= 12 || (p.string <= 1 && p.fret <= OTTAVA_FRETS)));
+      // The neck drawn after answering shows every place of the played note up to fret 17,
+      // past fret 12 only on strings 1 and 2; the explanation names those too.
+      const shown = placesOf(playedKey, OTTAVA_FRETS).filter(p => p.fret <= 12 || p.string <= 1);
       expect(q.reveal.frets).toBe(OTTAVA_FRETS);
-      expect(sortPlaces(q.reveal.markers!.map(({ string, fret }) => ({ string, fret })))).toEqual(sortPlaces(playedPlaces));
-      return checkPlaces(q, played);
-    });
-    // The answer is not always on the same string, nor always at the same rank among the four pitches.
-    expect(new Set(answers.map(a => a.string)).size).toBeGreaterThan(1);
-    expect(new Set(answers.map(a => a.rank)).size).toBeGreaterThan(1);
-    expect(choiceOf(pool.find(q => q.id === 'ottava-c/5')!).correct).toBe('0:8');
-    expect(choiceOf(pool.find(q => q.id === 'ottava-c#/5')!).correct).toBe('1:14');
-
-    // Shortcuts a learner could take from the labels alone, without reading the
-    // 8va: none may work for more than one of the five questions.
-    const shortcuts = ottava.map(q => {
-      const answer = choiceOf(q);
-      const places = answer.choices.map(c => ({ value: c.value, ...placeFromLabel(c.label) }));
-      const frets = places.map(p => p.fret);
-      const only = (fret: number) => places.filter(p => p.fret === fret).length === 1;
-      const perString = new Map<number, typeof places>();
-      for (const p of places) perString.set(p.string, [...(perString.get(p.string) ?? []), p]);
-      const most = Math.max(...[...perString.values()].map(ps => ps.length));
-      const common = [...perString.values()].filter(ps => ps.length === most);
-      const onCommon = common.length === 1 ? [...common[0]].sort((a, b) => a.fret - b.fret) : [];
-      const picks = {
-        highestFret: places.find(p => p.fret === Math.max(...frets) && only(p.fret)),
-        lowestFret: places.find(p => p.fret === Math.min(...frets) && only(p.fret)),
-        lowerOnCommonString: onCommon[0],
-        higherOnCommonString: onCommon[onCommon.length - 1],
-      };
-      const fretRank = [...new Set(frets)].sort((a, b) => a - b).indexOf(parsePositionKey(answer.correct).fret);
-      return { fretRank, right: Object.entries(picks).filter(([, p]) => p?.value === answer.correct).map(([name]) => name) };
-    });
-    for (const name of ['highestFret', 'lowestFret', 'lowerOnCommonString', 'higherOnCommonString']) {
-      expect(shortcuts.filter(s => s.right.includes(name)).length, name).toBeLessThanOrEqual(1);
+      expect(sortPlaces(q.reveal.markers!.map(({ string, fret }) => ({ string, fret })))).toEqual(sortPlaces(shown));
+      for (const p of shown.filter(p => p.fret > 12)) expect(q.explanation).toContain(`string ${p.string + 1}, fret ${p.fret}`);
     }
-    expect(new Set(shortcuts.map(s => s.fretRank)).size).toBeGreaterThan(1);
+    expect(boardOf(pool.find(q => q.id === 'ottava-c/5')!).accepts).toEqual([{ string: 0, fret: 8 }]);
+    expect(boardOf(pool.find(q => q.id === 'ottava-e/5')!).accepts).toEqual([{ string: 0, fret: 12 }]);
   });
 
   it('plays a note on the treble clef with an 8 exactly as written', () => {
     const clef8 = byId(pool, 'clef8-');
     expect(clef8.map(q => keyOf(q.id))).toEqual(CLEF8_NOTES);
-    const answers = clef8.map(q => {
+    for (const q of clef8) {
       const key = keyOf(q.id);
-      const answer = choiceOf(q);
+      const answer = boardOf(q);
       expect(answer.visual).toEqual({ kind: 'staff', vexKey: key, clef: 'treble8' });
-      const pitches = answer.choices.map(c => writtenPitch(parsePositionKey(c.value)));
-      // An octave higher is always offered; an octave lower or a misreading fill the rest.
-      expect(pitches).toContain(vexKeyToMidi(key) + 12);
-      for (const c of answer.choices) expect(parsePositionKey(c.value).fret).toBeLessThanOrEqual(12);
-      return checkPlaces(q, vexKeyToMidi(key));
-    });
-    expect(new Set(answers.map(a => a.string)).size).toBeGreaterThan(1);
-    expect(new Set(answers.map(a => a.rank)).size).toBeGreaterThan(1);
-    expect(choiceOf(pool.find(q => q.id === 'clef8-e/4')!).correct).toBe('3:2');
+      // Every place of the written pitch, and nothing an octave lower or higher.
+      expect(sortPlaces(answer.accepts)).toEqual(sortPlaces(placesOf(key)));
+      for (const p of answer.accepts) expect(writtenPitch(p)).toBe(vexKeyToMidi(key));
+      expect(q.explanation).toContain("don't play an octave lower");
+    }
+    expect(sortPlaces(boardOf(pool.find(q => q.id === 'clef8-e/4')!).accepts))
+      .toEqual([{ string: 3, fret: 2 }, { string: 4, fret: 7 }, { string: 5, fret: 12 }]);
   });
 
   it('places G5 in first position and C6–E6 on string 1 only, within frets 0–12', () => {
@@ -409,7 +359,7 @@ describe('module 5 wording', () => {
     expect(createQuestionPool('notas-graves', 'pt', 'letter').find(q => q.id === 'find-c/4')!.prompt)
       .toBe('Toque em qualquer lugar do braço que dê a nota escrita (casas 0 a 12).');
     expect(createQuestionPool('notas-agudas', 'pt', 'letter').find(q => q.id === 'clef8-e/4')!.prompt)
-      .toBe('Esta nota está na clave de sol oitavada (com um 8 embaixo). Onde você a toca?');
+      .toBe('Esta nota está na clave de sol oitavada (com um 8 embaixo). Toque no braço onde você a toca (casas 0 a 12).');
   });
 
   it('tells screen readers which note of a phrase is ringed and where it sits, without naming it', () => {

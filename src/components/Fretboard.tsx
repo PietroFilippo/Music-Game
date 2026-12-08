@@ -187,7 +187,9 @@ export function Fretboard({
       >
         {zoneBox && (
           <rect x={zoneBox.x + 1} y={PAD_T - stringGap / 2 + 2} width={zoneBox.width - 2} height={boardH + stringGap - 4}
-            rx={6} fill="var(--accent)" fillOpacity={ALPHA.zone} pointerEvents="none" />
+            rx={6} fill="var(--accent)" fillOpacity={ALPHA.zone} pointerEvents="none"
+            // The tint is kept faint for the frets' contrast; the dashed edge makes the zone plain.
+            stroke="var(--accent)" strokeOpacity={0.6} strokeWidth={1.5} strokeDasharray="5 4" />
         )}
         {highlightStrings.map(s => (
           <rect key={'lane' + s} x={labelW} y={y(s) - stringGap * 0.42} width={width - PAD_R - labelW + 4}

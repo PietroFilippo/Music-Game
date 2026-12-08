@@ -80,7 +80,7 @@ export function readingQuestions(c: Copy): ModuleTwoQuestion[][] {
         visual: {
           kind: 'measure', notes, highlight: index,
           // Screen readers hear where the ringed note is and how it is drawn, not how long it lasts.
-          label: `${text('Compasso em 4/4: pauta e tablatura com ritmo', '4/4 measure: staff and rhythmic tab')}; ${describeRingedNote(writtenVexKey(target.position), index, c.language)}, ${describeFigure(target.duration, c.language, target.duration === '8' && [notes[index - 1], notes[index + 1]].some(n => n?.duration === '8'))}.`,
+          label: `${text('Compasso em 4/4: pauta e tablatura com ritmo', '4/4 measure: staff and rhythmic tab')}; ${describeRingedNote(writtenVexKey(target.position), index, c.language, describeFigure(target.duration, c.language, target.duration === '8' && [notes[index - 1], notes[index + 1]].some(n => n?.duration === '8')))}.`,
         },
         choices: shuffle([4, 2, 1, 0.5]).map(n => ({ value: String(n), label: beatLabel(n, c.language) })),
         correct: String(beats),

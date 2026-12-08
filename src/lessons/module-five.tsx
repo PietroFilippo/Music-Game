@@ -111,8 +111,8 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
           {listen({ notes: sounding(['e/3', 'a/3', 'd/4']) })}
         </>),
       step(`Linhas suplementares: ${titleLetters('CAF')}`, `Ledger lines: ${titleLetters('CAF')}`,
-        `Comece no ${letter('E')} da 1ª linha e desça uma nota por vez, alternando espaço e linha: ${letter('D')} fica no espaço logo abaixo da pauta; ${letter('C')}, na 1ª linha suplementar; ${letter('B')}, no espaço seguinte; ${letter('A')}, na 2ª linha suplementar; ${letter('G')}, no espaço abaixo dela; ${letter('F')}, na 3ª linha suplementar; e ${letter('E')}, no espaço abaixo dela. Decore só as linhas suplementares, de cima para baixo: ${letters('CAF')}. Os espaços ficam entre elas: ${letters('DBGE')}.`,
-        `Start from ${letter('E')} on the bottom line and step down one note at a time, alternating space and line: ${letter('D')} sits in the space just below the staff; ${letter('C')} on the 1st ledger line; ${letter('B')} in the next space; ${letter('A')} on the 2nd ledger line; ${letter('G')} in the space below it; ${letter('F')} on the 3rd ledger line; and ${letter('E')} in the space below that. Memorize just the ledger lines, top to bottom: ${letters('CAF')}. The spaces fall between them: ${letters('DBGE')}.`,
+        `Comece no ${letter('E')} da 1ª linha e desça uma nota por vez, alternando espaço e linha: ${letter('D')} fica no espaço logo abaixo da pauta; ${letter('C')}, na 1ª linha suplementar; ${letter('B')}, no espaço seguinte; ${letter('A')}, na 2ª linha suplementar; ${letter('G')}, no espaço abaixo dela; ${letter('F')}, na 3ª linha suplementar; e ${letter('E')}, no espaço abaixo dela. Decore só as linhas suplementares, de cima para baixo: ${letters('CAF')}. Os espaços, de cima para baixo, são ${letters('DBGE')}: um logo abaixo da pauta e um abaixo de cada linha suplementar.`,
+        `Start from ${letter('E')} on the bottom line and step down one note at a time, alternating space and line: ${letter('D')} sits in the space just below the staff; ${letter('C')} on the 1st ledger line; ${letter('B')} in the next space; ${letter('A')} on the 2nd ledger line; ${letter('G')} in the space below it; ${letter('F')} on the 3rd ledger line; and ${letter('E')} in the space below that. Memorize just the ledger lines, top to bottom: ${letters('CAF')}. The spaces, top to bottom, are ${letters('DBGE')}: one just below the staff and one below each ledger line.`,
         <>
           <StaffDiagram clef="treble" width={480} height={185} notes={diagram(lowDown, key => lowLines.includes(key))} />
           {listen({ notes: sounding(lowDown), spacing: 0.45 })}
@@ -125,8 +125,8 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
             markers={LOW_NATURALS.map(key => firstAt(key, ['b/3', 'g/3'].includes(key) ? 'plain' : 'accent'))} />
           {listen({ notes: sounding(lowDown), spacing: 0.45 })}
         </>),
-      step('A mesma letra em três oitavas', 'The same letter in three octaves',
-        `Na guitarra, a mesma letra aparece em várias alturas, e cada uma tem o seu lugar na pauta. ${n('e/3')} fica ${r.place('e/3')} (${firstPlace('e/3')}); ${n('e/4')}, ${r.place('e/4')} (${firstPlace('e/4')}); ${n('e/5')}, ${r.place('e/5')} (${firstPlace('e/5')}). Antes de procurar a casa, leia em qual oitava a nota está.`,
+      step('A mesma nota em três oitavas', 'The same note in three octaves',
+        `Na guitarra, a mesma nota aparece em várias alturas, e cada uma tem o seu lugar na pauta. ${n('e/3')} fica ${r.place('e/3')} (${firstPlace('e/3')}); ${n('e/4')}, ${r.place('e/4')} (${firstPlace('e/4')}); ${n('e/5')}, ${r.place('e/5')} (${firstPlace('e/5')}). Antes de procurar a casa, leia em qual oitava a nota está.`,
         `On the guitar the same letter comes in several octaves, and each one has its own place on the staff. ${n('e/3')} sits ${r.place('e/3')} (${firstPlace('e/3')}); ${n('e/4')} ${r.place('e/4')} (${firstPlace('e/4')}); ${n('e/5')} ${r.place('e/5')} (${firstPlace('e/5')}). Before you look for the fret, read which octave the note is in.`,
         <>
           <StaffDiagram clef="treble" width={420} height={185} notes={diagram(threeEs, () => true)} />
@@ -206,8 +206,8 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
           {listen({ notes: sounding(HIGH_NATURALS), spacing: 0.45 })}
         </>),
       step('8va: uma oitava acima', '8va: an octave higher',
-        `Notas muito agudas pedem muitas linhas suplementares, difíceis de ler. Por isso a partitura pode escrevê-las uma oitava abaixo e colocar 8va em cima: toque uma oitava acima do que está escrito. ${n(ottavaWritten)} escrito sob o 8va se toca como ${n(ottavaPlayed)}: ${r.places(placesOf(ottavaPlayed))}, e não ${firstPlace(ottavaWritten)}. Na música, o 8va cobre um trecho inteiro de notas agudas; no quiz, ele aparece em notas isoladas, como treino do sinal.`,
-        `Very high notes need many ledger lines, which are hard to read. So the music may write them an octave lower and put 8va above them: play an octave higher than written. ${n(ottavaWritten)} written under the 8va is played as ${n(ottavaPlayed)}: ${r.places(placesOf(ottavaPlayed))}, not ${firstPlace(ottavaWritten)}. In real music an 8va covers a whole passage of high notes; the quiz drills the sign on single notes.`,
+        `Notas muito agudas pedem muitas linhas suplementares, difíceis de ler. Por isso a partitura pode escrevê-las uma oitava abaixo e colocar 8va em cima: toque uma oitava acima do que está escrito. ${n(ottavaWritten)} escrito sob o 8va se toca como ${n(ottavaPlayed)}: ${r.places(placesOf(ottavaPlayed))}, e não na ${firstPlace(ottavaWritten)}. Depois da casa 12, as mesmas notas também ficam na 2ª corda, cinco casas acima: ${n('c/6')} na casa 13, ${n('e/6')} na 17. Na música, o 8va cobre um trecho inteiro de notas agudas; no quiz, ele aparece em notas isoladas, como treino do sinal.`,
+        `Very high notes need many ledger lines, which are hard to read. So the music may write them an octave lower and put 8va above them: play an octave higher than written. ${n(ottavaWritten)} written under the 8va is played as ${n(ottavaPlayed)}: ${r.places(placesOf(ottavaPlayed))}, not ${firstPlace(ottavaWritten)}. Past fret 12 the same notes are also on string 2, five frets higher: ${n('c/6')} at fret 13, ${n('e/6')} at 17. In real music an 8va covers a whole passage of high notes; the quiz drills the sign on single notes.`,
         <>
           {pair([
             { caption: text('Escrito com 8va', 'Written with 8va'), node: <Staff noteVexKey={ottavaWritten} ottava {...PAIR} label={describeStaffNote(ottavaWritten, lang, { ottava: true })} /> },
@@ -238,7 +238,7 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
           {listen({ notes: sounding(['e/4']) })}
         </>),
       step('No seu instrumento', 'On your guitar',
-        `Na 1ª corda, toque ${r.list(HIGH_NATURALS.map(n))}, dizendo onde cada nota fica na pauta: “${letter('G')}, no espaço acima; ${letter('A')}, na 1ª linha suplementar…”. Repita ${r.list(['g/5', 'a/5', 'b/5'].map(n))} na 2ª corda, cinco casas acima. Por fim, toque ${n(ottavaWritten)} na ${firstPlace(ottavaWritten)} e depois como um 8va pediria: ${n(ottavaPlayed)} na ${where(placesOf(ottavaPlayed)[0])}.`,
+        `Na 1ª corda, toque ${r.list(HIGH_NATURALS.map(n))}, dizendo onde cada nota fica na pauta: “${letter('G')}, no espaço acima; ${letter('A')}, na 1ª linha suplementar…”. Repita ${r.list(['g/5', 'a/5', 'b/5'].map(n))} na 2ª corda, cinco casas acima. Por fim, toque ${n(ottavaWritten)} na ${firstPlace(ottavaWritten)}, e depois como um 8va pediria: ${n(ottavaPlayed)} na ${where(placesOf(ottavaPlayed)[0])}.`,
         `On string 1, play ${r.list(HIGH_NATURALS.map(n))}, saying where each note sits on the staff: “${letter('G')}, in the space above; ${letter('A')}, on the 1st ledger line…”. Repeat ${r.list(['g/5', 'a/5', 'b/5'].map(n))} on string 2, five frets higher. Finally, play ${n(ottavaWritten)} at ${firstPlace(ottavaWritten)}, then as an 8va would ask: ${n(ottavaPlayed)} at ${where(placesOf(ottavaPlayed)[0])}.`,
         <>
           <StaffDiagram clef="treble" width={440} notes={diagram(HIGH_NATURALS)} />

@@ -23,6 +23,10 @@ const render = (ui: ReactElement) => rtlRender(<SettingsProvider>{ui}</SettingsP
 const svgOf = (container: HTMLElement) => container.querySelector('svg')!;
 const texts = (container: HTMLElement) => [...container.querySelectorAll('svg text')].map(t => t.textContent);
 const paths = (container: HTMLElement) => container.querySelectorAll('svg path').length;
+/** Where a path starts: the first "M x y" of its outline. */
+const start = (path: Element) => path.getAttribute('d')!.match(/M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/)!.slice(1).map(Number);
+/** The y of the staff's bottom line. */
+const bottomLine = (container: HTMLElement) => Math.max(...[...container.querySelectorAll('.vf-stave path')].map(p => start(p)[1]));
 
 /** The drawing Staff made before the 8va and the clef with an 8 existed (commit 498949f). */
 function OriginalStaff({ noteVexKey, width = 280, height = 140 }: { noteVexKey: string; width?: number; height?: number }) {
@@ -63,8 +67,11 @@ describe('Staff drawn with VexFlow', () => {
   it('puts an 8 under the treble clef and leaves the note where it was', () => {
     const plain = render(<Staff noteVexKey="e/4" />).container;
     const clef8 = render(<Staff noteVexKey="e/4" clef="treble8" />).container;
-    // The 8 is one more glyph: a path in the same colour as the clef.
+    // The 8 is one more glyph: a path in the same colour as the clef, below the staff (not above it, as an 8va clef would be).
     expect(paths(clef8)).toBe(paths(plain) + 1);
+    const clefGlyphs = clef8.querySelectorAll('.vf-clef path');
+    expect(clefGlyphs).toHaveLength(2);
+    expect(start(clefGlyphs[1])[1]).toBeGreaterThan(bottomLine(clef8));
     const noteY = (c: HTMLElement) => c.querySelector('.vf-stavenote path')!.getAttribute('d')!.match(/M[\d.]+ ([\d.]+)/)![1];
     expect(noteY(clef8)).toBe(noteY(plain));
   });
@@ -96,5 +103,21 @@ describe('MeasureNotation drawn with VexFlow', () => {
   it('puts notes under an 8va bracket and marks the next one loco', () => {
     const { container } = render(<MeasureNotation notes={notes} label="m" tab={false} ottava={{ from: 0, to: 2 }} />);
     expect(texts(container)).toEqual(['8', 'va', 'loco']);
+    const heads = [...container.querySelectorAll('.vf-notehead path')].map(p => start(p)[0]);
+    expect(heads).toHaveLength(4);
+    // The bracket's hook is its one vertical stroke; it ends after note 3 and before note 4.
+    const strokes = [...container.querySelectorAll('svg path')].map(p => p.getAttribute('d')!)
+      .map(d => d.match(/^M(-?[\d.]+) (-?[\d.]+)L(-?[\d.]+) (-?[\d.]+)$/)).filter(m => m !== null)
+      .map(m => m!.slice(1).map(Number));
+    const top = Math.min(...[...container.querySelectorAll('.vf-stave path')].map(p => start(p)[1]));
+    const hooks = strokes.filter(([x1, y1, x2, y2]) => x1 === x2 && y1 !== y2 && Math.max(y1, y2) < top);
+    expect(hooks).toHaveLength(1);
+    expect(hooks[0][0]).toBeGreaterThan(heads[2]);
+    expect(hooks[0][0]).toBeLessThan(heads[3]);
+    // "loco" stands over note 4, after the hook.
+    const loco = [...container.querySelectorAll('svg text')].find(t => t.textContent === 'loco')!;
+    const locoX = Number(loco.getAttribute('x'));
+    expect(locoX).toBeGreaterThan(hooks[0][0]);
+    expect(Math.abs(locoX - heads[3])).toBeLessThan(20);
   });
 });
