@@ -39,3 +39,24 @@ export const COURSE_MODULES: readonly CourseModule[] = [
     topicKeys: ['rests', 'eighths', 'dots-ties', 'time-signatures', 'key-signatures', 'measure-accidentals', 'fifth-position'],
   },
 ];
+
+/**
+ * The order Home suggests unplayed topics in: Modules 1 and 2, then Module 5
+ * alongside Modules 3 and 4, since reading is the learner's main goal. After
+ * Module 2 it alternates one reading topic with the next chord topic (Module 3,
+ * then 4), starting with reading; when one side runs out, the other continues.
+ * Module cards keep their numbers and order.
+ */
+export function practiceOrder(modules: readonly CourseModule[] = COURSE_MODULES): GameId[] {
+  const games = (...ids: string[]) => modules.filter(m => ids.includes(m.id)).flatMap(m => m.games);
+  const reading = games('reading');
+  const chords = games('triads', 'sevenths');
+  const alternated = Array.from({ length: Math.max(reading.length, chords.length) }, (_, i) => [reading[i], chords[i]])
+    .flat().filter((id): id is GameId => id !== undefined);
+  const placed = new Set<GameId>([...games('foundations', 'fretboard'), ...alternated]);
+  // A module this order does not know yet still gets its topics suggested, last.
+  const rest = modules.flatMap(m => m.games).filter(id => !placed.has(id));
+  return [...games('foundations', 'fretboard'), ...alternated, ...rest];
+}
+
+export const PRACTICE_ORDER: readonly GameId[] = practiceOrder();

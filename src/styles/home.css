@@ -1,5 +1,7 @@
 /* Home (REDESIGN.md 7.1): the next topic, then the course as a grid of module
-   cards. One column below 1000 px, two up to 1599 px, four from 1600 px. */
+   cards. One column below 1000 px, two up to 1599 px, three from 1600 px. A
+   last card that would sit alone in its row spans two columns (Module 5 at
+   both widths), so the grid ends flush, and lays its topics out in two columns. */
 .home-main { gap: var(--s4); }
 @media (min-width: 1000px) {
   .home-main { max-width: none; padding-bottom: var(--s5); }
@@ -29,11 +31,13 @@
 }
 
 .home-modules { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-items: start; }
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (max-width: 1599px) {
   .home-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-mod:last-child:nth-child(odd) { grid-column: span 2; }
 }
 @media (min-width: 1600px) {
-  .home-modules { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .home-modules { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home-mod:last-child:nth-child(3n + 2) { grid-column: span 2; }
 }
 
 /* Module card: label, title and ring; a thin bar; review or a note; topics. */
@@ -90,4 +94,15 @@
 .home-coming {
   margin: 12px 0 0; padding: 0 0 0 14px; list-style: none; border-left: 2px dashed var(--line-strong);
   color: var(--muted); font-size: 14px; display: flex; flex-direction: column; gap: 8px;
+}
+/* A card spanning two columns: topics side by side, then the upcoming ones. */
+@container home-mod (min-width: 760px) {
+  .home-topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s5); }
+  .home-topic:last-of-type { padding-bottom: 10px; }
+  .home-upcoming, .home-coming { grid-column: 1 / -1; }
+  /* Up to three columns, each at least 220 px. */
+  .home-coming {
+    display: grid; gap: 8px var(--s5);
+    grid-template-columns: repeat(auto-fill, minmax(max(220px, calc((100% - 2 * var(--s5)) / 3)), 1fr));
+  }
 }
