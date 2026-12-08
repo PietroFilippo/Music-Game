@@ -3,6 +3,7 @@ import { Fretboard, type FretMarker } from '../../components/Fretboard';
 import { GuitarTab } from '../../components/GuitarTab';
 import { HearButton } from '../../components/HearButton';
 import { MeasureNotation } from '../../components/MeasureNotation';
+import { STAFF_ONLY_HEIGHT } from '../../components/notation';
 import { PositionNotation } from '../../components/PositionNotation';
 import { BoardSlot, StageNotation, useStage } from '../../components/Stage';
 import { Staff } from '../../components/Staff';
@@ -19,6 +20,7 @@ type BoardRoom = 'interactive' | 'plain';
 // In the two-pane stage notation is drawn larger, keeping room for the neck
 // that is or will be shown under it.
 function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board?: BoardRoom }) {
+  const { t } = useI18n();
   switch (visual.kind) {
     case 'tab': return (
       <StageNotation width={220} height={140} max={520} board={board} share={board === 'interactive' ? 0.4 : 0.6}>
@@ -27,12 +29,13 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
     );
     case 'staff': return (
       <StageNotation width={280} height={180} max={720} board={board} share={board === 'interactive' ? 0.45 : 0.7}>
-        <Staff noteVexKey={visual.vexKey} height={180} />
+        <Staff noteVexKey={visual.vexKey} height={180} ottava={visual.ottava} clef={visual.clef}
+          label={visual.ottava ? t('notation.ottava') : visual.clef === 'treble8' ? t('notation.clef8') : undefined} />
       </StageNotation>
     );
     case 'measure': return (
-      <StageNotation width={500} height={310} max={900} board={board} share={0.8}>
-        <MeasureNotation notes={visual.notes} label={visual.label} highlightIndex={visual.highlight} />
+      <StageNotation width={500} height={visual.tab === false ? STAFF_ONLY_HEIGHT : 310} max={900} board={board} share={0.8}>
+        <MeasureNotation notes={visual.notes} label={visual.label} highlightIndex={visual.highlight} tab={visual.tab} />
       </StageNotation>
     );
     case 'text': return <div className="note-sequence question-text">{visual.text}</div>;

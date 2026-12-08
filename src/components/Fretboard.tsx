@@ -26,6 +26,8 @@ interface Props {
   stringLabels?: StringLabelMode;
   highlightStrings?: number[];
   showFretNumbers?: boolean;
+  /** Frets tinted as a hand position, first to last; 0 includes the open strings. */
+  zone?: [number, number];
   /** One finger across several strings: drawn as a bar under the markers. Strings run from low to high. */
   barres?: { fret: number; strings: [number, number] }[];
   /** Makes every string/fret position a button. */
@@ -73,6 +75,7 @@ export function Fretboard({
   stringLabels = 'name',
   highlightStrings = [],
   showFretNumbers = false,
+  zone,
   barres = [],
   onSelect,
   describeCell,
@@ -161,6 +164,13 @@ export function Fretboard({
     const fretList = Array.from({ length: last - first + 1 }, (_, i) => first + i);
     const focusPosition = focused === null ? null : parsePositionKey(focused);
     const focusBox = focusPosition && inRange(focusPosition.fret) ? cellBox(focusPosition) : null;
+    // The part of the zone on this board: from the first fret's cell to the last one's.
+    const zoneFrets = zone && [Math.max(zone[0], first), Math.min(zone[1], last)];
+    const zoneBox = zoneFrets && zoneFrets[0] <= zoneFrets[1] && (() => {
+      const from = cellBox({ string: 0, fret: zoneFrets[0] });
+      const to = cellBox({ string: 0, fret: zoneFrets[1] });
+      return { x: from.x, width: to.x + to.width - from.x };
+    })();
 
     return (
       <svg
@@ -174,6 +184,10 @@ export function Fretboard({
         // (--neck-max), except for the phone halves, which stay at actual size.
         style={{ width: '100%', maxWidth: width === WIDTH ? 'var(--neck-max)' : width, height: 'auto' }}
       >
+        {zoneBox && (
+          <rect x={zoneBox.x + 1} y={PAD_T - stringGap / 2 + 2} width={zoneBox.width - 2} height={boardH + stringGap - 4}
+            rx={6} fill="var(--zone)" fillOpacity={0.45} pointerEvents="none" />
+        )}
         {highlightStrings.map(s => (
           <rect key={'lane' + s} x={labelW} y={y(s) - stringGap * 0.42} width={width - PAD_R - labelW + 4}
             height={stringGap * 0.84} rx={stringGap / 4} fill="var(--accent)" fillOpacity={ALPHA.lane} />

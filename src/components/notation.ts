@@ -16,6 +16,8 @@ export const READOUT_FONT = "Bahnschrift, 'Segoe UI Variable Display', 'Segoe UI
 export const TEXT_FONT = "'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif";
 /** Tab numbers, in the readout face. */
 export const TAB_FONT = `11pt ${READOUT_FONT}`;
+/** Octave signs, in the italic serif engravers use for them. */
+const OTTAVA_FONT = "Georgia, 'Times New Roman', serif";
 
 export type DrawingContext = ReturnType<Renderer['getContext']>;
 
@@ -104,6 +106,42 @@ export function drawNotes(ctx: DrawingContext, stave: Stave, notes: StaveNote[],
   notes.forEach((note, i) => { if (highlighted[i]) drawHalo(ctx, note); });
   voice.draw(ctx, stave);
 }
+
+/**
+ * An 8va bracket over a note: an italic "8" with a raised "va", then a dashed
+ * line to `endX` that turns down at its end, where the octave sign stops.
+ * Drawn by hand because VexFlow's TextBracket needs a line of several notes.
+ */
+export function drawOttava(ctx: DrawingContext, stave: Stave, note: StaveNote, endX: number) {
+  const x = note.getNoteHeadBeginX() - 4;
+  // Above the staff, and above the note when it climbs higher.
+  const y = Math.min(stave.getYForLine(0) - 12, Math.min(...note.getYs()) - 14);
+  ctx.save();
+  ctx.setFillStyle(INK.glyph);
+  ctx.setStrokeStyle(INK.glyph);
+  ctx.setFont(OTTAVA_FONT, 17, 700, 'italic');
+  ctx.fillText('8', x, y);
+  const eight = ctx.measureText('8').width;
+  ctx.setFont(OTTAVA_FONT, 12, 700, 'italic');
+  ctx.fillText('va', x + eight + 1, y - 6);
+  const lineX = x + eight + ctx.measureText('va').width + 6;
+  const lineY = y - 6;
+  ctx.setLineWidth(1.2);
+  for (let dashX = lineX; dashX < endX; dashX += 9) {
+    ctx.beginPath();
+    ctx.moveTo(dashX, lineY);
+    ctx.lineTo(Math.min(dashX + 5, endX), lineY);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(endX, lineY);
+  ctx.lineTo(endX, lineY + 9);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The height of a measure drawn on the staff alone, with room for three ledger lines below it. */
+export const STAFF_ONLY_HEIGHT = 165;
 
 /** Room at the left of a tab stave for the string names. */
 export const STRING_NAMES_WIDTH = 32;
