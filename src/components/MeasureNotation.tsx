@@ -135,6 +135,8 @@ function SingleMeasure({ notes, label, highlightIndex, tab: withTab = true, otta
 // The staff of each line starts this far down its band, as in the single measure.
 const STAFF_Y = 25;
 const TAB_Y = 180;
+// Room after the clef for a tie coming from the line before.
+const TIED_IN_ROOM = 26;
 
 const durationCode = (event: RhythmEvent) => `${event.duration}${event.dot ? 'd' : ''}`;
 // A whole rest hangs from the 4th line; the others sit on or around the middle line.
@@ -254,6 +256,8 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
     const staffNotes: StaveNote[] = [];
     const tabNotes: Tickable[] = [];
     const staves: Stave[] = [];
+    // Where each measure's notes would start, after its clef and time signature.
+    const afterClef: number[] = [];
     const lit = highlightIndex === undefined ? undefined : placed[highlightIndex]?.event;
     const groups = [new Fraction(info.beat * 2, 8)];
 
@@ -285,7 +289,12 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
           staff.addTimeSignature(info.signature);
           tabStave?.addTimeSignature(info.signature);
         }
-        const start = Math.max(staff.getNoteStartX(), tabStave?.getNoteStartX() ?? 0);
+        // A line that opens with a note tied over from the line before leaves room for the end of the tie.
+        const opening = placed.find(p => p.measure === m);
+        const before = opening && placed[opening.flat - 1];
+        const tiedIn = i === 0 && !!before && !isRest(before.event) && !!before.event.tie;
+        afterClef[m] = Math.max(staff.getNoteStartX(), tabStave?.getNoteStartX() ?? 0);
+        const start = afterClef[m] + (tiedIn ? TIED_IN_ROOM : 0);
         styleStave(staff).setNoteStartX(start).setContext(ctx).draw();
         if (tabStave) {
           styleStave(tabStave);
@@ -331,16 +340,22 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
       });
     });
 
-    // Ties, also over the barline; across two lines of a phone, each half goes to its line's edge.
+    // Ties, also over the barline. Across two lines of a phone, the first half runs to the end of its line
+    // and the second starts just after the next line's clef, in the room left before the note.
     const systemOf = (m: number) => systems.findIndex(measures => measures.includes(m));
     placed.forEach((p, i) => {
       if (isRest(p.event) || !p.event.tie) return;
       const next = placed[i + 1];
       if (!next || isRest(next.event)) return;
-      const ties = systemOf(p.measure) === systemOf(next.measure)
-        ? [new StaveTie({ first_note: staffNotes[i], last_note: staffNotes[i + 1], first_indices: [0], last_indices: [0] })]
-        : [new StaveTie({ first_note: staffNotes[i], first_indices: [0] }), new StaveTie({ last_note: staffNotes[i + 1], last_indices: [0] })];
-      ties.forEach(tie => tie.setContext(ctx).draw());
+      if (systemOf(p.measure) === systemOf(next.measure)) {
+        new StaveTie({ first_note: staffNotes[i], last_note: staffNotes[i + 1], first_indices: [0], last_indices: [0] }).setContext(ctx).draw();
+        return;
+      }
+      new StaveTie({ first_note: staffNotes[i], first_indices: [0] }).setContext(ctx).draw();
+      const after = new StaveTie({ last_note: staffNotes[i + 1], last_indices: [0] });
+      // VexFlow starts it where the notes start; move it back to just after the clef.
+      after.render_options.first_x_shift = afterClef[next.measure] + 2 - staves[next.measure].getTieStartX();
+      after.setContext(ctx).draw();
     });
 
     if (counts) {

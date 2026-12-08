@@ -41,3 +41,5 @@
 .explorer-readout { min-width: 180px; min-height: 52px; font-size: 15px; line-height: 1.5; }
 .explorer-readout strong { display: block; color: var(--accent); font-size: var(--t3); line-height: 1.2; }
 .explorer-hint { color: var(--muted); font-size: 14px; }
+/* The four rests of Module 5's Rests lesson, two by two. */
+.notation-pair.rest-chart { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; }

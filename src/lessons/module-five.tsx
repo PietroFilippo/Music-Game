@@ -18,9 +18,9 @@ import { measureSound } from '../games/module-two/reading';
 import { useI18n } from '../hooks/useI18n';
 import { GUITAR_WRITTEN_OFFSET, soundingMidi, vexKeyToMidi, type FretPosition } from '../music/guitar';
 import type { LetterNote } from '../music/notes';
-import { valueName } from '../music/rhythm';
+import { beatsText, valueName } from '../music/rhythm';
 import { describeLine, describeStaffNote } from '../music/staff-place';
-import { countLine, type Duration, type RhythmLine } from '../music/timing';
+import { countLine, DURATION_QUARTERS, type Duration, type RhythmLine } from '../music/timing';
 import { useSettings } from '../SettingsContext';
 import type { LessonProps } from './index';
 
@@ -98,8 +98,8 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
   // A passage under one 8va bracket, then "loco": written C5 D5 E5 | C5, played C6 D6 E6 | C5.
   const passage = ['c/5', 'd/5', 'e/5', 'c/5'];
   const passagePlayed = [...passage.slice(0, 3).map(key => octaveShift(key, 1)), passage[3]];
-  const pair = (items: { caption: string; node: ReactNode }[]) => (
-    <div className="notation-pair">
+  const pair = (items: { caption: string; node: ReactNode }[], className = '') => (
+    <div className={`notation-pair${className ? ` ${className}` : ''}`}>
       {items.map(({ caption, node }) => <figure key={caption}>{node}<figcaption>{caption}</figcaption></figure>)}
     </div>
   );
@@ -112,11 +112,11 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
   );
   const restName = (duration: Duration) => valueName({ duration, rest: true }, lang);
   const firstLine = restLine('q qr h', ['c/4', 'e/4']);
-  const restChart = (['w', 'h', 'q', '8'] as const).map((duration, i) => ({
-    vexKey: duration === 'w' ? 'd/5' : 'b/4',
-    duration: `${duration}r`,
-    label: `${text(['Semibreve', 'Mínima', 'Semínima', 'Colcheia'][i], ['Whole', 'Half', 'Quarter', 'Eighth'][i])} · ${['4', '2', '1', '½'][i]}`,
-  }));
+  // Each rest on a staff of its own, named under it: on one staff VexFlow would space them by their lengths.
+  const restChart = pair((['w', 'h', 'q', '8'] as const).map(duration => ({
+    caption: `${restName(duration)[0].toUpperCase()}${restName(duration).slice(1)} · ${beatsText(DURATION_QUARTERS[duration], lang)}`,
+    node: <StaffDiagram width={110} height={120} notes={[{ vexKey: duration === 'w' ? 'd/5' : 'b/4', duration: `${duration}r` }]} />,
+  })), 'rest-chart');
   const acrossMiddle = restLine('q hr q', ['e/4', 'g/4']);
   const twoQuarters = restLine('q qr qr q', ['e/4', 'g/4']);
   const countingLine = restLine('qr q h | q 8 8r hr', ['d/4', 'f/4', 'a/4', 'g/4']);
@@ -226,7 +226,7 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
       step('As quatro pausas', 'The four rests',
         `Cada figura tem a sua pausa, com o mesmo valor. Em 4/4: a ${restName('w')} vale 4 tempos; a ${restName('h')}, 2; a ${restName('q')}, 1; e a ${restName('8')}, meio tempo. As duas primeiras são pequenos blocos: a de semibreve fica pendurada na 4ª linha, e a de mínima, sentada sobre a 3ª. Para lembrar: a semibreve vale mais, pesa mais e fica pendurada; a mínima vale a metade e senta na linha como um chapéu. A ${restName('w')} também marca um compasso inteiro de silêncio, em qualquer fórmula de compasso, mesmo quando ele não tem 4 tempos.`,
         `Each value has its own rest, worth the same. In 4/4 the ${restName('w')} lasts 4 beats; the ${restName('h')}, 2; the ${restName('q')}, 1; and the ${restName('8')}, half a beat. The first two are small blocks: the whole rest hangs from the 4th line, and the half rest sits on the 3rd. To remember: the whole rest is worth more, so it is heavier and hangs; the half rest is worth half, so it sits on the line like a hat. The ${restName('w')} also marks a whole measure of silence in any time signature, even when the measure does not have 4 beats.`,
-        <StaffDiagram clef="treble" width={480} height={165} notes={restChart} />),
+        restChart),
       step('As pausas seguem os tempos', 'Rests follow the beats',
         `As pausas são escritas de modo que os tempos fiquem à vista. Em 4/4, o meio do compasso, entre o tempo 2 e o 3, precisa aparecer: um silêncio nos tempos 2 e 3 se escreve com duas pausas de semínima, e não com uma ${restName('h')} atravessando o meio. Nos tempos 1 e 2, ou 3 e 4, use uma só ${restName('h')}. E um compasso inteiro de silêncio leva uma só ${restName('w')}. A contagem é a mesma; a escrita certa deixa você ver onde cada tempo começa.`,
         `Rests are written so the beats stay in sight. In 4/4 the middle of the measure, between beats 2 and 3, must show: silence on beats 2 and 3 is written as two quarter rests, not as one ${restName('h')} across the middle. On beats 1 and 2, or 3 and 4, use a single ${restName('h')}. And a whole measure of silence takes a single ${restName('w')}. The count is the same; the right spelling lets you see where each beat begins.`,

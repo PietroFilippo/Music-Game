@@ -272,6 +272,8 @@ describe('MeasureNotation draws lines of measures', () => {
     const ties = [...wrapped.querySelectorAll('.vf-stavetie path')].map(p => start(p));
     expect(ties).toHaveLength(3);
     expect(ties[2][1]).toBeGreaterThan(ties[1][1] + 100);
+    // The second half starts after the second line's clef, not on it.
+    expect(ties[2][0]).toBeGreaterThan(Math.max(...xsOf(wrapped.querySelectorAll('.vf-clef')[1])));
   });
 
   it.each([['4/4', 2], ['3/4', 2], ['2/4', 2], ['6/8', 2], ['C', 1], ['¢', 1]] as const)('writes the %s time signature', (meter, glyphs) => {
