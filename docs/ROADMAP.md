@@ -12,10 +12,10 @@ The README at commit `09d4ca7` planned **four modules**: complete the remaining 
 | 2 | Guitar fretboard, intervals and scale foundations | Interactive fretboard and seven bilingual lesson/quiz pairs available |
 | 3 | Triads, chord shapes and triad arpeggios | Four bilingual lesson/quiz pairs available |
 | 4 | Tetrads/seventh chords, four-note arpeggios and harmonic application | Four bilingual lesson/quiz pairs available |
-| 5 | Reading on the guitar: notes above and below the staff, positions, rests, counting, meters and key signatures | Planned 2026-12-08: ten topics in three phases; see [Module 5](#module-5-reading-on-the-guitar) |
+| 5 | Reading on the guitar: notes above and below the staff, positions, rests, counting, meters and key signatures | Planned 2026-12-08: ten topics in three phases. Phase 1 (topics 1, 2 and 9) built: three bilingual lesson/quiz pairs; see [Module 5](#module-5-reading-on-the-guitar) |
 | 6 | Reading real charts: sixteenths, triplets, technique marks, chord symbols and road maps | Proposed; see [Module 6](#module-6-reading-real-charts-proposed) |
 
-All four sections can be expanded or collapsed independently, and the browser remembers the selection. A module opens by default while it has topics not yet played. Learner and real-instrument testing is pending for every module.
+All five sections can be expanded or collapsed independently, and the browser remembers the selection. A module opens by default while it has topics not yet played. Learner and real-instrument testing is pending for every module.
 
 ## Milestones
 
@@ -155,6 +155,8 @@ Planned 2026-12-08. Module 1 reads natural notes inside the staff (E4–F5), and
 - All ten topics, shipped in the three phases above.
 - Home's Continue card suggests Module 5 topics alongside Modules 3 and 4 instead of after them, since sight-reading is the learner's main goal: once Module 2 is played, it alternates between a Module 5 topic and the next topic of Modules 3–4. The module cards keep their numbers.
 - Rhythm questions are multiple choice. Answering by tapping the rhythm trains reading better, but it is a separate feature, planned for Module 6.
+
+**Status (2026-12-08):** Phase 1 is built. Topics 1, 2 and 9 (Low Notes — Ledger Lines Below, First Position, and High Notes, 8va and the Clef with an 8) have six-step lessons and ten-round quizzes in both languages, and the module card lists the seven other topics as coming next. Home suggests them alongside Modules 3 and 4 as decided, alternating by the side played last. The notation gained an 8va bracket (with "loco" after a passage), the treble clef with an 8, a measure on the staff alone, a first-position tint on the neck, and screen-reader descriptions of where a staff note sits. Three review rounds by two reviewers checked every question (no wrong answers). They led to 8va drills on written C5–E5 only; 8va and clef-8 questions answered on the neck, because every list of choices for them, however arranged, let a learner pick the note an octave above another choice without reading the staff; First Position decks without repeated notes or phrases; screen-reader descriptions for Module 2's rhythm question; and corrected lesson wording. Phases 2 and 3 are not started.
 
 ## Module 6: reading real charts (proposed)
 

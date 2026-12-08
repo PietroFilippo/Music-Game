@@ -17,14 +17,19 @@ export interface BoardView {
   highlightStrings?: number[];
   stringLabels: StringLabelMode;
   showFretNumbers?: boolean;
+  /** Frets tinted as a hand position, e.g. first position [0, 4]. */
+  zone?: [number, number];
+  /** Frets to draw when a board needs more than the quiz's 12. */
+  frets?: number;
 }
 
 export type QuestionVisual =
   | { kind: 'board'; board: BoardView }
   | { kind: 'tab'; position: FretPosition }
-  | { kind: 'staff'; vexKey: string }
-  /** `highlight`: the index of the note the question asks about. */
-  | { kind: 'measure'; notes: MeasureNote[]; label: string; highlight?: number }
+  /** `ottava`: an 8va bracket over the note. `clef`: 'treble8' draws the treble clef with an 8 below. */
+  | { kind: 'staff'; vexKey: string; ottava?: boolean; clef?: 'treble' | 'treble8' }
+  /** `highlight`: the index of the note the question asks about. `tab`: false draws the staff alone. */
+  | { kind: 'measure'; notes: MeasureNote[]; label: string; highlight?: number; tab?: boolean }
   | { kind: 'text'; text: string };
 
 export interface Choice {
@@ -78,6 +83,11 @@ export function createCopy(language: Language, notation: Notation) {
     withOctave: (letter: LetterNote, octave: number) => (notation === 'both'
       ? `${letter}${octave} / ${noteLabel(letter, 'solfege', language)}${octave}`
       : `${noteLabel(letter, notation, language)}${octave}`),
+    /** A spelled note with its octave, e.g. "B♭3", "Si♭3" or "B♭3 / Si♭3". */
+    spelledOctave: (note: SpelledNote, octave: number) => {
+      const named = (format: 'letter' | 'solfege') => `${spelledLabel(note, format, language)}${octave}`;
+      return notation === 'both' ? `${named('letter')} / ${named('solfege')}` : named(notation);
+    },
     short: (letter: LetterNote) => shortNoteLabel(letter, notation, language),
     spelled: (note: SpelledNote) => spelledLabel(note, notation, language),
     shortSpelled: (note: SpelledNote) => spelledLabel(note, notation === 'solfege' ? 'solfege' : 'letter', language),

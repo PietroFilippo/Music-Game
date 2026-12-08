@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MODULE_FIVE_IDS } from '../games/module-five/questions';
 import { MODULE_FOUR_IDS } from '../games/module-four/questions';
 import { MODULE_ONE_IDS } from '../games/module-one/questions';
 import { MODULE_THREE_IDS } from '../games/module-three/questions';
@@ -10,6 +11,7 @@ import { SettingsProvider } from '../SettingsContext';
 import { ClaveSolLesson } from './clave-sol';
 import { ClavesLesson } from './claves';
 import { LESSONS, type LessonProps } from './index';
+import { ModuleFiveLesson } from './module-five';
 import { ModuleFourLesson } from './module-four';
 import { ModuleOneLesson } from './module-one';
 import { ModuleThreeLesson } from './module-three';
@@ -19,6 +21,7 @@ import { PautaIILesson } from './pauta-ii';
 
 // VexFlow needs a real layout engine; the notation is checked in the browser.
 vi.mock('../components/StaffDiagram', () => ({ StaffDiagram: () => <div>Staff diagram</div> }));
+vi.mock('../components/Staff', () => ({ Staff: () => <div>Staff</div> }));
 vi.mock('../components/MeasureNotation', () => ({ MeasureNotation: () => <div>Measure</div> }));
 vi.mock('../components/PositionNotation', () => ({ PositionNotation: () => <div>Tab and staff</div> }));
 vi.mock('../components/GuitarTab', () => ({ GuitarTab: () => <div>Tab</div> }));
@@ -33,6 +36,7 @@ const ALL: [string, Lesson][] = [
   ...MODULE_TWO_IDS.map((id): [string, Lesson] => [id, p => <ModuleTwoLesson id={id} {...p} />]),
   ...MODULE_THREE_IDS.map((id): [string, Lesson] => [id, p => <ModuleThreeLesson id={id} {...p} />]),
   ...MODULE_FOUR_IDS.map((id): [string, Lesson] => [id, p => <ModuleFourLesson id={id} {...p} />]),
+  ...MODULE_FIVE_IDS.map((id): [string, Lesson] => [id, p => <ModuleFiveLesson id={id} {...p} />]),
 ];
 
 function setLayout(wide: boolean) {

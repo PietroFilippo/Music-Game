@@ -16,6 +16,8 @@ export const READOUT_FONT = "Bahnschrift, 'Segoe UI Variable Display', 'Segoe UI
 export const TEXT_FONT = "'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif";
 /** Tab numbers, in the readout face. */
 export const TAB_FONT = `11pt ${READOUT_FONT}`;
+/** Octave signs, in the italic serif engravers use for them. */
+const OTTAVA_FONT = "Georgia, 'Times New Roman', serif";
 
 export type DrawingContext = ReturnType<Renderer['getContext']>;
 
@@ -104,6 +106,55 @@ export function drawNotes(ctx: DrawingContext, stave: Stave, notes: StaveNote[],
   notes.forEach((note, i) => { if (highlighted[i]) drawHalo(ctx, note); });
   voice.draw(ctx, stave);
 }
+
+// The baseline of octave signs: above the staff, and above any of the notes that climbs higher.
+const signY = (stave: Stave, notes: StaveNote[]) =>
+  Math.min(stave.getYForLine(0) - 12, ...notes.flatMap(n => n.getYs()).map(y => y - 14));
+
+/**
+ * An 8va bracket over notes: an italic "8" with a raised "va" at the first
+ * note, then a dashed line to `endX` that turns down at its end, where the
+ * octave sign stops. Drawn by hand: VexFlow's TextBracket cannot start and
+ * end on one note, and draws in its own colours.
+ */
+export function drawOttava(ctx: DrawingContext, stave: Stave, notes: StaveNote[], endX: number) {
+  const x = notes[0].getNoteHeadBeginX() - 4;
+  const y = signY(stave, notes);
+  ctx.save();
+  ctx.setFillStyle(INK.glyph);
+  ctx.setStrokeStyle(INK.glyph);
+  ctx.setFont(OTTAVA_FONT, 17, 700, 'italic');
+  ctx.fillText('8', x, y);
+  const eight = ctx.measureText('8').width;
+  ctx.setFont(OTTAVA_FONT, 12, 700, 'italic');
+  ctx.fillText('va', x + eight + 1, y - 6);
+  const lineX = x + eight + ctx.measureText('va').width + 6;
+  const lineY = y - 6;
+  ctx.setLineWidth(1.2);
+  for (let dashX = lineX; dashX < endX; dashX += 9) {
+    ctx.beginPath();
+    ctx.moveTo(dashX, lineY);
+    ctx.lineTo(Math.min(dashX + 5, endX), lineY);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(endX, lineY);
+  ctx.lineTo(endX, lineY + 9);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** "loco" over a note: from here on, play as written. */
+export function drawLoco(ctx: DrawingContext, stave: Stave, note: StaveNote) {
+  ctx.save();
+  ctx.setFillStyle(INK.glyph);
+  ctx.setFont(OTTAVA_FONT, 13, 400, 'italic');
+  ctx.fillText('loco', note.getNoteHeadBeginX() - 4, signY(stave, [note]) - 4);
+  ctx.restore();
+}
+
+/** The height of a measure drawn on the staff alone, with room for three ledger lines below it. */
+export const STAFF_ONLY_HEIGHT = 165;
 
 /** Room at the left of a tab stave for the string names. */
 export const STRING_NAMES_WIDTH = 32;

@@ -56,6 +56,43 @@ describe('continue recommendation', () => {
     });
     expect(recommendTopic()).toEqual({ id: 'claves', kind: 'next' });
   });
+
+  // Modules 1 and 2 done: reading topics come alongside Modules 3 and 4, not after them.
+  const done = (ids: string[]) => Object.fromEntries(ids.map((id, i) => [
+    id, { best: 90, last: 90, date: `2026-10-${String(i % 28 + 1).padStart(2, '0')}T10:00:00Z` }]));
+  const modulesOneAndTwo = ['pauta-i', 'pauta-ii', 'claves', 'clave-sol', 'nome-notas', 'notacao-alfabetica', 'nome-figuras',
+    'notas-descendentes', 'propriedades-som', 'notas-teclado', 'cordas-afinacao', 'notas-braco', 'sustenidos-bemois',
+    'oitavas', 'intervalos', 'escalas', 'leitura-braco'];
+
+  it('suggests the first reading topic once Module 2 is played, then alternates with Modules 3 and 4', () => {
+    const played: string[] = [...modulesOneAndTwo];
+    const suggested: string[] = [];
+    for (let i = 0; i < 11; i++) {
+      save(done(played));
+      const pick = recommendTopic();
+      expect(pick.kind).toBe('next');
+      suggested.push(pick.id);
+      played.push(pick.id);
+    }
+    expect(suggested).toEqual(['notas-graves', 'triades', 'primeira-posicao', 'inversoes-triades', 'notas-agudas',
+      'arpejos-triades', 'triades-progressoes', 'tetrades', 'tetrades-formacoes', 'arpejos-tetrades', 'tetrades-aplicacao']);
+    // Everything played: the weakest topic comes back.
+    save({ ...done(played), 'primeira-posicao': { best: 50, last: 90, date: '2026-09-01T10:00:00Z' } });
+    expect(recommendTopic()).toEqual({ id: 'primeira-posicao', kind: 'continue' });
+  });
+
+  it('alternates by the side played last when the learner went ahead on one side', () => {
+    const ahead = { ...done(modulesOneAndTwo), triades: { best: 90, last: 90, date: '2026-11-02T10:00:00Z' } };
+    save(ahead);
+    expect(recommendTopic()).toEqual({ id: 'notas-graves', kind: 'next' });
+    save({ ...ahead, 'notas-graves': { best: 90, last: 90, date: '2026-11-03T10:00:00Z' } });
+    expect(recommendTopic()).toEqual({ id: 'inversoes-triades', kind: 'next' });
+  });
+
+  it('still returns to a recent low score before suggesting a reading topic', () => {
+    save({ ...done(modulesOneAndTwo), escalas: { best: 70, last: 70, date: '2026-11-30T10:00:00Z' } });
+    expect(recommendTopic()).toEqual({ id: 'escalas', kind: 'continue' });
+  });
 });
 
 describe('module cards', () => {
@@ -67,6 +104,32 @@ describe('module cards', () => {
     const topic = within(module1.getByRole('article', { name: 'Staff I — Lines & Spaces' }));
     expect(topic.getByText('Best 90%, last 80%')).toBeDefined();
     expect(module1.getByRole('article', { name: 'Clefs' }).textContent).toContain('Not played yet');
+  });
+
+  it('shows Module 5 with its three topics and the topics still to come', () => {
+    const { card } = showMenu();
+    const module5 = card('Reading on the guitar');
+    expect(module5.getByText('Module 5 · in progress')).toBeDefined();
+    expect(module5.getByRole('img', { name: '0 of 3 topics' })).toBeDefined();
+    expect(module5.getByText(/Read melodies on the guitar/)).toBeDefined();
+    for (const title of ['Low Notes — Ledger Lines Below', 'First Position', 'High Notes, 8va and the Clef with an\u00a08']) {
+      const topic = within(module5.getByRole('article', { name: title }));
+      expect(topic.getByRole('button', { name: 'Learn' })).toBeDefined();
+      expect(topic.getByRole('button', { name: 'Practice' })).toBeDefined();
+    }
+    expect(module5.getByRole('heading', { name: 'Coming next' })).toBeDefined();
+    expect(module5.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Rests', 'Counting eighths', 'Dots and ties',
+      'Time signatures', 'Key signatures', 'Accidentals in the measure', 'Fifth position: one phrase in two positions']);
+  });
+
+  it('names Module 5 and its upcoming topics in Portuguese', () => {
+    const { card } = showMenu('pt');
+    const module5 = card('Leitura na guitarra');
+    expect(module5.getByText('Módulo 5 · em andamento')).toBeDefined();
+    expect(module5.getByRole('article', { name: 'Notas Graves — Linhas Suplementares' })).toBeDefined();
+    expect(module5.getByRole('heading', { name: 'Próximos tópicos' })).toBeDefined();
+    expect(module5.getAllByRole('listitem')).toHaveLength(7);
+    expect(module5.getByText('Armaduras de clave')).toBeDefined();
   });
 
   it('describes a module until it has answer history', () => {
@@ -99,7 +162,7 @@ describe('module cards', () => {
     localStorage.setItem('musicgame.modules', JSON.stringify({ fretboard: false }));
     showMenu();
     expect(screen.queryByRole('button', { name: /Show|Hide topics/ })).toBeNull();
-    for (const id of ['foundations', 'fretboard', 'triads', 'sevenths']) {
+    for (const id of ['foundations', 'fretboard', 'triads', 'sevenths', 'reading']) {
       expect(document.getElementById(`module-content-${id}`)!.hidden).toBe(false);
     }
   });

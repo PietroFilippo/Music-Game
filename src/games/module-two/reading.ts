@@ -1,6 +1,7 @@
-import { fretsForVexKey, naturalAt, positionKey, soundingMidi, type FretPosition } from '../../music/guitar';
+import { fretsForVexKey, naturalAt, positionKey, soundingMidi, writtenVexKey, type FretPosition } from '../../music/guitar';
 import { DURATION_BEATS, type MeasureDuration, type MeasureNote } from '../../music/measure';
 import { beatLabel, RHYTHM_VALUES } from '../../music/rhythm';
+import { describeFigure, describeRingedNote } from '../../music/staff-place';
 import { shuffle } from '../../music/theory';
 import { NECK_FRETS, type BoardView, type Copy, type ModuleTwoQuestion } from '../fretboard/model';
 
@@ -76,7 +77,11 @@ export function readingQuestions(c: Copy): ModuleTwoQuestion[][] {
         `How long does tab note ${index + 1} last? In 4/4, the quarter note gets one beat.`),
       answer: {
         kind: 'choice',
-        visual: { kind: 'measure', notes, label: text('Compasso em 4/4: pauta e tablatura com ritmo', '4/4 measure: staff and rhythmic tab'), highlight: index },
+        visual: {
+          kind: 'measure', notes, highlight: index,
+          // Screen readers hear where the ringed note is and how it is drawn, not how long it lasts.
+          label: `${text('Compasso em 4/4: pauta e tablatura com ritmo', '4/4 measure: staff and rhythmic tab')}; ${describeRingedNote(writtenVexKey(target.position), index, c.language, describeFigure(target.duration, c.language, target.duration === '8' && [notes[index - 1], notes[index + 1]].some(n => n?.duration === '8')))}.`,
+        },
         choices: shuffle([4, 2, 1, 0.5]).map(n => ({ value: String(n), label: beatLabel(n, c.language) })),
         correct: String(beats),
       },

@@ -64,6 +64,9 @@ export const ALPHA = {
   dangerSoft: { dark: 0.14, light: 0.1 },
   /** The lane behind a highlighted string (Fretboard.tsx). */
   lane: 0.06,
+  /** A hand position tinted on the neck, e.g. first position (Fretboard.tsx `zone`). Frets must read on it at 3 : 1;
+   *  any stronger tint would change the fret colour of the built-in themes. */
+  zone: 0.06,
   /** A hovered position on the neck (.fret-cell:hover in notation.css), painted over the frets. */
   cellHover: 0.08,
   /** The key hint on Continue (.continue-hint). */
@@ -274,8 +277,9 @@ export function derivePalette(seeds: Seeds, appearance: Appearance): Palette {
   const warn = warnFor(root);
 
   // Frets read on the page, on cards (also hovered), across a lit string's
-  // lane, and under the tint of a hovered position, which covers them too.
-  const lanes = [over(bg, accent, ALPHA.lane), over(surface, accent, ALPHA.lane)];
+  // lane or a tinted hand position, and under the tint of a hovered position,
+  // which covers them too.
+  const lanes = [ALPHA.lane, ALPHA.zone].flatMap(alpha => [over(bg, accent, alpha), over(surface, accent, alpha)]);
   const hovered = (c: string) => over(c, accent, ALPHA.cellHover);
   const fret = hex(reachWhere(grey(at(0.32, -0.32), 3, 0.04), f =>
     [...panes, surfaceHover, ...lanes].every(b => contrast(f, b) >= CONTRAST.graphic + 0.05)
@@ -342,6 +346,7 @@ export function contrastPairs(p: Palette, appearance: Appearance): ContrastPair[
   const roles = (...names: Role[]) => Object.fromEntries(names.map(n => [n, p[n]]));
   const accentTint = (base: Role) => over(p[base], p.accent, ALPHA.accentSoft[appearance]);
   const lane = (base: Role) => over(p[base], p.accent, ALPHA.lane);
+  const zone = (base: Role) => over(p[base], p.accent, ALPHA.zone);
   const hovered = (c: string) => over(c, p.accent, ALPHA.cellHover);
 
   // Segmented controls sit on --bg-sunken; secondary buttons and theme cards hover to --elevated-hover.
@@ -359,9 +364,18 @@ export function contrastPairs(p: Palette, appearance: Appearance): ContrastPair[
   on('danger', { ...roles('bg', 'surface', 'elevated'), 'danger-soft over bg': over(p.bg, p.danger, ALPHA.dangerSoft[appearance]) }, small);
   on('warn', roles('bg', 'surface'), small);
   on('focus', roles('bg', 'surface'), graphic);
-  on('fret', { ...roles('bg', 'surface', 'surface-hover'), 'lane over bg': lane('bg'), 'lane over surface': lane('surface') }, graphic);
+  on('fret', {
+    ...roles('bg', 'surface', 'surface-hover'), 'lane over bg': lane('bg'), 'lane over surface': lane('surface'),
+    'zone over bg': zone('bg'), 'zone over surface': zone('surface'),
+  }, graphic);
+  // Strings cross the tinted hand position, and its dashed edge is drawn in the accent.
+  on('muted', { 'zone over bg': zone('bg'), 'zone over surface': zone('surface') }, graphic);
+  on('accent', { 'zone over bg': zone('bg'), 'zone over surface': zone('surface') }, graphic);
   // A hovered position tints everything under it, the fret included.
-  for (const [name, bg] of Object.entries({ bg: p.bg, surface: p.surface, 'lane over bg': lane('bg'), 'lane over surface': lane('surface') })) {
+  for (const [name, bg] of Object.entries({
+    bg: p.bg, surface: p.surface, 'lane over bg': lane('bg'), 'lane over surface': lane('surface'),
+    'zone over bg': zone('bg'), 'zone over surface': zone('surface'),
+  })) {
     pairs.push({ what: `hovered fret on hovered ${name}`, fg: hovered(p.fret), bg: hovered(bg), min: graphic });
   }
   on('staff-line', roles('bg', 'surface'), graphic);

@@ -2,13 +2,13 @@
 
 Sight-reading practice for electric guitar, built with React, TypeScript, Vite and VexFlow. The exercise structure is inspired by [jogosdemusica.com.br](https://jogosdemusica.com.br); lessons and questions in this repository are written for this app.
 
-The course has four module sections. Each can be expanded independently, and the menu remembers the selection. A module starts expanded while it has topics not yet played; finished modules start collapsed. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4.
+The course has five module sections. Each can be expanded independently, and the menu remembers the selection. A module starts expanded while it has topics not yet played; finished modules start collapsed. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4, and plans Module 5, reading on the guitar, whose first three topics are built.
 
 ## Interface
 
 The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000 px wide, quizzes, lessons and results use two panes; narrower windows and phones get one column.
 
-- **Home** is a course board. A Continue band on top recommends the most recent topic if its last score was under 80%, otherwise the next unplayed topic, otherwise the weakest one. Below it, every module has a progress ring, a due-for-review badge and its topics, each with Learn and Practice. On wide windows the modules sit side by side (four columns from 1600 px) with every topic listed; in one column, modules whose topics have all been played start collapsed.
+- **Home** is a course board. A Continue band on top recommends the most recent topic if its last score was under 80%, otherwise the next unplayed topic, otherwise the weakest one. Unplayed topics come in order (`nextUnplayed` in `src/curriculum.ts`): Modules 1 and 2 first; then Module 5's reading topics alongside those of Modules 3 and 4, taking the next one from whichever side was not played most recently (reading first). Below it, every module has a progress ring, a due-for-review badge and its topics, each with Learn and Practice; Module 5 also lists its topics still to come. On wide windows the modules sit side by side (two columns from 1000 px, three from 1600 px; a last card alone in its row spans two columns and lists its topics in two) with every topic listed; in one column, modules whose topics have all been played start collapsed.
 - **Review weak spots:** once a module has answer history, its card offers Review weak spots with the number of questions due, or says "Nothing to review today" and when the next review comes. A session takes up to ten due questions across the module's topics, missed ones first, and does not change scores. When a topic stops asking a question (Module 4 changed its voicings on 2026-12-07), review counts, due dates and Stats leave that question's answers out; they appear a moment after start, once the question banks have loaded. The answers stay stored and exported, and count again if the question returns.
 - **Header icons** open the Reference, Stats, the Tuner and Settings.
 - **Reference** is for looking things up rather than practicing, in three views:
@@ -94,6 +94,18 @@ Four topics on seventh chords (tetrads) are available in Portuguese and English,
 | Seventh Chords in Progressions | Name the chord on a degree of a major key; transpose ii–V–I; resolve the 7th of one chord to the 3rd of the next; find the closest next chord tone; name the degree a phrase lands on |
 
 The voicings are the four rows of the teacher's handout (*Tétrades*, also drawn in Reference): the root is always the lowest note, played on string 6 (1–7–3–5 on strings 6–4–3–2), string 5 (1–3–5–7 and 1–5–7–3 on 5–4–3–2) or string 4 (1–5–7–3 on 4–3–2–1). The quiz leaves three shapes of the 1–3–5–7 row out: m7 and 7, which the handout redraws by hand without the fifth, and °7, which needs a six-fret stretch. Reordering the upper notes does not make an inversion. Shapes are generated and tested: each chord tone appears once, frets stay within 0–12 and voicings span at most five frets; skipped strings must be muted. Symbols follow Brazilian practice in Portuguese (C7M, C7, Cm7, Cm7(♭5), C°, Cm7M, C7M(♯5)) and American practice in English (Cmaj7, C7, Cm7, Cm7♭5, C°7, Cm(maj7), Cmaj7♯5).
+
+## Module 5
+
+Module 5, reading on the guitar, is planned in ten topics and three phases ([roadmap](docs/ROADMAP.md#module-5-reading-on-the-guitar)). The first phase is built: three topics in Portuguese and English, each with a six-step lesson that ends with an exercise on a real guitar, and a ten-round quiz. The other seven topics are listed on the module card as coming next. All pitches are written guitar pitch.
+
+| Topic | Practice |
+| --- | --- |
+| Low Notes — Ledger Lines Below | Name E3–D4 (ledger lines C, A, F going down; spaces D, B, G, E), against the notes one ledger line or space away; tap a low note, sharps and flats included, anywhere on frets 0–12; tell octaves apart: where a note is played in first position, against the same letter's other octaves |
+| First Position | Tap any note from E3 to G♯5 in first position (frets 0–4; B4 on the open 2nd string or string 3, fret 4); name the finger, one per fret; read a four-note phrase on the staff alone and tap its ringed note |
+| High Notes, 8va and the Clef with an 8 | Name G5–E6 (ledger lines A, C, E going up); tap a high note on frets 0–12; under an 8va, play an octave higher (written C5–E5, tapped as C6–E6 on string 1, frets 8–12); on the treble clef with an 8 below, play as written. All three are asked in the same words, so the sign on the staff decides |
+
+Notes between the naturals are spelled as common keys spell them (F♯, C♯, G♯, B♭, E♭). The quiz draws an 8va bracket and the treble clef with an 8, a measure on the staff without its tab (which would give the answer away), and tints first position on the neck. The 8va and clef-8 questions are answered by tapping the neck: a list holding both the written note and its octave would show which pair to pick. In Low Notes' octave questions every choice plays a different pitch. A First Position deck asks about each note and each phrase once. Screen readers hear where a staff question's note sits ("on the 2nd ledger line below the staff, with a sharp"), its octave sign, or which note of a phrase is ringed, without its name; the same description names Module 2's staff questions.
 
 ## Tuner
 
@@ -195,7 +207,7 @@ scripts/render-icons.mjs Renders the desktop icons from their SVG sources
 src/
   audio/                 Plucked-string synth, pitch detection and tuning math
   desktop/               Desktop-only pieces: tray bridge, caption buttons, autostart setting
-  curriculum.ts          Module order, game membership and upcoming topics
+  curriculum.ts          Module order, game membership, upcoming topics and practice order
   components/            Shared UI, notation, keyboard, rhythm and fretboard diagrams
     Fretboard.tsx        Display and interactive fretboard with labeled markers
     FretboardExplorer.tsx  Free exploration of positions, names, tab and staff
@@ -209,8 +221,9 @@ src/
   games/module-two/      Module 2 question banks
   games/module-three/    Module 3 question banks
   games/module-four/     Module 4 question banks
+  games/module-five/     Module 5 question banks (reading on the guitar)
   lessons/index.ts       Lazy-loaded lesson registry
-  lessons/               Module 1–4 lessons
+  lessons/               Module 1–5 lessons
   review/                Review weak spots: topic registry, deck builder and session screen
   hooks/                 Quiz rounds, progress, timers, microphone pitch and translations
   i18n/                  Shared UI strings
@@ -227,11 +240,12 @@ Games and lessons load on demand. VexFlow is imported with only its Bravura musi
 
 ## Current status
 
-All four modules are playable: 25 lesson/quiz pairs in Portuguese and English.
+All five modules are playable: 28 lesson/quiz pairs in Portuguese and English.
 - Module 1: ten reading-foundation topics.
 - Module 2: seven fretboard topics, from strings and tuning to staff, tab and rhythm.
 - Module 3: four triad topics.
 - Module 4: four seventh-chord topics.
+- Module 5: three of ten reading topics (low notes, first position, high notes with 8va and the clef with an 8); the rest come in two more phases.
 
 Review weak spots (Leitner-scheduled, per module) and Review these N are implemented, and fretboard feedback can play its answer. Answering by playing into the microphone waits for the tuner to be tested on real guitars, and an accuracy map grouped by note is still open; see the [roadmap](docs/ROADMAP.md#practice-features-across-modules). A visible play-history view and progress export/sync are other possible extensions.
 

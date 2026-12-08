@@ -1,4 +1,5 @@
 import { lazy, type ComponentType } from 'react';
+import type { ModuleFiveId } from './module-five/questions';
 import type { ModuleFourId } from './module-four/questions';
 import type { GameId } from '../types';
 import type { ModuleOneId } from './module-one/questions';
@@ -51,10 +52,19 @@ export const GAMES: Record<GameId, ComponentType<GameProps>> = {
   'tetrades-formacoes': moduleFourGame('tetrades-formacoes'),
   'arpejos-tetrades': moduleFourGame('arpejos-tetrades'),
   'tetrades-aplicacao': moduleFourGame('tetrades-aplicacao'),
+  'notas-graves': moduleFiveGame('notas-graves'),
+  'primeira-posicao': moduleFiveGame('primeira-posicao'),
+  'notas-agudas': moduleFiveGame('notas-agudas'),
 };
 
 function moduleFourGame(id: ModuleFourId) {
   return lazy(() => import('./module-four/ModuleFourGame').then(m => ({
     default: (props: GameProps) => <m.ModuleFourGame {...props} id={id} />,
+  })));
+}
+
+function moduleFiveGame(id: ModuleFiveId) {
+  return lazy(() => import('./module-five/ModuleFiveGame').then(m => ({
+    default: (props: GameProps) => <m.ModuleFiveGame {...props} id={id} />,
   })));
 }

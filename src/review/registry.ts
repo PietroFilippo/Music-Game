@@ -1,6 +1,7 @@
 import type { FretboardQuestion } from '../games/fretboard/model';
 import { createQuestionPool as moduleOnePool, MODULE_ONE_IDS, type ModuleQuestion } from '../games/module-one/questions';
 import { createStaffPool, STAFF_GAME_IDS } from '../games/module-one/staff';
+import { createQuestionPool as moduleFivePool, MODULE_FIVE_IDS } from '../games/module-five/questions';
 import { createQuestionPool as moduleFourPool, MODULE_FOUR_IDS } from '../games/module-four/questions';
 import { createQuestionPool as moduleThreePool, MODULE_THREE_IDS } from '../games/module-three/questions';
 import { createQuestionPool as moduleTwoPool, MODULE_TWO_IDS } from '../games/module-two/questions';
@@ -40,6 +41,7 @@ export const REVIEW_TOPICS: Topics = {
   ...fretboard(MODULE_TWO_IDS, moduleTwoPool),
   ...fretboard(MODULE_THREE_IDS, moduleThreePool),
   ...fretboard(MODULE_FOUR_IDS, moduleFourPool),
+  ...fretboard(MODULE_FIVE_IDS, moduleFivePool),
 };
 
 /** Finds a game's questions by ID in its current pool; unknown games and IDs give undefined. */

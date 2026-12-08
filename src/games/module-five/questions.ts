@@ -1,0 +1,47 @@
+import type { Language, Notation } from '../../types';
+import { balancedDeck, ROUNDS } from '../fretboard/deck';
+import { createCopy, type FretboardQuestion } from '../fretboard/model';
+import { octaveShift } from './common';
+import { firstPositionQuestions } from './first-position';
+import { highNoteQuestions } from './high-notes';
+import { lowNoteQuestions } from './low-notes';
+
+export { NECK_FRETS } from '../fretboard/model';
+
+/** Module 5's built topics, in course order; later phases insert topics 3–8 before notas-agudas. */
+export const MODULE_FIVE_IDS = ['notas-graves', 'primeira-posicao', 'notas-agudas'] as const;
+export type ModuleFiveId = typeof MODULE_FIVE_IDS[number];
+
+// Question groups, one per question type.
+export function createQuestionGroups(id: ModuleFiveId, language: Language, notation: Notation): FretboardQuestion[][] {
+  const copy = createCopy(language, notation);
+  switch (id) {
+    case 'notas-graves': return lowNoteQuestions(copy);
+    case 'primeira-posicao': return firstPositionQuestions(copy);
+    case 'notas-agudas': return highNoteQuestions(copy);
+  }
+}
+
+export function createQuestionPool(id: ModuleFiveId, language: Language, notation: Notation): FretboardQuestion[] {
+  return createQuestionGroups(id, language, notation).flat();
+}
+
+/**
+ * What a question asks about, so a deck asks it once: a note (naming it,
+ * finding it and its finger are one subject; an 8va question is about the
+ * note it plays) or a phrase. IDs look like `find-bb/3` or `phrase-e3.f3.g3.a3-2`.
+ */
+export function questionSubject(questionId: string): string {
+  const [kind, ...rest] = questionId.split('-');
+  const key = rest.join('-');
+  if (kind === 'phrase') return `phrase:${key.slice(0, key.lastIndexOf('-'))}`;
+  return `note:${kind === 'ottava' ? octaveShift(key, 1) : key}`;
+}
+
+// First Position asks a note's place and its finger, and rings every note of a
+// phrase, so its decks keep one question per note and per phrase. The other
+// topics' small groups share their few notes, so there it would unbalance decks.
+export function createQuestionDeck(id: ModuleFiveId, language: Language, notation: Notation): FretboardQuestion[] {
+  const subject = id === 'primeira-posicao' ? (q: FretboardQuestion) => questionSubject(q.id) : undefined;
+  return balancedDeck(createQuestionGroups(id, language, notation), ROUNDS, subject);
+}

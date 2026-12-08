@@ -1,6 +1,7 @@
 import { useI18n } from '../hooks/useI18n';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { writtenVexKey, type FretPosition } from '../music/guitar';
+import { describeStaffNote } from '../music/staff-place';
 import { GuitarTab } from './GuitarTab';
 import { Staff } from './Staff';
 
@@ -8,7 +9,7 @@ import { Staff } from './Staff';
 // side even on phones. Drawn narrower on phones and in the narrowest
 // two-pane column; wider layouts scale the pair up with --notation-scale.
 export function PositionNotation({ position, flat = false }: { position: FretPosition; flat?: boolean }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const narrow = useMediaQuery('(max-width: 480px), (min-width: 1000px) and (max-width: 1299px)');
   const width = narrow ? 156 : 200;
   return (
@@ -18,7 +19,8 @@ export function PositionNotation({ position, flat = false }: { position: FretPos
         <figcaption>{t('common.tab')}</figcaption>
       </figure>
       <figure>
-        <Staff noteVexKey={writtenVexKey(position, flat ? 'b' : '#')} width={width} height={170} />
+        <Staff noteVexKey={writtenVexKey(position, flat ? 'b' : '#')} width={width} height={170}
+          label={describeStaffNote(writtenVexKey(position, flat ? 'b' : '#'), lang)} />
         <figcaption>{t('notation.written')}</figcaption>
       </figure>
     </div>

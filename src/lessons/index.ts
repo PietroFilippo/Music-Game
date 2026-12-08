@@ -3,6 +3,7 @@ import type { ModuleOneId } from '../games/module-one/questions';
 import type { ModuleTwoId } from '../games/module-two/questions';
 import type { ModuleThreeId } from '../games/module-three/questions';
 import type { ModuleFourId } from '../games/module-four/questions';
+import type { ModuleFiveId } from '../games/module-five/questions';
 import type { GameId } from '../types';
 
 export interface LessonProps {
@@ -37,6 +38,9 @@ export const LESSONS: Record<GameId, ComponentType<LessonProps>> = {
   'tetrades-formacoes': moduleFourLesson('tetrades-formacoes'),
   'arpejos-tetrades': moduleFourLesson('arpejos-tetrades'),
   'tetrades-aplicacao': moduleFourLesson('tetrades-aplicacao'),
+  'notas-graves': moduleFiveLesson('notas-graves'),
+  'primeira-posicao': moduleFiveLesson('primeira-posicao'),
+  'notas-agudas': moduleFiveLesson('notas-agudas'),
 };
 
 function moduleLesson(id: ModuleOneId) {
@@ -60,5 +64,11 @@ function moduleThreeLesson(id: ModuleThreeId) {
 function moduleFourLesson(id: ModuleFourId) {
   return lazy(() => import('./module-four').then(m => ({
     default: (props: LessonProps) => createElement(m.ModuleFourLesson, { ...props, id }),
+  })));
+}
+
+function moduleFiveLesson(id: ModuleFiveId) {
+  return lazy(() => import('./module-five').then(m => ({
+    default: (props: LessonProps) => createElement(m.ModuleFiveLesson, { ...props, id }),
   })));
 }
