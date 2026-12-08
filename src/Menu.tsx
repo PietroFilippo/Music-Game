@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Icon } from './components/Icon';
 import { SettingsSheet } from './components/SettingsSheet';
-import { COURSE_MODULES, PRACTICE_ORDER } from './curriculum';
+import { COURSE_MODULES, nextUnplayed } from './curriculum';
 import { useI18n } from './hooks/useI18n';
 import { TWO_PANE, useMediaQuery } from './hooks/useMediaQuery';
 import { calendarDaysUntil, historyChecked, nextDueAt, weakItems } from './store/attempts';
@@ -26,7 +26,7 @@ const lastPlayed = (rec: ScoreRecord) => rec.history[rec.history.length - 1]?.da
 
 /**
  * What to practice next: the most recent topic if it still needs work, then
- * the first topic not yet played in the practice order (curriculum.ts), then
+ * the next topic not yet played (nextUnplayed in curriculum.ts), then
  * the topic with the lowest best score.
  */
 export function recommendTopic(): { id: GameId; kind: 'continue' | 'next' } {
@@ -34,7 +34,7 @@ export function recommendTopic(): { id: GameId; kind: 'continue' | 'next' } {
   const played = ids.map(id => ({ id, rec: getScore(id) })).filter((s): s is { id: GameId; rec: ScoreRecord } => !!s.rec);
   const recent = [...played].sort((a, b) => lastPlayed(b.rec).localeCompare(lastPlayed(a.rec)))[0];
   if (recent && lastPlayed(recent.rec) && recent.rec.last < GOOD_ENOUGH) return { id: recent.id, kind: 'continue' };
-  const unplayed = PRACTICE_ORDER.find(id => !getScore(id));
+  const unplayed = nextUnplayed(id => { const rec = getScore(id); return rec ? lastPlayed(rec) : undefined; });
   if (unplayed) return { id: unplayed, kind: 'next' };
   const weakest = [...played].sort((a, b) => a.rec.best - b.rec.best)[0];
   return { id: weakest?.id ?? ids[0], kind: 'continue' };

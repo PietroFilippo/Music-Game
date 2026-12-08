@@ -81,6 +81,14 @@ describe('continue recommendation', () => {
     expect(recommendTopic()).toEqual({ id: 'primeira-posicao', kind: 'continue' });
   });
 
+  it('alternates by the side played last when the learner went ahead on one side', () => {
+    const ahead = { ...done(modulesOneAndTwo), triades: { best: 90, last: 90, date: '2026-11-02T10:00:00Z' } };
+    save(ahead);
+    expect(recommendTopic()).toEqual({ id: 'notas-graves', kind: 'next' });
+    save({ ...ahead, 'notas-graves': { best: 90, last: 90, date: '2026-11-03T10:00:00Z' } });
+    expect(recommendTopic()).toEqual({ id: 'inversoes-triades', kind: 'next' });
+  });
+
   it('still returns to a recent low score before suggesting a reading topic', () => {
     save({ ...done(modulesOneAndTwo), escalas: { best: 70, last: 70, date: '2026-11-30T10:00:00Z' } });
     expect(recommendTopic()).toEqual({ id: 'escalas', kind: 'continue' });

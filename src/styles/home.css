@@ -33,11 +33,11 @@
 .home-modules { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-items: start; }
 @media (min-width: 1000px) and (max-width: 1599px) {
   .home-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home-mod:last-child:nth-child(odd) { grid-column: span 2; }
+  .home-mod:last-child:nth-child(odd) { grid-column: span 2; container-name: home-mod home-wide; }
 }
 @media (min-width: 1600px) {
   .home-modules { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .home-mod:last-child:nth-child(3n + 2) { grid-column: span 2; }
+  .home-mod:last-child:nth-child(3n + 2) { grid-column: span 2; container-name: home-mod home-wide; }
 }
 
 /* Module card: label, title and ring; a thin bar; review or a note; topics. */
@@ -95,8 +95,9 @@
   margin: 12px 0 0; padding: 0 0 0 14px; list-style: none; border-left: 2px dashed var(--line-strong);
   color: var(--muted); font-size: 14px; display: flex; flex-direction: column; gap: 8px;
 }
-/* A card spanning two columns: topics side by side, then the upcoming ones. */
-@container home-mod (min-width: 760px) {
+/* The card spanning two columns (home-wide, set above; one-column layouts
+   never use it): topics side by side, then the upcoming ones. */
+@container home-wide (min-width: 760px) {
   .home-topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s5); }
   .home-topic:last-of-type { padding-bottom: 10px; }
   .home-upcoming, .home-coming { grid-column: 1 / -1; }

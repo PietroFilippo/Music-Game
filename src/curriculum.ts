@@ -41,22 +41,41 @@ export const COURSE_MODULES: readonly CourseModule[] = [
 ];
 
 /**
- * The order Home suggests unplayed topics in: Modules 1 and 2, then Module 5
- * alongside Modules 3 and 4, since reading is the learner's main goal. After
- * Module 2 it alternates one reading topic with the next chord topic (Module 3,
- * then 4), starting with reading; when one side runs out, the other continues.
- * Module cards keep their numbers and order.
+ * The next topic Home suggests among the unplayed ones. Modules 1 and 2 come
+ * first, in order. After them, Module 5 runs alongside Modules 3 and 4 instead
+ * of after them, since reading is the learner's main goal: while both sides
+ * have unplayed topics, the suggestion comes from the side not played most
+ * recently (reading when neither has been played, or both at once), taking
+ * that side's first unplayed topic (Module 3 before 4). When one side runs
+ * out, the other continues. Module cards keep their numbers and order.
+ *
+ * `lastPlayed` gives a played topic's last play date (ISO, possibly '') and
+ * undefined for a topic never played.
  */
-export function practiceOrder(modules: readonly CourseModule[] = COURSE_MODULES): GameId[] {
+export function nextUnplayed(
+  lastPlayed: (id: GameId) => string | undefined, modules: readonly CourseModule[] = COURSE_MODULES,
+): GameId | undefined {
   const games = (...ids: string[]) => modules.filter(m => ids.includes(m.id)).flatMap(m => m.games);
+  const unplayed = (ids: readonly GameId[]) => ids.filter(id => lastPlayed(id) === undefined);
+  const basics = unplayed(games('foundations', 'fretboard'));
+  if (basics.length) return basics[0];
   const reading = games('reading');
   const chords = games('triads', 'sevenths');
-  const alternated = Array.from({ length: Math.max(reading.length, chords.length) }, (_, i) => [reading[i], chords[i]])
-    .flat().filter((id): id is GameId => id !== undefined);
-  const placed = new Set<GameId>([...games('foundations', 'fretboard'), ...alternated]);
+  const [nextReading] = unplayed(reading);
+  const [nextChord] = unplayed(chords);
+  if (nextReading && nextChord) {
+    const latest = (ids: readonly GameId[]) => ids.map(lastPlayed).filter((d): d is string => !!d).sort().pop() ?? '';
+    return latest(reading) <= latest(chords) ? nextReading : nextChord;
+  }
   // A module this order does not know yet still gets its topics suggested, last.
-  const rest = modules.flatMap(m => m.games).filter(id => !placed.has(id));
-  return [...games('foundations', 'fretboard'), ...alternated, ...rest];
+  return nextReading ?? nextChord ?? unplayed(modules.flatMap(m => m.games))[0];
 }
 
-export const PRACTICE_ORDER: readonly GameId[] = practiceOrder();
+/** The order of topics a learner who always follows the suggestion plays in. */
+export function practiceOrder(modules: readonly CourseModule[] = COURSE_MODULES): GameId[] {
+  const played = new Map<GameId, string>();
+  for (let next = nextUnplayed(id => played.get(id), modules); next; next = nextUnplayed(id => played.get(id), modules)) {
+    played.set(next, new Date(Date.UTC(2026, 0, 1) + played.size * 60_000).toISOString());
+  }
+  return [...played.keys()];
+}
