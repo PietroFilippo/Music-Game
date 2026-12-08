@@ -107,15 +107,19 @@ export function drawNotes(ctx: DrawingContext, stave: Stave, notes: StaveNote[],
   voice.draw(ctx, stave);
 }
 
+// The baseline of octave signs: above the staff, and above any of the notes that climbs higher.
+const signY = (stave: Stave, notes: StaveNote[]) =>
+  Math.min(stave.getYForLine(0) - 12, ...notes.flatMap(n => n.getYs()).map(y => y - 14));
+
 /**
- * An 8va bracket over a note: an italic "8" with a raised "va", then a dashed
- * line to `endX` that turns down at its end, where the octave sign stops.
- * Drawn by hand because VexFlow's TextBracket needs a line of several notes.
+ * An 8va bracket over notes: an italic "8" with a raised "va" at the first
+ * note, then a dashed line to `endX` that turns down at its end, where the
+ * octave sign stops. Drawn by hand: VexFlow's TextBracket cannot start and
+ * end on one note, and draws in its own colours.
  */
-export function drawOttava(ctx: DrawingContext, stave: Stave, note: StaveNote, endX: number) {
-  const x = note.getNoteHeadBeginX() - 4;
-  // Above the staff, and above the note when it climbs higher.
-  const y = Math.min(stave.getYForLine(0) - 12, Math.min(...note.getYs()) - 14);
+export function drawOttava(ctx: DrawingContext, stave: Stave, notes: StaveNote[], endX: number) {
+  const x = notes[0].getNoteHeadBeginX() - 4;
+  const y = signY(stave, notes);
   ctx.save();
   ctx.setFillStyle(INK.glyph);
   ctx.setStrokeStyle(INK.glyph);
@@ -137,6 +141,15 @@ export function drawOttava(ctx: DrawingContext, stave: Stave, note: StaveNote, e
   ctx.moveTo(endX, lineY);
   ctx.lineTo(endX, lineY + 9);
   ctx.stroke();
+  ctx.restore();
+}
+
+/** "loco" over a note: from here on, play as written. */
+export function drawLoco(ctx: DrawingContext, stave: Stave, note: StaveNote) {
+  ctx.save();
+  ctx.setFillStyle(INK.glyph);
+  ctx.setFont(OTTAVA_FONT, 13, 400, 'italic');
+  ctx.fillText('loco', note.getNoteHeadBeginX() - 4, signY(stave, [note]) - 4);
   ctx.restore();
 }
 

@@ -4,8 +4,8 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { writtenVexKey } from '../music/guitar';
 import type { MeasureNote } from '../music/measure';
 import {
-  drawHalo, drawStrings, fitDrawing, hideTabLines, INK, inkNote, STAFF_ONLY_HEIGHT, startDrawing, STRING_NAMES_WIDTH, styleStave,
-  TAB_FONT,
+  drawHalo, drawLoco, drawOttava, drawStrings, fitDrawing, hideTabLines, INK, inkNote, STAFF_ONLY_HEIGHT, startDrawing,
+  STRING_NAMES_WIDTH, styleStave, TAB_FONT,
 } from './notation';
 import { useStringNames } from './useStringNames';
 import { usePaletteVersion } from '../theme/useTheme';
@@ -17,12 +17,14 @@ interface Props {
   highlightIndex?: number;
   /** False draws the staff alone, shorter, when a tab would give the answer away. */
   tab?: boolean;
+  /** Notes `from`–`to` under an 8va bracket; a note after it is marked "loco". */
+  ottava?: { from: number; to: number };
 }
 
 const HEIGHT = 310;
 
 /** A complete 4/4 measure, with matching rhythmic tab below written guitar notation. */
-export function MeasureNotation({ notes, label, highlightIndex, tab: withTab = true }: Props) {
+export function MeasureNotation({ notes, label, highlightIndex, tab: withTab = true, ottava }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useMediaQuery('(max-width: 480px)') ? 320 : 500;
   const height = withTab ? HEIGHT : STAFF_ONLY_HEIGHT;
@@ -77,8 +79,13 @@ export function MeasureNotation({ notes, label, highlightIndex, tab: withTab = t
     staffVoice.draw(ctx, staff);
     if (tab && tabVoice) tabVoice.draw(ctx, tab);
     beams.forEach(beam => beam.setContext(ctx).draw());
+    if (ottava) {
+      const last = staffNotes[ottava.to];
+      drawOttava(ctx, staff, staffNotes.slice(ottava.from, ottava.to + 1), last.getNoteHeadEndX() + 6);
+      if (staffNotes[ottava.to + 1]) drawLoco(ctx, staff, staffNotes[ottava.to + 1]);
+    }
     fitDrawing(el, width, height);
-  }, [content, width, height, withTab, highlightIndex, names, palette]);
+  }, [content, width, height, withTab, highlightIndex, names, palette, ottava?.from, ottava?.to]);
 
   return <div className="vex-stave vex-measure" role="img" aria-label={label} ref={ref} />;
 }

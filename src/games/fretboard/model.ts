@@ -19,6 +19,8 @@ export interface BoardView {
   showFretNumbers?: boolean;
   /** Frets tinted as a hand position, e.g. first position [0, 4]. */
   zone?: [number, number];
+  /** Frets to draw when a board needs more than the quiz's 12. */
+  frets?: number;
 }
 
 export type QuestionVisual =

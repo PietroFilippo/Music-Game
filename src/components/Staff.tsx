@@ -33,7 +33,7 @@ export function Staff({ clef = 'treble', noteVexKey, ottava = false, width = 280
     if (noteVexKey) {
       const note = inkNote(noteClef, noteVexKey);
       drawNotes(ctx, stave, [note]);
-      if (ottava) drawOttava(ctx, stave, note, stave.getX() + stave.getWidth() - 12);
+      if (ottava) drawOttava(ctx, stave, [note], stave.getX() + stave.getWidth() - 12);
     }
     fitDrawing(el, width, height);
   }, [clef, noteVexKey, ottava, width, height, palette]);

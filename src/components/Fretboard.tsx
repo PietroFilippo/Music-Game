@@ -165,6 +165,7 @@ export function Fretboard({
     const focusPosition = focused === null ? null : parsePositionKey(focused);
     const focusBox = focusPosition && inRange(focusPosition.fret) ? cellBox(focusPosition) : null;
     // The part of the zone on this board: from the first fret's cell to the last one's.
+    // Its tint is ALPHA.zone, which the fret colour is derived and tested against.
     const zoneFrets = zone && [Math.max(zone[0], first), Math.min(zone[1], last)];
     const zoneBox = zoneFrets && zoneFrets[0] <= zoneFrets[1] && (() => {
       const from = cellBox({ string: 0, fret: zoneFrets[0] });
@@ -186,7 +187,7 @@ export function Fretboard({
       >
         {zoneBox && (
           <rect x={zoneBox.x + 1} y={PAD_T - stringGap / 2 + 2} width={zoneBox.width - 2} height={boardH + stringGap - 4}
-            rx={6} fill="var(--zone)" fillOpacity={0.45} pointerEvents="none" />
+            rx={6} fill="var(--accent)" fillOpacity={ALPHA.zone} pointerEvents="none" />
         )}
         {highlightStrings.map(s => (
           <rect key={'lane' + s} x={labelW} y={y(s) - stringGap * 0.42} width={width - PAD_R - labelW + 4}
