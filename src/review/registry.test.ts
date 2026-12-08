@@ -31,7 +31,7 @@ describe('review registry', () => {
     const english = questionLookup('notas-agudas', 'en', 'letter')('ottava-c/5')!;
     expect(english).toMatchObject({ family: 'fretboard', gameId: 'notas-agudas', question: { id: 'ottava-c/5' } });
     const [portuguese] = relocalize([english], 'pt', 'solfege');
-    expect(portuguese.question.prompt).toBe('Esta nota está sob um 8va. Toque no braço onde você a toca (casas 0 a 12).');
+    expect(portuguese.question.prompt).toBe('Leia a pauta e toque em um lugar do braço que dê essa nota (casas 0 a 12).');
     expect(questionLookup('primeira-posicao', 'en', 'letter')('phrase-g4.a4.b4.c5-3')).toBeDefined();
   });
 

@@ -87,5 +87,10 @@ describe('staff descriptions for screen readers', () => {
       expect(new Set(figures).size).toBe(5);
     }
     expect(describeFigure('q', 'en')).toBe('a filled notehead with a stem');
+    // With a figure, the ringed note is described figure first, then its place.
+    expect(describeRingedNote('f#/4', 1, 'en', describeFigure('8', 'en', true)))
+      .toBe('note 2 is ringed: a filled notehead with a stem joined to a neighboring note by a beam, in the 1st space from the bottom, with a sharp');
+    expect(describeRingedNote('g/4', 0, 'pt', describeFigure('h', 'pt')))
+      .toBe('a nota 1 está circulada: cabeça vazada, com haste, na 2ª linha, contando de baixo');
   });
 });

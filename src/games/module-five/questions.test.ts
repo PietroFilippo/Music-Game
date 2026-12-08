@@ -3,7 +3,7 @@ import { OPEN_STRING_MIDI, parsePositionKey, soundingMidi, vexKeyToMidi, written
 import { LETTERS, type LetterNote } from '../../music/notes';
 import type { FretboardQuestion } from '../fretboard/model';
 import { FIRST_POSITION_NOTES, PHRASES } from './first-position';
-import { CLEF8_NOTES, HIGH_FIND, HIGH_NATURALS, OTTAVA_FRETS, OTTAVA_NOTES } from './high-notes';
+import { CLEF8_NOTES, HIGH_FIND, HIGH_NATURALS, OTTAVA_NOTES } from './high-notes';
 import { LOW_FIND, LOW_NATURALS, OCTAVE_NOTES } from './low-notes';
 import { staffStep } from '../../music/staff-place';
 import { createQuestionDeck, createQuestionGroups, createQuestionPool, MODULE_FIVE_IDS, questionSubject } from './questions';
@@ -59,7 +59,7 @@ describe('module 5 question banks', () => {
             expect(new Set(choices.map(c => c.value)).size).toBe(choices.length);
             expect(new Set(choices.map(c => c.label)).size).toBe(choices.length);
             expect(choices.filter(c => c.value === correct)).toHaveLength(1);
-            if (lang === 'en' && /^(octave|ottava|clef8)-/.test(question.id)) {
+            if (lang === 'en' && /^octave-/.test(question.id)) {
               // Position labels name the value's own position.
               for (const c of choices) expect(placeFromLabel(c.label)).toEqual(parsePositionKey(c.value));
             }
@@ -110,7 +110,7 @@ describe('module 5 question banks', () => {
     expect(counts).toEqual({
       'notas-graves': [7, 11, 16],
       'primeira-posicao': [29, 28, 72],
-      'notas-agudas': [6, 8, 5, 8],
+      'notas-agudas': [6, 8, 5, 6],
     });
   });
 });
@@ -307,12 +307,18 @@ describe('high notes (notas-agudas)', () => {
         expect(writtenPitch(p)).toBe(played);
       }
       expect(q.explanation).toContain('loco');
-      // The neck drawn after answering shows every place of the played note up to fret 17,
-      // past fret 12 only on strings 1 and 2; the explanation names those too.
-      const shown = placesOf(playedKey, OTTAVA_FRETS).filter(p => p.fret <= 12 || p.string <= 1);
-      expect(q.reveal.frets).toBe(OTTAVA_FRETS);
-      expect(sortPlaces(q.reveal.markers!.map(({ string, fret }) => ({ string, fret })))).toEqual(sortPlaces(shown));
-      for (const p of shown.filter(p => p.fret > 12)) expect(q.explanation).toContain(`string ${p.string + 1}, fret ${p.fret}`);
+      // The neck after answering keeps frets 0–12 and has no first-position frame; the
+      // explanation names the places past fret 12 on string 2.
+      expect(q.reveal.frets).toBeUndefined();
+      expect(q.reveal.zone).toBeUndefined();
+      expect(sortPlaces(q.reveal.markers!.map(({ string, fret }) => ({ string, fret })))).toEqual(sortPlaces(answer.accepts));
+      // Past fret 12 only strings 1 and 2 are named (string 3 reaches C6 at fret 17, beyond this drill).
+      const higher = placesOf(playedKey, 17).filter(p => p.fret > 12 && p.string <= 1);
+      expect(higher.length).toBeGreaterThan(0);
+      for (const p of higher) {
+        expect(p.string).toBe(1);
+        expect(q.explanation).toContain(`string 2, fret ${p.fret}`);
+      }
     }
     expect(boardOf(pool.find(q => q.id === 'ottava-c/5')!).accepts).toEqual([{ string: 0, fret: 8 }]);
     expect(boardOf(pool.find(q => q.id === 'ottava-e/5')!).accepts).toEqual([{ string: 0, fret: 12 }]);
@@ -330,8 +336,18 @@ describe('high notes (notas-agudas)', () => {
       for (const p of answer.accepts) expect(writtenPitch(p)).toBe(vexKeyToMidi(key));
       expect(q.explanation).toContain("don't play an octave lower");
     }
-    expect(sortPlaces(boardOf(pool.find(q => q.id === 'clef8-e/4')!).accepts))
-      .toEqual([{ string: 3, fret: 2 }, { string: 4, fret: 7 }, { string: 5, fret: 12 }]);
+    expect(sortPlaces(boardOf(pool.find(q => q.id === 'clef8-c/5')!).accepts))
+      .toEqual([{ string: 1, fret: 1 }, { string: 2, fret: 5 }, { string: 3, fret: 10 }]);
+    // The playing an octave lower that the 8 invites is always possible on frets 0–12, and wrong.
+    for (const key of CLEF8_NOTES) expect(placesOf(key.replace(/\/(\d)$/, (_, o) => `/${Number(o) - 1}`)).length, key).toBeGreaterThan(0);
+  });
+
+  it('asks the plain, 8va and clef-8 notes in the same words, so the sign on the staff decides', () => {
+    for (const lang of ['pt', 'en'] as const) {
+      const high = createQuestionPool('notas-agudas', lang, 'letter');
+      const prompts = new Set(high.filter(q => /^(find|ottava|clef8)-/.test(q.id)).map(q => q.prompt));
+      expect(prompts.size).toBe(1);
+    }
   });
 
   it('places G5 in first position and C6–E6 on string 1 only, within frets 0–12', () => {
@@ -358,8 +374,8 @@ describe('module 5 wording', () => {
     expect(both.find(q => q.id === 'find-d/4')!.explanation).toContain('A mesma nota também está na 5ª corda, casa 5 ou na 6ª corda, casa 10, mas fora da primeira posição');
     expect(createQuestionPool('notas-graves', 'pt', 'letter').find(q => q.id === 'find-c/4')!.prompt)
       .toBe('Toque em qualquer lugar do braço que dê a nota escrita (casas 0 a 12).');
-    expect(createQuestionPool('notas-agudas', 'pt', 'letter').find(q => q.id === 'clef8-e/4')!.prompt)
-      .toBe('Esta nota está na clave de sol oitavada (com um 8 embaixo). Toque no braço onde você a toca (casas 0 a 12).');
+    expect(createQuestionPool('notas-agudas', 'pt', 'letter').find(q => q.id === 'clef8-c/5')!.prompt)
+      .toBe('Leia a pauta e toque em um lugar do braço que dê essa nota (casas 0 a 12).');
   });
 
   it('tells screen readers which note of a phrase is ringed and where it sits, without naming it', () => {

@@ -76,10 +76,10 @@ export function readingCopy(c: Copy) {
   /** A short marker label, e.g. "B♭" or "Si♭". */
   const marker = (p: FretPosition, vexKey: string, tone: MarkerTone = 'accent'): FretMarker =>
     ({ ...p, label: c.shortSpelled(parseVexKey(vexKey)), tone });
-  /** Every place of a written note on frets 0–12 (or up to `maxFret`), with the first position tinted. */
-  const placesBoard = (vexKey: string, tone: MarkerTone = 'accent', maxFret = NECK_FRETS): BoardView => ({
+  /** Every place of a written note on frets 0–12 (or up to `maxFret`), with first position marked unless `zone` is false. */
+  const placesBoard = (vexKey: string, tone: MarkerTone = 'accent', maxFret = NECK_FRETS, zone = true): BoardView => ({
     markers: fretsForVexKey(vexKey, maxFret).map(p => marker(p, vexKey, tone)),
-    stringLabels: 'name', showFretNumbers: true, zone: FIRST_POSITION,
+    stringLabels: 'name', showFretNumbers: true, ...(zone ? { zone: FIRST_POSITION } : {}),
     ...(maxFret > NECK_FRETS ? { frets: maxFret } : {}),
   });
   const list = (items: string[]) => (items.length < 2 ? items.join('')

@@ -368,8 +368,9 @@ export function contrastPairs(p: Palette, appearance: Appearance): ContrastPair[
     ...roles('bg', 'surface', 'surface-hover'), 'lane over bg': lane('bg'), 'lane over surface': lane('surface'),
     'zone over bg': zone('bg'), 'zone over surface': zone('surface'),
   }, graphic);
-  // Strings cross the tinted hand position.
+  // Strings cross the tinted hand position, and its dashed edge is drawn in the accent.
   on('muted', { 'zone over bg': zone('bg'), 'zone over surface': zone('surface') }, graphic);
+  on('accent', { 'zone over bg': zone('bg'), 'zone over surface': zone('surface') }, graphic);
   // A hovered position tints everything under it, the fret included.
   for (const [name, bg] of Object.entries({
     bg: p.bg, surface: p.surface, 'lane over bg': lane('bg'), 'lane over surface': lane('surface'),

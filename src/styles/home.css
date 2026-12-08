@@ -1,8 +1,8 @@
 /* Home (REDESIGN.md 7.1): the next topic, then the course as a grid of module
    cards. One column below 1000 px, two up to 1599 px, three from 1600 px.
    With two columns, a last card that would sit alone in its row (Module 5)
-   spans both and lays its topics out in two columns; with three, Module 1
-   spans two rows, so five cards fill the grid. */
+   spans both and lays its topics out in two columns; with three and five
+   cards, Module 1 spans two rows. */
 .home-main { gap: var(--s4); }
 @media (min-width: 1000px) {
   .home-main { max-width: none; padding-bottom: var(--s5); }
@@ -36,10 +36,13 @@
   .home-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-mod:last-child:nth-child(odd) { grid-column: span 2; container-name: home-mod home-wide; }
 }
-/* Three columns: Module 1, the longest, spans two rows beside 2 and 3 over 4 and 5. */
+/* Three columns. With five cards, Module 1, the longest, spans two rows beside
+   2 and 3 over 4 and 5, and stretches to the grid's foot; with another count, a
+   last card that would sit alone spans two columns. */
 @media (min-width: 1600px) {
   .home-modules { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .home-mod:first-child { grid-row: span 2; }
+  .home-mod:first-child:nth-last-child(5) { grid-row: span 2; align-self: stretch; }
+  .home-mod:last-child:nth-child(3n + 2):not(:nth-child(5)) { grid-column: span 2; container-name: home-mod home-wide; }
 }
 
 /* Module card: label, title and ring; a thin bar; review or a note; topics. */
@@ -105,8 +108,8 @@
   .home-upcoming, .home-coming { grid-column: 1 / -1; }
 }
 /* Any card wide enough: upcoming topics in up to three columns of at least
-   220 px, read top to bottom, with a dashed rule beside each. */
-@container home-mod (min-width: 520px) {
-  .home-coming { display: block; columns: 3 220px; column-gap: var(--s5); column-rule: 2px dashed var(--line-strong); }
+   200 px, read top to bottom, with a dashed rule beside each. */
+@container home-mod (min-width: 430px) {
+  .home-coming { display: block; columns: 3 200px; column-gap: var(--s5); column-rule: 2px dashed var(--line-strong); }
   .home-coming li { break-inside: avoid; padding-bottom: 8px; }
 }

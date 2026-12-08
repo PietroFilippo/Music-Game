@@ -71,7 +71,10 @@ describe('Staff drawn with VexFlow', () => {
     expect(paths(clef8)).toBe(paths(plain) + 1);
     const clefGlyphs = clef8.querySelectorAll('.vf-clef path');
     expect(clefGlyphs).toHaveLength(2);
-    expect(start(clefGlyphs[1])[1]).toBeGreaterThan(bottomLine(clef8));
+    // Every point of the 8's outline (M, L, C and Q take x y pairs) lies below the bottom line.
+    const numbers = clefGlyphs[1].getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number);
+    const ys = numbers.filter((_, i) => i % 2 === 1);
+    expect(Math.min(...ys)).toBeGreaterThan(bottomLine(clef8));
     const noteY = (c: HTMLElement) => c.querySelector('.vf-stavenote path')!.getAttribute('d')!.match(/M[\d.]+ ([\d.]+)/)![1];
     expect(noteY(clef8)).toBe(noteY(plain));
   });
@@ -118,6 +121,6 @@ describe('MeasureNotation drawn with VexFlow', () => {
     const loco = [...container.querySelectorAll('svg text')].find(t => t.textContent === 'loco')!;
     const locoX = Number(loco.getAttribute('x'));
     expect(locoX).toBeGreaterThan(hooks[0][0]);
-    expect(Math.abs(locoX - heads[3])).toBeLessThan(20);
+    expect(locoX).toBeLessThanOrEqual(heads[3]);
   });
 });

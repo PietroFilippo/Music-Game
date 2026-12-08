@@ -186,10 +186,11 @@ export function Fretboard({
         style={{ width: '100%', maxWidth: width === WIDTH ? 'var(--neck-max)' : width, height: 'auto' }}
       >
         {zoneBox && (
-          <rect x={zoneBox.x + 1} y={PAD_T - stringGap / 2 + 2} width={zoneBox.width - 2} height={boardH + stringGap - 4}
+          // The tint is kept faint for the frets' contrast; the dashed accent edge, inset off
+          // the fret wires, makes the zone plain (palette.ts tests the accent on the tint).
+          <rect x={zoneBox.x + 4} y={PAD_T - stringGap / 2 + 2} width={zoneBox.width - 8} height={boardH + stringGap - 4}
             rx={6} fill="var(--accent)" fillOpacity={ALPHA.zone} pointerEvents="none"
-            // The tint is kept faint for the frets' contrast; the dashed edge makes the zone plain.
-            stroke="var(--accent)" strokeOpacity={0.6} strokeWidth={1.5} strokeDasharray="5 4" />
+            stroke="var(--accent)" strokeWidth={1.5} strokeDasharray="5 4" />
         )}
         {highlightStrings.map(s => (
           <rect key={'lane' + s} x={labelW} y={y(s) - stringGap * 0.42} width={width - PAD_R - labelW + 4}
