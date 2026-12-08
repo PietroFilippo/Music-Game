@@ -17,8 +17,11 @@ vi.mock('../../components/Staff', () => ({
 }));
 vi.mock('../../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
 vi.mock('../../components/MeasureNotation', () => ({
-  MeasureNotation: ({ label, tab = true, highlightIndex }: { label: string; tab?: boolean; highlightIndex?: number }) =>
-    <div role="img" aria-label={label}>{`Measure ${tab ? 'with tab' : 'staff only'}, ringed ${highlightIndex}`}</div>,
+  MeasureNotation: ({ label, tab = true, highlightIndex, counts, placeholder }: {
+    label: string; tab?: boolean; highlightIndex?: number; counts?: boolean; placeholder?: number;
+  }) => <div role="img" aria-label={label}>
+    {`Measure ${tab ? 'with tab' : 'staff only'}, ringed ${highlightIndex}${counts ? ', with counts' : ''}${placeholder === undefined ? '' : `, box ${placeholder}`}`}
+  </div>,
 }));
 const playNotes = vi.fn();
 const playTimed = vi.fn();
@@ -40,9 +43,9 @@ function answerCorrectly(question: FretboardQuestion) {
 
 const continueQuiz = () => fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
-function startGame(id: ModuleFiveId, random = 0.37) {
+function startGame(id: ModuleFiveId, random = 0.37, settings: object = {}) {
   vi.spyOn(Math, 'random').mockReturnValue(random);
-  localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter', advanceMode: 'manual' }));
+  localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter', advanceMode: 'manual', ...settings }));
   const deck = createQuestionDeck(id, 'en', 'letter');
   render(<StrictMode><SettingsProvider><ModuleFiveGame id={id} onExit={() => {}} /></SettingsProvider></StrictMode>);
   return deck;
@@ -126,5 +129,46 @@ describe('module 5 games', () => {
     playUntil(deck, q => q === question);
     const key = question.id.slice(question.id.indexOf('-') + 1);
     expect(screen.getByRole('img', { name: describeStaffNote(key, 'en') }).textContent).toBe(`Staff ${key}`);
+  });
+
+  it('asks a rest question on the measure alone, with more time, then shows its counts instead of a neck', () => {
+    const deck = startGame('pausas', 0.37, { difficulty: 'easy' });
+    const question = playUntil(deck, q => q.id.startsWith('count-'));
+    if (question.answer.kind !== 'choice' || question.answer.visual.kind !== 'rhythm') throw new Error('expected a rhythm question');
+    // Reading four count lines gets twice the easy 15 s.
+    expect(screen.getByRole('timer').getAttribute('aria-label')).toBe('30 seconds left');
+    expect(screen.getByRole('img', { name: question.answer.visual.label }).textContent).toBe('Measure staff only, ringed undefined');
+    expect(document.querySelectorAll('svg.fretboard')).toHaveLength(0);
+    answerCorrectly(question);
+    // No neck after answering either: the measure again, with its counts.
+    expect(document.querySelectorAll('svg.fretboard')).toHaveLength(0);
+    expect(screen.queryByText('Tab and staff')).toBeNull();
+    const feedback = question.feedbackVisual!;
+    if (feedback.kind !== 'rhythm') throw new Error('expected a rhythm feedback');
+    expect(screen.getByRole('img', { name: feedback.label }).textContent).toBe('Measure staff only, ringed undefined, with counts');
+    expect(feedback.label).toContain(`Counts written below: ${question.answer.correct}.`);
+    // Listen plays it in rhythm at 80 quarter notes a minute, clicking every beat.
+    playTimed.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
+    const [notes, clicks] = playTimed.mock.calls[0] as [{ midi: number; start: number; length: number }[], { start: number }[]];
+    expect(notes.map(n => n.midi)).toEqual(question.sound!.notes);
+    expect(notes.map(n => n.start)).toEqual(question.sound!.rhythm!.notes.map(t => t.start * 0.75));
+    expect(clicks.map(c => c.start)).toEqual(Array.from({ length: clicks.length }, (_, i) => i * 0.75));
+  });
+
+  it('boxes the missing rest, then draws the rest ringed in the feedback', () => {
+    const deck = startGame('pausas');
+    const question = playUntil(deck, q => q.id.startsWith('complete-'));
+    const { answer } = question;
+    if (answer.kind !== 'choice' || answer.visual.kind !== 'rhythm') throw new Error('expected a rhythm question');
+    const box = answer.visual.placeholder!;
+    expect(screen.getByRole('img', { name: answer.visual.label }).textContent).toBe(`Measure staff only, ringed undefined, box ${box}`);
+    expect(answer.visual.label).toContain('a dashed box with a question mark');
+    const wrong = answer.choices.find(c => c.value !== answer.correct)!;
+    fireEvent.click(screen.getByRole('button', { name: wrong.label }));
+    expect(screen.getByRole('status').textContent).toContain('Let’s review');
+    expect(screen.getByRole('status').textContent).toContain(answer.choices.find(c => c.value === answer.correct)!.label);
+    expect(screen.getByRole('img', { name: question.feedbackVisual!.kind === 'rhythm' ? question.feedbackVisual!.label : '' }).textContent)
+      .toBe(`Measure staff only, ringed ${box}, with counts`);
   });
 });

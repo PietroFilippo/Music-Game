@@ -32,11 +32,11 @@ export const COURSE_MODULES: readonly CourseModule[] = [
     id: 'sevenths', number: 4, games: ['tetrades', 'tetrades-formacoes', 'arpejos-tetrades', 'tetrades-aplicacao'],
     topicKeys: [],
   },
-  // Reading on the guitar (docs/ROADMAP.md, Module 5). Topic 9 ships with the
-  // first phase; later phases insert topics 3–8 before it and add topic 10.
+  // Reading on the guitar (docs/ROADMAP.md, Module 5). Topic 9 shipped with
+  // the first phase; later topics 3–8 go before it, and topic 10 after it.
   {
-    id: 'reading', number: 5, games: ['notas-graves', 'primeira-posicao', 'notas-agudas'],
-    topicKeys: ['rests', 'eighths', 'dots-ties', 'time-signatures', 'key-signatures', 'measure-accidentals', 'fifth-position'],
+    id: 'reading', number: 5, games: ['notas-graves', 'primeira-posicao', 'pausas', 'notas-agudas'],
+    topicKeys: ['eighths', 'dots-ties', 'time-signatures', 'key-signatures', 'measure-accidentals', 'fifth-position'],
   },
 ];
 

@@ -1,4 +1,5 @@
 import { Accidental, Formatter, Renderer, Stave, StaveNote, TabStave, Voice } from 'vexflow/bravura';
+import { isRest, type Measure, type RhythmLine } from '../music/timing';
 
 // Notation is drawn in the app's own colours instead of on a paper card
 // (docs/design/REDESIGN.md, section 10): lines a step quieter than the
@@ -188,4 +189,50 @@ export function drawStrings(ctx: DrawingContext, stave: TabStave, names: readonl
     ctx.fillText(names[s], x1 - 9 - ctx.measureText(names[s]).width, y + 3.5);
     ctx.restore();
   }
+}
+
+// Lines of measures (MeasureNotation's line mode) ------------------------------
+
+/** The height of a measure drawn with its tab. */
+export const STAFF_AND_TAB_HEIGHT = 310;
+/** Phones draw each measure of a line on its own line, this wide. */
+const PHONE_WIDTH = 320;
+/** The room the counts take under the staff. */
+export const COUNT_ROOM = 30;
+/** Room for the clef, and for the time signature on the first line, at the start of a line. */
+export const CLEF_ROOM = 45;
+export const SIGNATURE_ROOM = 30;
+
+const hasTab = (line: RhythmLine, tab: boolean) => tab && line.measures.flat().every(e => isRest(e) || !!e.position);
+
+/** How wide each measure's notes are drawn when the measures share a line. */
+export function contentWidth(measure: Measure, pickup: boolean) {
+  if (pickup) return 50 + 45 * measure.length;
+  return Math.min(420, 260 + 30 * Math.max(0, measure.length - 4));
+}
+
+export interface LineLayout {
+  width: number;
+  height: number;
+  /** The measures on each line of the drawing. */
+  systems: number[][];
+  /** Whether tab is drawn: asked for, and every note has a place on the neck. */
+  tab: boolean;
+}
+
+/**
+ * The size of a line's drawing: one measure per line on phones, or all side
+ * by side (one measure alone keeps the single measure's 500 units).
+ */
+export function lineLayout(line: RhythmLine, { narrow = false, tab = true, counts = false, width }: {
+  narrow?: boolean; tab?: boolean; counts?: boolean; width?: number;
+} = {}): LineLayout {
+  const withTab = hasTab(line, tab);
+  const band = (withTab ? STAFF_AND_TAB_HEIGHT : STAFF_ONLY_HEIGHT) + (counts ? COUNT_ROOM : 0);
+  const indices = line.measures.map((_, m) => m);
+  if (narrow) return { width: PHONE_WIDTH, height: band * indices.length, systems: indices.map(m => [m]), tab: withTab };
+  const left = withTab ? STRING_NAMES_WIDTH : 10;
+  const natural = line.measures.length === 1 && !line.pickup ? 500
+    : left + CLEF_ROOM + SIGNATURE_ROOM + line.measures.reduce((sum, m, i) => sum + contentWidth(m, !!line.pickup && i === 0), 0) + 10;
+  return { width: width ?? natural, height: band, systems: [indices], tab: withTab };
 }

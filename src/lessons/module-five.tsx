@@ -13,11 +13,14 @@ import { FIRST_POSITION_NOTES, phraseNotes } from '../games/module-five/first-po
 import { HIGH_NATURALS } from '../games/module-five/high-notes';
 import { LOW_NATURALS } from '../games/module-five/low-notes';
 import type { ModuleFiveId } from '../games/module-five/questions';
+import { restLine, restSound } from '../games/module-five/rests';
 import { measureSound } from '../games/module-two/reading';
 import { useI18n } from '../hooks/useI18n';
 import { GUITAR_WRITTEN_OFFSET, soundingMidi, vexKeyToMidi, type FretPosition } from '../music/guitar';
 import type { LetterNote } from '../music/notes';
-import { describeStaffNote } from '../music/staff-place';
+import { valueName } from '../music/rhythm';
+import { describeLine, describeStaffNote } from '../music/staff-place';
+import { countLine, type Duration, type RhythmLine } from '../music/timing';
 import { useSettings } from '../SettingsContext';
 import type { LessonProps } from './index';
 
@@ -100,6 +103,28 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
       {items.map(({ caption, node }) => <figure key={caption}>{node}<figcaption>{caption}</figcaption></figure>)}
     </div>
   );
+
+  // Topic 3: rests. Every line is 4/4 in first position; Listen plays it in rhythm with a click on each beat.
+  const counted = (line: RhythmLine) => countLine(line, lang);
+  const rhythm = (line: RhythmLine, { counts = true, width }: { counts?: boolean; width?: number } = {}) => (
+    <MeasureNotation line={line} tab={false} counts={counts} width={width}
+      label={`${describeLine(line, lang)}${counts ? ` ${text('Contagem escrita embaixo', 'Counts written below')}: ${counted(line)}.` : ''}`} />
+  );
+  const restName = (duration: Duration) => valueName({ duration, rest: true }, lang);
+  const firstLine = restLine('q qr h', ['c/4', 'e/4']);
+  const restChart = (['w', 'h', 'q', '8'] as const).map((duration, i) => ({
+    vexKey: duration === 'w' ? 'd/5' : 'b/4',
+    duration: `${duration}r`,
+    label: `${text(['Semibreve', 'Mínima', 'Semínima', 'Colcheia'][i], ['Whole', 'Half', 'Quarter', 'Eighth'][i])} · ${['4', '2', '1', '½'][i]}`,
+  }));
+  const acrossMiddle = restLine('q hr q', ['e/4', 'g/4']);
+  const twoQuarters = restLine('q qr qr q', ['e/4', 'g/4']);
+  const countingLine = restLine('qr q h | q 8 8r hr', ['d/4', 'f/4', 'a/4', 'g/4']);
+  const stopLine = restLine('q qr q qr', ['c/4', 'g/4']);
+  const [fretted] = firstPositionOf('c/4');
+  const [open] = firstPositionOf('g/4');
+  const exercise = restLine('q qr h | 8 8r q hr', ['c/4', 'e/4', 'g/4', 'e/4']);
+  const exerciseKeys = ['c/4', 'e/4', 'g/4', 'e/4'];
 
   const lessons: Record<ModuleFiveId, LessonStep[]> = {
     'notas-graves': [
@@ -188,6 +213,49 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
         <>
           <Fretboard frets={5} stringLabels="name" showFretNumbers zone={FIRST_POSITION} markers={cMajor.map(key => firstAt(key))} />
           {listen({ notes: sounding(cMajor), spacing: 0.4 })}
+        </>),
+    ],
+    pausas: [
+      step('O que é uma pausa', 'What a rest is',
+        `Uma pausa é um silêncio com duração: ocupa tempos do compasso como uma nota, só que sem som. Ela é contada igual a uma nota. Neste compasso, a semínima soa no tempo 1, a ${restName('q')} deixa o tempo 2 em silêncio e a mínima soa nos tempos 3 e 4. Ouvir toca o compasso no ritmo, com um clique suave em cada tempo, inclusive nos tempos em silêncio.`,
+        `A rest is silence with a length: it takes beats of the measure just like a note, only without sound, and it is counted like a note. In this measure the quarter note sounds on beat 1, the ${restName('q')} keeps beat 2 silent, and the half note sounds on beats 3 and 4. Listen plays the measure in rhythm, with a soft click on every beat, the silent ones too.`,
+        <>
+          {rhythm(firstLine)}
+          {listen(restSound(firstLine))}
+        </>),
+      step('As quatro pausas', 'The four rests',
+        `Cada figura tem a sua pausa, com o mesmo valor. Em 4/4: a ${restName('w')} vale 4 tempos; a ${restName('h')}, 2; a ${restName('q')}, 1; e a ${restName('8')}, meio tempo. As duas primeiras são pequenos blocos: a de semibreve fica pendurada na 4ª linha, e a de mínima, sentada sobre a 3ª. Para lembrar: a semibreve vale mais, pesa mais e fica pendurada; a mínima vale a metade e senta na linha como um chapéu. A ${restName('w')} também marca um compasso inteiro de silêncio, em qualquer fórmula de compasso, mesmo quando ele não tem 4 tempos.`,
+        `Each value has its own rest, worth the same. In 4/4 the ${restName('w')} lasts 4 beats; the ${restName('h')}, 2; the ${restName('q')}, 1; and the ${restName('8')}, half a beat. The first two are small blocks: the whole rest hangs from the 4th line, and the half rest sits on the 3rd. To remember: the whole rest is worth more, so it is heavier and hangs; the half rest is worth half, so it sits on the line like a hat. The ${restName('w')} also marks a whole measure of silence in any time signature, even when the measure does not have 4 beats.`,
+        <StaffDiagram clef="treble" width={480} height={165} notes={restChart} />),
+      step('As pausas seguem os tempos', 'Rests follow the beats',
+        `As pausas são escritas de modo que os tempos fiquem à vista. Em 4/4, o meio do compasso, entre o tempo 2 e o 3, precisa aparecer: um silêncio nos tempos 2 e 3 se escreve com duas pausas de semínima, e não com uma ${restName('h')} atravessando o meio. Nos tempos 1 e 2, ou 3 e 4, use uma só ${restName('h')}. E um compasso inteiro de silêncio leva uma só ${restName('w')}. A contagem é a mesma; a escrita certa deixa você ver onde cada tempo começa.`,
+        `Rests are written so the beats stay in sight. In 4/4 the middle of the measure, between beats 2 and 3, must show: silence on beats 2 and 3 is written as two quarter rests, not as one ${restName('h')} across the middle. On beats 1 and 2, or 3 and 4, use a single ${restName('h')}. And a whole measure of silence takes a single ${restName('w')}. The count is the same; the right spelling lets you see where each beat begins.`,
+        pair([
+          { caption: text('Evite', 'Avoid'), node: rhythm(acrossMiddle, { width: 300 }) },
+          { caption: text('Escreva assim', 'Write it like this'), node: rhythm(twoQuarters, { width: 300 }) },
+        ])),
+      step('Conte as pausas', 'Count through the rests',
+        `Conte em voz alta todos os tempos, também os das pausas. Aqui a contagem escreve entre parênteses os tempos em silêncio: “${counted(countingLine)}”. Diga esses tempos baixinho, ou só na cabeça, mas sem pular nenhum: assim a nota seguinte entra no tempo certo. A ${restName('8')} dura meio tempo, o “e” depois do número: “2 (e)”. Em Ouvir, o primeiro tempo de cada compasso clica um pouco mais alto.`,
+        `Count every beat out loud, the rests’ beats too. Here the count writes the silent beats in parentheses: “${counted(countingLine)}”. Say those beats quietly, or just in your head, but never skip one: that way the next note comes in on time. The ${restName('8')} lasts half a beat, the “&” after the number: “2 (&)”. In Listen, the first beat of each measure clicks a little louder.`,
+        <>
+          {rhythm(countingLine)}
+          {listen(restSound(countingLine))}
+        </>),
+      step('Na guitarra, a pausa é parar o som', 'On the guitar, a rest means stopping the sound',
+        `A corda continua soando depois de tocada; a pausa só acontece se você parar o som. Numa nota presa, como ${n('c/4')} (${where(fretted)}), alivie a pressão do dedo sem tirá-lo da corda: ela para de vibrar e o dedo continua no lugar para a próxima nota. Numa corda solta, como ${n('g/4')} (${where(open)}), encoste nela um dedo livre da mão que pressiona as cordas, ou a lateral da mão que palheta. Pare o som bem no tempo da pausa, nem antes nem depois.`,
+        `A string keeps ringing after you pick it; a rest only happens if you stop the sound. On a fretted note, such as ${n('c/4')} (${where(fretted)}), ease the finger’s pressure without lifting it off the string: the string stops, and the finger stays in place for the next note. On an open string, such as ${n('g/4')} (${where(open)}), touch it with a free finger of your fretting hand, or with the side of your picking hand. Stop the sound right on the rest’s beat, not before or after.`,
+        <>
+          {rhythm(stopLine)}
+          <Fretboard frets={5} stringLabels="name" showFretNumbers zone={FIRST_POSITION} markers={[at(fretted, 'c/4'), at(open, 'g/4')]} />
+          {listen(restSound(stopLine))}
+        </>),
+      step('No seu instrumento', 'On your guitar',
+        `Leia esta linha de dois compassos na primeira posição: ${route(exerciseKeys)}. Conte “1, 2, 3, 4” antes de começar e mantenha a contagem até o fim: ${counted(exercise)}. Pare o som em cada pausa, como no passo anterior. Toque três vezes, depois use Ouvir para conferir o ritmo; o clique marca cada tempo.`,
+        `Read this two-measure line in first position: ${route(exerciseKeys)}. Count “1, 2, 3, 4” before you start and keep counting to the end: ${counted(exercise)}. Stop the sound at each rest, as in the previous step. Play it three times, then use Listen to check the rhythm; the click marks every beat.`,
+        <>
+          {rhythm(exercise, { counts: false })}
+          <Fretboard frets={5} stringLabels="name" showFretNumbers zone={FIRST_POSITION} markers={[...new Set(exerciseKeys)].map(key => firstAt(key))} />
+          {listen(restSound(exercise))}
         </>),
     ],
     'notas-agudas': [

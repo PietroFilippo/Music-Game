@@ -110,6 +110,7 @@ describe('module 5 question banks', () => {
     expect(counts).toEqual({
       'notas-graves': [7, 11, 16],
       'primeira-posicao': [29, 28, 72],
+      pausas: [20, 14, 20, 16],
       'notas-agudas': [6, 8, 5, 6],
     });
   });

@@ -5,11 +5,12 @@ import { octaveShift } from './common';
 import { firstPositionQuestions } from './first-position';
 import { highNoteQuestions } from './high-notes';
 import { lowNoteQuestions } from './low-notes';
+import { restQuestions, restSubject } from './rests';
 
 export { NECK_FRETS } from '../fretboard/model';
 
-/** Module 5's built topics, in course order; later phases insert topics 3–8 before notas-agudas. */
-export const MODULE_FIVE_IDS = ['notas-graves', 'primeira-posicao', 'notas-agudas'] as const;
+/** Module 5's built topics, in course order; later phases insert topics 4–8 before notas-agudas. */
+export const MODULE_FIVE_IDS = ['notas-graves', 'primeira-posicao', 'pausas', 'notas-agudas'] as const;
 export type ModuleFiveId = typeof MODULE_FIVE_IDS[number];
 
 // Question groups, one per question type.
@@ -18,6 +19,7 @@ export function createQuestionGroups(id: ModuleFiveId, language: Language, notat
   switch (id) {
     case 'notas-graves': return lowNoteQuestions(copy);
     case 'primeira-posicao': return firstPositionQuestions(copy);
+    case 'pausas': return restQuestions(copy);
     case 'notas-agudas': return highNoteQuestions(copy);
   }
 }
@@ -39,9 +41,11 @@ export function questionSubject(questionId: string): string {
 }
 
 // First Position asks a note's place and its finger, and rings every note of a
-// phrase, so its decks keep one question per note and per phrase. The other
-// topics' small groups share their few notes, so there it would unbalance decks.
+// phrase, so its decks keep one question per note and per phrase; Rests shows
+// each line once. The other topics' small groups share their few notes, so
+// there it would unbalance decks.
 export function createQuestionDeck(id: ModuleFiveId, language: Language, notation: Notation): FretboardQuestion[] {
-  const subject = id === 'primeira-posicao' ? (q: FretboardQuestion) => questionSubject(q.id) : undefined;
+  const subject = id === 'primeira-posicao' ? (q: FretboardQuestion) => questionSubject(q.id)
+    : id === 'pausas' ? (q: FretboardQuestion) => restSubject(q.id) : undefined;
   return balancedDeck(createQuestionGroups(id, language, notation), ROUNDS, subject);
 }

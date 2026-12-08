@@ -10,8 +10,9 @@ import {
   countMarks, isMeasureRest, isRest, METERS, placeEvents, type NoteEvent, type RhythmEvent, type RhythmLine,
 } from '../music/timing';
 import {
-  drawHalo, drawLoco, drawOttava, drawStrings, fitDrawing, hideTabLines, INK, inkNote, READOUT_FONT, STAFF_ONLY_HEIGHT,
-  startDrawing, STRING_NAMES_WIDTH, styleStave, TAB_FONT, type DrawingContext,
+  CLEF_ROOM, contentWidth, drawHalo, drawLoco, drawOttava, drawStrings, fitDrawing, hideTabLines, INK, inkNote, lineLayout,
+  READOUT_FONT, SIGNATURE_ROOM, STAFF_AND_TAB_HEIGHT, STAFF_ONLY_HEIGHT, startDrawing, STRING_NAMES_WIDTH, styleStave, TAB_FONT,
+  type DrawingContext,
 } from './notation';
 import { useStringNames } from './useStringNames';
 import { usePaletteVersion } from '../theme/useTheme';
@@ -59,7 +60,7 @@ export function MeasureNotation(props: Props) {
   return props.line ? <LineNotation {...props} /> : <SingleMeasure {...props} />;
 }
 
-const HEIGHT = 310;
+const HEIGHT = STAFF_AND_TAB_HEIGHT;
 
 /** A complete 4/4 measure, with matching rhythmic tab below written guitar notation. */
 function SingleMeasure({ notes, label, highlightIndex, tab: withTab = true, ottava }: SingleMeasureProps) {
@@ -131,46 +132,9 @@ function SingleMeasure({ notes, label, highlightIndex, tab: withTab = true, otta
 // ---------------------------------------------------------------------------
 // Lines of measures (Module 5's rhythm topics).
 
-/** Phones draw each measure on its own line, this wide. */
-const PHONE_WIDTH = 320;
-/** The room the counts take under the staff. */
-export const COUNT_ROOM = 30;
 // The staff of each line starts this far down its band, as in the single measure.
 const STAFF_Y = 25;
 const TAB_Y = 180;
-// Room for the clef (and the time signature on the first line) at the start of a line.
-const CLEF_ROOM = 45;
-const SIGNATURE_ROOM = 30;
-
-const hasTab = (line: RhythmLine, tab: boolean) => tab && line.measures.flat().every(e => isRest(e) || !!e.position);
-
-/** How wide each measure's notes are drawn when the measures share a line. */
-function contentWidth(measure: RhythmEvent[], pickup: boolean) {
-  if (pickup) return 50 + 45 * measure.length;
-  return Math.min(420, 260 + 30 * Math.max(0, measure.length - 4));
-}
-
-export interface LineLayout {
-  width: number;
-  height: number;
-  /** The measures on each line of the drawing. */
-  systems: number[][];
-  tab: boolean;
-}
-
-/** The size of a line's drawing: one measure per line on phones, or all side by side. */
-export function lineLayout(line: RhythmLine, { narrow = false, tab = true, counts = false, width }: {
-  narrow?: boolean; tab?: boolean; counts?: boolean; width?: number;
-} = {}): LineLayout {
-  const withTab = hasTab(line, tab);
-  const band = (withTab ? HEIGHT : STAFF_ONLY_HEIGHT) + (counts ? COUNT_ROOM : 0);
-  const indices = line.measures.map((_, m) => m);
-  if (narrow) return { width: PHONE_WIDTH, height: band * indices.length, systems: indices.map(m => [m]), tab: withTab };
-  const left = withTab ? STRING_NAMES_WIDTH : 10;
-  const natural = line.measures.length === 1 && !line.pickup ? 500
-    : left + CLEF_ROOM + SIGNATURE_ROOM + line.measures.reduce((sum, m, i) => sum + contentWidth(m, !!line.pickup && i === 0), 0) + 10;
-  return { width: width ?? natural, height: band, systems: [indices], tab: withTab };
-}
 
 const durationCode = (event: RhythmEvent) => `${event.duration}${event.dot ? 'd' : ''}`;
 // A whole rest hangs from the 4th line; the others sit on or around the middle line.

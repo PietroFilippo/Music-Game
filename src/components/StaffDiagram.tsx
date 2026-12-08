@@ -7,6 +7,8 @@ export interface DiagramNote {
   vexKey: string;
   label?: string;
   highlight?: boolean;
+  /** A VexFlow duration such as "q" or "hr" (a half rest); a whole note by default. */
+  duration?: string;
 }
 
 interface Props {
@@ -45,7 +47,7 @@ export function StaffDiagram({
     styleStave(stave).setContext(ctx).draw();
 
     const positionClef = clef === 'none' ? 'treble' : clef;
-    const staveNotes = items.map(n => inkNote(positionClef, n.vexKey, n.highlight));
+    const staveNotes = items.map(n => inkNote(positionClef, n.vexKey, n.highlight, n.duration));
     if (staveNotes.length > 0) drawNotes(ctx, stave, staveNotes, items.map(n => !!n.highlight));
 
     // Line and space numbers are smaller than the 10-unit gap between lines,
