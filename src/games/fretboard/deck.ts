@@ -9,6 +9,14 @@ export const ROUNDS = 10;
  */
 export function balancedDeck<T>(groups: T[][], rounds = ROUNDS, subject?: (question: T) => string): T[] {
   const shuffled = shuffle(groups).map(group => shuffle(group));
+  if (!subject) {
+    // Unchanged from before subjects existed, so existing decks are drawn exactly as they were.
+    const longest = Math.max(...shuffled.map(group => group.length));
+    const interleaved = Array.from({ length: longest }, (_, i) => shuffled.map(group => group[i]))
+      .flat()
+      .filter((q): q is T => q !== undefined);
+    return shuffle(interleaved.slice(0, rounds));
+  }
   const next = shuffled.map(() => 0);
   const used = new Set<string>();
   const picked: T[] = [];
@@ -17,9 +25,10 @@ export function balancedDeck<T>(groups: T[][], rounds = ROUNDS, subject?: (quest
     shuffled.forEach((group, g) => {
       while (picked.length < rounds && next[g] < group.length) {
         const question = group[next[g]++];
-        const key = subject?.(question);
-        if (key !== undefined && used.has(key)) continue;
-        if (key !== undefined) used.add(key);
+        if (question === undefined) continue;
+        const key = subject(question);
+        if (used.has(key)) continue;
+        used.add(key);
         picked.push(question);
         progressed = true;
         return;

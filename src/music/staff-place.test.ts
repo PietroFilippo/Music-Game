@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LANGUAGES } from '../types';
 import { spell } from './notes';
-import { describeRingedNote, describeStaffNote, placeWithAccidental, staffPlace, staffStep } from './staff-place';
+import { describeFigure, describeRingedNote, describeStaffNote, placeWithAccidental, staffPlace, staffStep } from './staff-place';
 
 // Every written note from E3 to E6, natural or spelled with a sharp and with a flat.
 const KEYS = [...new Set(Array.from({ length: 88 - 52 + 1 }, (_, i) => 52 + i).flatMap(midi =>
@@ -70,5 +70,22 @@ describe('staff descriptions for screen readers', () => {
     expect(describeStaffNote('e/4', 'pt', { clef: 'treble8' })).toBe('Pauta na clave de sol oitavada, com um 8 embaixo: uma nota na 1ª linha, contando de baixo.');
     expect(describeStaffNote('d/5', 'pt', { ottava: true })).toBe('Pauta na clave de sol: uma nota na 4ª linha, contando de baixo, sob um colchete de 8va.');
     expect(describeRingedNote('f#/4', 1, 'en')).toBe('note 2 is ringed, in the 1st space from the bottom, with a sharp');
+  });
+
+  it('tells double accidentals apart from naturals, as the staff draws them', () => {
+    expect(describeStaffNote('d##/4', 'en')).toBe('Treble staff: one note in the space just below the staff, with a double sharp.');
+    expect(describeStaffNote('ebb/4', 'pt')).toBe('Pauta na clave de sol: uma nota na 1ª linha, contando de baixo, com dobrado bemol.');
+    expect(describeStaffNote('d##/4', 'en')).not.toBe(describeStaffNote('d/4', 'en'));
+  });
+
+  it('describes how a rhythm figure is drawn without saying how long it lasts', () => {
+    const LENGTHS = /beat|tempo|whole|half|quarter|eighth|semibreve|mínima|semínima|colcheia/i;
+    for (const language of ['pt', 'en'] as const) {
+      const figures = (['w', 'h', 'q', '8'] as const).map(d => describeFigure(d, language));
+      figures.push(describeFigure('8', language, true));
+      for (const figure of figures) expect(figure).not.toMatch(LENGTHS);
+      expect(new Set(figures).size).toBe(5);
+    }
+    expect(describeFigure('q', 'en')).toBe('a filled notehead with a stem');
   });
 });

@@ -22,6 +22,31 @@ export const CLEF8_NOTES = ['e/4', 'f/4', 'g/4', 'a/4', 'b/4', 'c/5', 'd/5', 'e/
  */
 export const OTTAVA_FRETS = 17;
 
+/**
+ * Each 8va question's answer string and its wrong choices, as [written note,
+ * string]; the frets come from guitar.ts. The wrong notes are the misreadings:
+ * playing it as written (ignoring the 8va), a line or a space off, or the
+ * accidental ignored. Their strings are chosen so that no pattern in the
+ * labels gives the answer away: across the five questions the answer is never
+ * the highest or lowest fret or pitch, nor the lower or higher fret on the
+ * string named most often, and it moves between strings 1 and 2 and between
+ * the 2nd-lowest and 2nd-highest fret. There is always a choice above it.
+ */
+export const OTTAVA_CHOICES: Record<string, { answer: number; wrong: [string, number][] }> = {
+  'c/5': { answer: 0, wrong: [['c/5', 1], ['a/5', 1], ['d/6', 0]] },
+  'c#/5': { answer: 1, wrong: [['c#/5', 1], ['d/6', 1], ['e/6', 0]] },
+  'd/5': { answer: 0, wrong: [['d/5', 1], ['e/6', 1], ['f/6', 0]] },
+  'eb/5': { answer: 1, wrong: [['eb/5', 1], ['c/6', 0], ['e/6', 1]] },
+  'e/5': { answer: 0, wrong: [['e/5', 0], ['c/6', 0], ['g/6', 0]] },
+};
+
+/** A written note's place on one string, up to fret 17 on strings 1 and 2. */
+function onString(vexKey: string, string: number): FretPosition {
+  const place = reachable(vexKey, OTTAVA_FRETS).find(p => p.string === string);
+  if (!place) throw new Error(`${vexKey} has no place on string ${string + 1}`);
+  return place;
+}
+
 /** The lowest-fret place of a written note on frets 0–12. */
 const lowest = (vexKey: string) => placesOf(vexKey)[0];
 
@@ -101,19 +126,13 @@ export function highNoteQuestions(c: Copy): Question[][] {
     'O 8va manda tocar uma oitava acima do escrito até o fim do colchete tracejado (ou até a palavra “loco”).',
     'An 8va means: play an octave higher than written until its dashed bracket ends (or until the word “loco”).',
   );
-  const ottava = OTTAVA_NOTES.map((vexKey, i): Question => {
+  const ottava = OTTAVA_NOTES.map((vexKey): Question => {
     const played = octaveShift(vexKey, 1);
     const playedPlaces = reachable(played, OTTAVA_FRETS);
-    // The answer alternates between string 1 (frets 8–12) and string 2 (frets 13–17).
-    const answer = playedPlaces.find(p => p.string === i % 2)!;
-    // Wrong choices: read a line or a space off (above the answer, and sometimes
-    // below it), played as written, or an octave below that; there is always one above.
-    const wrong = [
-      [diatonicShift(played, 2), vexKey, diatonicShift(played, -2)],
-      [diatonicShift(played, 2), diatonicShift(played, 1), vexKey],
-      [diatonicShift(played, 1), vexKey, octaveShift(vexKey, -1)],
-    ][i % 3];
-    const places = choicePlaces(answer, wrong, OTTAVA_FRETS);
+    // The answer is on string 1 (frets 8–12) or string 2 (frets 13–17).
+    const { answer: answerString, wrong } = OTTAVA_CHOICES[vexKey];
+    const answer = onString(played, answerString);
+    const places = [answer, ...wrong.map(([key, string]) => onString(key, string))];
     return {
       id: `ottava-${vexKey}`,
       prompt: text('Esta nota está sob um 8va. Onde você a toca?', 'This note is under an 8va. Where do you play it?'),

@@ -58,6 +58,8 @@ const ACCIDENTAL_WORDS: Record<string, { pt: string; en: string }> = {
   '#': { pt: 'com sustenido', en: 'with a sharp' },
   b: { pt: 'com bemol', en: 'with a flat' },
   n: { pt: 'com bequadro', en: 'with a natural sign' },
+  '##': { pt: 'com dobrado sustenido', en: 'with a double sharp' },
+  bb: { pt: 'com dobrado bemol', en: 'with a double flat' },
 };
 
 /** The accidental written before the note, in words, or '' for none. */
@@ -89,6 +91,22 @@ export function describeStaffNote(vexKey: string, language: Language, { ottava =
     : (pt ? 'Pauta na clave de sol' : 'Treble staff');
   const sign = ottava ? (pt ? ', sob um colchete de 8va' : ', under an 8va bracket') : '';
   return `${staff}: ${pt ? 'uma nota' : 'one note'} ${placeWithAccidental(vexKey, language, { fromBottom: true })}${sign}.`;
+}
+
+/**
+ * How a rhythm figure is drawn, without saying how long it lasts: reading the
+ * figure is what the question asks. `beamed`: an eighth joined to a neighbour.
+ */
+export function describeFigure(duration: 'w' | 'h' | 'q' | '8', language: Language, beamed = false): string {
+  const pt = language === 'pt';
+  switch (duration) {
+    case 'w': return pt ? 'cabeça vazada, sem haste' : 'a hollow notehead without a stem';
+    case 'h': return pt ? 'cabeça vazada, com haste' : 'a hollow notehead with a stem';
+    case 'q': return pt ? 'cabeça cheia, com haste' : 'a filled notehead with a stem';
+    case '8': return beamed
+      ? (pt ? 'cabeça cheia, com haste unida a uma nota vizinha por uma barra' : 'a filled notehead with a stem joined to a neighbouring note by a beam')
+      : (pt ? 'cabeça cheia, com haste e bandeirola' : 'a filled notehead with a stem and a flag');
+  }
 }
 
 /** The ringed note of a measure: which one it is, where it sits and its accidental. */

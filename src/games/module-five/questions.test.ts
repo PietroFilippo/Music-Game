@@ -338,6 +338,32 @@ describe('high notes (notas-agudas)', () => {
     expect(new Set(answers.map(a => a.rank)).size).toBeGreaterThan(1);
     expect(choiceOf(pool.find(q => q.id === 'ottava-c/5')!).correct).toBe('0:8');
     expect(choiceOf(pool.find(q => q.id === 'ottava-c#/5')!).correct).toBe('1:14');
+
+    // Shortcuts a learner could take from the labels alone, without reading the
+    // 8va: none may work for more than one of the five questions.
+    const shortcuts = ottava.map(q => {
+      const answer = choiceOf(q);
+      const places = answer.choices.map(c => ({ value: c.value, ...placeFromLabel(c.label) }));
+      const frets = places.map(p => p.fret);
+      const only = (fret: number) => places.filter(p => p.fret === fret).length === 1;
+      const perString = new Map<number, typeof places>();
+      for (const p of places) perString.set(p.string, [...(perString.get(p.string) ?? []), p]);
+      const most = Math.max(...[...perString.values()].map(ps => ps.length));
+      const common = [...perString.values()].filter(ps => ps.length === most);
+      const onCommon = common.length === 1 ? [...common[0]].sort((a, b) => a.fret - b.fret) : [];
+      const picks = {
+        highestFret: places.find(p => p.fret === Math.max(...frets) && only(p.fret)),
+        lowestFret: places.find(p => p.fret === Math.min(...frets) && only(p.fret)),
+        lowerOnCommonString: onCommon[0],
+        higherOnCommonString: onCommon[onCommon.length - 1],
+      };
+      const fretRank = [...new Set(frets)].sort((a, b) => a - b).indexOf(parsePositionKey(answer.correct).fret);
+      return { fretRank, right: Object.entries(picks).filter(([, p]) => p?.value === answer.correct).map(([name]) => name) };
+    });
+    for (const name of ['highestFret', 'lowestFret', 'lowerOnCommonString', 'higherOnCommonString']) {
+      expect(shortcuts.filter(s => s.right.includes(name)).length, name).toBeLessThanOrEqual(1);
+    }
+    expect(new Set(shortcuts.map(s => s.fretRank)).size).toBeGreaterThan(1);
   });
 
   it('plays a note on the treble clef with an 8 exactly as written', () => {
