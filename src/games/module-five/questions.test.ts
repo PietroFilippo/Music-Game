@@ -262,7 +262,11 @@ describe('first position (primeira-posicao)', () => {
       const target = keys[visual.highlight!];
       expect(Number(q.id.split('-').pop())).toBe(visual.highlight! + 1);
       expect(sortPlaces(answer.accepts)).toEqual(sortPlaces(placesOf(target, 4)));
-      expect(q.sound).toEqual({ notes: visual.notes.map(n => soundingMidi(n.position)), spacing: 0.6 });
+      // Four quarter notes in rhythm, a beat every 0.6 s as before.
+      expect(q.sound).toEqual({
+        notes: visual.notes.map(n => soundingMidi(n.position)),
+        rhythm: { tempo: 100, length: 4, notes: [0, 1, 2, 3].map(start => ({ start, length: 1 })) },
+      });
       // Steps and small leaps.
       for (let i = 1; i < 4; i++) expect(Math.abs(diatonic(keys[i]) - diatonic(keys[i - 1]))).toBeLessThanOrEqual(3);
     }
@@ -309,9 +313,9 @@ describe('high notes (notas-agudas)', () => {
       expect(q.explanation).toContain('loco');
       // The neck after answering keeps frets 0–12 and has no first-position frame; the
       // explanation names the places past fret 12 on string 2.
-      expect(q.reveal.frets).toBeUndefined();
-      expect(q.reveal.zone).toBeUndefined();
-      expect(sortPlaces(q.reveal.markers!.map(({ string, fret }) => ({ string, fret })))).toEqual(sortPlaces(answer.accepts));
+      expect(q.reveal!.frets).toBeUndefined();
+      expect(q.reveal!.zone).toBeUndefined();
+      expect(sortPlaces(q.reveal!.markers!.map(({ string, fret }) => ({ string, fret })))).toEqual(sortPlaces(answer.accepts));
       // Past fret 12 only strings 1 and 2 are named (string 3 reaches C6 at fret 17, beyond this drill).
       const higher = placesOf(playedKey, 17).filter(p => p.fret > 12 && p.string <= 1);
       expect(higher.length).toBeGreaterThan(0);

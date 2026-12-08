@@ -178,7 +178,7 @@ describe('the two-pane stage from 1000 px', () => {
     expect(neck.getAttribute('aria-disabled')).toBe('true');
     expect(within(neck).getByText('✗')).toBeDefined();
     const question = items[0].family === 'fretboard' ? items[0].question : null;
-    for (const marker of question!.reveal.markers ?? []) expect(within(neck).getAllByText(marker.label!).length).toBeGreaterThan(0);
+    for (const marker of question!.reveal!.markers ?? []) expect(within(neck).getAllByText(marker.label!).length).toBeGreaterThan(0);
   });
 });
 

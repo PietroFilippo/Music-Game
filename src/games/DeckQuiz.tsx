@@ -19,6 +19,9 @@ export type RoundRenderers = {
   [F in QuizItem['family']]?: (item: Extract<QuizItem, { family: F }>) => DeckRound;
 };
 
+// More answer time for a question with more to read or a sound to hear.
+const timeScaleOf = (item: QuizItem | undefined) => (item?.family === 'fretboard' ? item.question.timeScale ?? 1 : 1);
+
 function roundView(item: QuizItem, renderers: RoundRenderers): DeckRound {
   const view = item.family === 'reading' ? renderers.reading?.(item) : renderers.fretboard?.(item);
   if (!view) throw new Error(`No renderer for ${item.family} questions`);
@@ -88,6 +91,7 @@ function DeckSession({ title, items, scoreAs, renderers, showTopic, onExit, onPl
       setAnsweredOn(answering);
       return roundView(answering, renderers).describe(picked, t);
     },
+    timeScale: round => timeScaleOf(items[round]),
   });
   const item = quiz.answered && answeredOn ? answeredOn : items[quiz.progress.round];
   const round = roundView(item, renderers);

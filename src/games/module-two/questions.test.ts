@@ -59,7 +59,7 @@ describe('module 2 question banks', () => {
         expect(question.answer.accepts).toEqual(expected);
         // The prompt names the string, so the neck marks it too.
         expect(question.answer.board.highlightStrings).toEqual([Number(string)]);
-        expect(question.reveal.highlightStrings).toEqual([Number(string)]);
+        expect(question.reveal!.highlightStrings).toEqual([Number(string)]);
       } else {
         expect(naturalAt(question.notation!)).toBe(question.answer.correct);
       }
@@ -209,7 +209,7 @@ describe('intervals question bank', () => {
     const spelled = pool.filter(q => q.id.startsWith('spell-'));
     expect(spelled.length).toBeGreaterThan(50);
     for (const question of spelled) {
-      const [root, target] = question.reveal.markers!;
+      const [root, target] = question.reveal!.markers!;
       expect(String(soundingMidi(target) - soundingMidi(root))).toBe(question.answer.kind === 'choice' && question.answer.correct);
     }
     const cToEFlat = pool.find(q => q.id === 'spell-C-3')!;
@@ -274,7 +274,7 @@ describe('reading question bank', () => {
       if (q.answer.kind !== 'board' || q.answer.visual?.kind !== 'staff') continue;
       const key = q.answer.visual.vexKey;
       expect(q.answer.accepts).toEqual(fretsForVexKey(key, 12));
-      expect(q.reveal.markers?.map(({ string, fret }) => ({ string, fret }))).toEqual(q.answer.accepts);
+      expect(q.reveal!.markers?.map(({ string, fret }) => ({ string, fret }))).toEqual(q.answer.accepts);
       for (const p of q.answer.accepts) expect(soundingMidi(p)).toBe(vexKeyToMidi(key) - 12);
     }
     expect(pool.find(q => q.id === 'staff-position-e/3')!.answer).toMatchObject({ accepts: [{ string: 5, fret: 0 }] });
@@ -301,9 +301,13 @@ describe('reading question bank', () => {
       const target = notes[notes.length > 2 ? 2 : 0];
       expect(q.answer).toMatchObject({ correct: String(DURATION_BEATS[target.duration]) });
       expect(q.sound!.notes).toEqual(notes.map(n => soundingMidi(n.position)));
-      const even = notes.every(n => n.duration === notes[0].duration);
-      expect(q.sound!.spacing).toBe(even ? DURATION_BEATS[notes[0].duration] * 0.6 : 0.6);
-      if (!even) expect(q.explanation).toContain('evenly spaced');
+      // Listen plays the measure in its rhythm: each note starts where the ones before it end and lasts its value.
+      const starts = notes.map((_, i) => notes.slice(0, i).reduce((total, n) => total + DURATION_BEATS[n.duration], 0));
+      expect(q.sound!.rhythm).toEqual({
+        tempo: 100, length: 4, notes: notes.map((n, i) => ({ start: starts[i], length: DURATION_BEATS[n.duration] })),
+      });
+      expect(q.sound!.spacing).toBeUndefined();
+      expect(q.explanation).not.toMatch(/evenly|uniforme/);
       for (const n of notes) {
         durations.add(n.duration);
         expect(vexKeyToMidi(writtenVexKey(n.position))).toBe(soundingMidi(n.position) + 12);

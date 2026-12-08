@@ -7,6 +7,7 @@ import {
 import { shuffle } from '../../music/theory';
 import type { Language, Notation } from '../../types';
 import type { MeasureNote } from '../../music/measure';
+import type { RhythmLine, RhythmTiming } from '../../music/timing';
 
 // Fretboard quizzes (modules 2–4) stay between the open strings and the octave at fret 12.
 export const NECK_FRETS = 12;
@@ -30,8 +31,15 @@ export type QuestionVisual =
   | { kind: 'staff'; vexKey: string; ottava?: boolean; clef?: 'treble' | 'treble8' }
   /** `highlight`: the index of the note the question asks about. `tab`: false draws the staff alone. */
   | { kind: 'measure'; notes: MeasureNote[]; label: string; highlight?: number; tab?: boolean }
+  /**
+   * Measures with rests, dots and ties in any meter. `highlight`: a note or rest to ring, by its place in the
+   * line. `placeholder`: an event drawn as a box to work out. `counts`: the counts under the staff;
+   * `countRoom` keeps their room empty, so the feedback's drawing with counts replaces it in place.
+   */
+  | { kind: 'rhythm'; line: RhythmLine; label: string; highlight?: number; placeholder?: number; tab?: boolean; counts?: boolean; countRoom?: boolean }
   | { kind: 'text'; text: string };
 
+/** A multiple-choice answer, shown as its label. Later topics may draw a choice instead (e.g. as notation). */
 export interface Choice {
   value: string;
   label: string;
@@ -51,6 +59,8 @@ export interface QuestionSound {
   notes: number[];
   /** Seconds between notes; near 0 strums them as a chord. */
   spacing?: number;
+  /** Plays the notes in this rhythm (one timing per note, at its tempo) instead of evenly spaced. */
+  rhythm?: RhythmTiming;
 }
 
 export interface FretboardQuestion {
@@ -59,12 +69,16 @@ export interface FretboardQuestion {
   prompt: string;
   answer: QuestionAnswer;
   explanation: string;
-  /** Fretboard shown after answering. */
-  reveal: BoardView;
+  /** Fretboard shown after answering; rhythm questions have none. */
+  reveal?: BoardView;
+  /** Drawn after answering instead of the question's visual, e.g. the measure again with its counts. */
+  feedbackVisual?: QuestionVisual;
   /** Position shown as tablature and written notation after answering. */
   notation?: NotatedPosition;
   /** What Listen plays after answering; defaults to the notation position's sounding pitch. */
   sound?: QuestionSound;
+  /** Answer time as a share of the difficulty's (15, 8 or 4 s): more for a question with more to read. Defaults to 1. */
+  timeScale?: number;
 }
 
 export type ModuleTwoQuestion = FretboardQuestion;

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Fretboard, type FretMarker, type MarkerTone } from '../components/Fretboard';
 import { HearButton } from '../components/HearButton';
 import { LessonShell, type LessonStep } from '../components/LessonShell';
@@ -55,7 +55,7 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
     keys.map(vexKey => ({ vexKey, label: label(vexKey), highlight: highlight(vexKey) }));
   const at = (p: FretPosition, key: string, tone: MarkerTone = 'accent'): FretMarker => r.marker(p, key, tone);
   const firstAt = (key: string, tone: MarkerTone = 'accent') => at(firstPositionOf(key)[0], key, tone);
-  const listen = (...buttons: { notes: number[]; label?: string; spacing?: number }[]) =>
+  const listen = (...buttons: ComponentProps<typeof HearButton>[]) =>
     <div className="lesson-listen">{buttons.map((b, i) => <HearButton key={i} {...b} />)}</div>;
   const route = (keys: string[]) => phraseNotes(keys).map(note => where(note.position)).join(' – ');
   const measureLabel = text('Compasso em 4/4 só na pauta, sem tablatura', '4/4 measure on the staff alone, without tab');

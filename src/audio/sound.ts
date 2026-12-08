@@ -74,21 +74,36 @@ export function pluckSamples(frequency: number, sampleRate: number, seconds: num
   return out;
 }
 
-function pluck(ctx: AudioContext, midi: number, at: number, damping: number, gain: number) {
-  const key = `${midi}:${damping}`;
+// A held note's buffer is rounded up to this many seconds, so held notes share buffers.
+const HOLD_STEP = 0.25;
+// How long a held note takes to stop: quick, so a rest after it is heard as silence.
+const RELEASE = 0.03;
+
+// One pluck at `at`. Without `hold` it rings out over SECONDS, as feedback
+// sounds and chords always have; with `hold` it sounds for that many seconds
+// (its written length) and then stops.
+function pluck(ctx: AudioContext, midi: number, at: number, damping: number, gain: number, hold?: number) {
+  const seconds = hold === undefined ? SECONDS : Math.max(SECONDS, Math.ceil((hold + RELEASE * 4) / HOLD_STEP) * HOLD_STEP);
+  const key = hold === undefined ? `${midi}:${damping}` : `${midi}:${damping}:${seconds}`;
   let buffer = buffers.get(key);
   if (!buffer) {
-    buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * SECONDS), ctx.sampleRate);
-    buffer.getChannelData(0).set(pluckSamples(midiToFrequency(midi), ctx.sampleRate, SECONDS, damping));
+    buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate);
+    buffer.getChannelData(0).set(pluckSamples(midiToFrequency(midi), ctx.sampleRate, seconds, damping));
     buffers.set(key, buffer);
   }
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   const amp = ctx.createGain();
   amp.gain.setValueAtTime(gain, at);
-  amp.gain.exponentialRampToValueAtTime(0.001, at + SECONDS);
+  if (hold === undefined) amp.gain.exponentialRampToValueAtTime(0.001, at + SECONDS);
   source.connect(amp).connect(ctx.destination);
   source.start(at);
+  if (hold !== undefined) {
+    const end = at + Math.max(0.05, hold - RELEASE);
+    amp.gain.setValueAtTime(gain, end);
+    amp.gain.setTargetAtTime(0, end, RELEASE / 3);
+    source.stop(end + RELEASE * 3);
+  }
 }
 
 // Pluck MIDI notes in order: one note, a strummed chord or an arpeggio.
@@ -97,6 +112,29 @@ export function playNotes(notes: number[], { spacing = 0, damping = 0.996, gain 
   if (!ctx) return;
   const start = ctx.currentTime + 0.01;
   notes.forEach((midi, i) => pluck(ctx, midi, start + i * spacing, damping, gain));
+}
+
+/** A note placed in time, in seconds from the start. */
+export interface TimedSound {
+  midi: number;
+  start: number;
+  length: number;
+}
+
+// The click on each count: a short, quiet, high pluck, a little higher and louder on a measure's first count.
+const CLICK = { midi: 96, accentMidi: 101, damping: 0.9, gain: 0.06, accentGain: 0.1, length: 0.05 };
+
+/**
+ * Plays notes in rhythm: each plucked at its start and held for its length,
+ * so a rest after it is silent. `clicks` adds a soft click on each count.
+ */
+export function playTimed(notes: TimedSound[], clicks: { start: number; accent: boolean }[] = [], { damping = 0.996, gain = 0.25 } = {}): void {
+  const ctx = audioContext();
+  if (!ctx) return;
+  const start = ctx.currentTime + 0.05;
+  notes.forEach(n => pluck(ctx, n.midi, start + n.start, damping, gain, n.length));
+  clicks.forEach(c => pluck(ctx, c.accent ? CLICK.accentMidi : CLICK.midi, start + c.start, CLICK.damping,
+    c.accent ? CLICK.accentGain : CLICK.gain, CLICK.length));
 }
 
 export function playEffect(effect: SoundEffect): void {

@@ -2,7 +2,7 @@ import { AnswerBank } from '../../components/AnswerBank';
 import { Fretboard, type FretMarker } from '../../components/Fretboard';
 import { GuitarTab } from '../../components/GuitarTab';
 import { HearButton } from '../../components/HearButton';
-import { MeasureNotation } from '../../components/MeasureNotation';
+import { lineLayout, MeasureNotation } from '../../components/MeasureNotation';
 import { STAFF_ONLY_HEIGHT } from '../../components/notation';
 import { PositionNotation } from '../../components/PositionNotation';
 import { BoardSlot, StageNotation, useStage } from '../../components/Stage';
@@ -40,6 +40,16 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
         <MeasureNotation notes={visual.notes} label={visual.label} highlightIndex={visual.highlight} tab={visual.tab} />
       </StageNotation>
     );
+    case 'rhythm': {
+      // The stage scales the drawing from the size it is drawn at when the measures share one line.
+      const size = lineLayout(visual.line, { tab: visual.tab ?? true, counts: visual.counts || visual.countRoom });
+      return (
+        <StageNotation width={size.width} height={size.height} max={900} board={board} share={0.85}>
+          <MeasureNotation line={visual.line} label={visual.label} highlightIndex={visual.highlight} placeholder={visual.placeholder}
+            tab={visual.tab} counts={visual.counts} countRoom={visual.countRoom} />
+        </StageNotation>
+      );
+    }
     case 'text': return <div className="note-sequence question-text">{visual.text}</div>;
     case 'board': return <Fretboard frets={NECK_FRETS} {...visual.board} />;
   }
@@ -62,10 +72,12 @@ function pickedMarkers({ question, quiz }: RoundProps): FretMarker[] {
     : [];
 }
 
-// The solution board: the reveal with the picked position marked.
-function solutionBoard(props: RoundProps): BoardView {
-  const { reveal } = props.question;
-  return { ...reveal, markers: [...(reveal.markers ?? []), ...pickedMarkers(props)] };
+// The solution board: the reveal (or, without one, the answer's own neck) with the picked position marked.
+// Questions answered by choice without a reveal, such as rhythm questions, have none.
+function solutionBoard(props: RoundProps): BoardView | undefined {
+  const { reveal, answer } = props.question;
+  const board = reveal ?? (answer.kind === 'board' ? answer.board : undefined);
+  return board && { ...board, markers: [...(board.markers ?? []), ...pickedMarkers(props)] };
 }
 
 // The question's visual. In the two-pane stage an answered round draws its
@@ -78,7 +90,7 @@ function FretboardVisual({ question, quiz }: RoundProps) {
   const solved = wide && quiz.answered;
   if (answer.kind === 'board') {
     const board = solved
-      ? { ...answer.board, ...solutionBoard({ question, quiz }) }
+      ? { ...answer.board, ...solutionBoard({ question, quiz })! }
       : { ...answer.board, markers: [...(answer.board.markers ?? []), ...pickedMarkers({ question, quiz })] };
     return (
       <>
@@ -93,27 +105,36 @@ function FretboardVisual({ question, quiz }: RoundProps) {
       </>
     );
   }
+  const solution = solved ? solutionBoard({ question, quiz }) : undefined;
   if (answer.visual.kind === 'board') {
-    return solved ? <Fretboard frets={NECK_FRETS} {...solutionBoard({ question, quiz })} /> : <QuestionIllustration visual={answer.visual} />;
+    return solution ? <Fretboard frets={NECK_FRETS} {...solution} /> : <QuestionIllustration visual={answer.visual} />;
   }
+  // An answered round may draw its visual again with more on it, such as a measure with its counts.
+  const shown = solved && question.feedbackVisual ? question.feedbackVisual : answer.visual;
+  if (!question.reveal) return <QuestionIllustration visual={shown} />;
   return (
     <>
-      <QuestionIllustration visual={answer.visual} board="plain" />
-      {solved ? <Fretboard frets={NECK_FRETS} {...solutionBoard({ question, quiz })} /> : wide && <BoardSlot />}
+      <QuestionIllustration visual={shown} board="plain" />
+      {solution ? <Fretboard frets={NECK_FRETS} {...solution} /> : wide && <BoardSlot />}
     </>
   );
 }
 
+// Stacked, the feedback draws the solution under the explanation: the feedback visual, the neck, the position.
+// In the two-pane stage the first two are drawn in the visual pane instead.
 function FretboardFeedback({ question, quiz }: RoundProps) {
   const { wide } = useStage();
   const sound = questionSound(question);
+  const visual = wide ? undefined : question.feedbackVisual;
+  const board = wide ? undefined : solutionBoard({ question, quiz });
   return (
     <>
       <p className="feedback-explanation">{question.explanation}</p>
-      {sound && <div className="feedback-listen"><HearButton notes={sound.notes} spacing={sound.spacing} /></div>}
-      {(!wide || question.notation) && (
+      {sound && <div className="feedback-listen"><HearButton notes={sound.notes} spacing={sound.spacing} rhythm={sound.rhythm} /></div>}
+      {(visual || board || question.notation) && (
         <div className="feedback-visual">
-          {!wide && <Fretboard frets={NECK_FRETS} {...solutionBoard({ question, quiz })} />}
+          {visual && <QuestionIllustration visual={visual} />}
+          {board && <Fretboard frets={NECK_FRETS} {...board} />}
           {question.notation && <PositionNotation position={question.notation} flat={question.notation.flat} />}
         </div>
       )}
@@ -123,8 +144,9 @@ function FretboardFeedback({ question, quiz }: RoundProps) {
 
 /**
  * Shows a fretboard question, answered with choices or by tapping the neck.
- * Feedback shows the solution on the neck, as tab and staff, and can play it.
- * In the two-pane stage the solution is drawn on the question's neck instead.
+ * Feedback shows the solution on the neck, as tab and staff, and can play it;
+ * a rhythm question shows its measure again with the counts instead of a neck.
+ * In the two-pane stage the solution is drawn in the question's visual pane.
  */
 export function fretboardRound({ question }: { question: FretboardQuestion }): DeckRound {
   return {

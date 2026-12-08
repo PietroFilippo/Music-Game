@@ -52,6 +52,8 @@ interface Options<V> {
   itemGameId?: () => GameId;
   /** Describes the current round for the results screen. */
   review?: (picked: V | undefined) => RoundReview;
+  /** A round's answer time as a share of the difficulty's, for questions with more to read; 1 by default. */
+  timeScale?: (round: number) => number;
   onRestart?: () => void;
 }
 
@@ -73,7 +75,9 @@ export function useQuizRound<V>(gameId: GameId | null, rounds: number, options: 
   const locked = useRef(false);
   const submittedRound = useRef<number | null>(null);
   const answered = answer !== null || expired;
-  const seconds = DIFFICULTY_SECONDS[settings.difficulty];
+  const base = DIFFICULTY_SECONDS[settings.difficulty];
+  const scale = progress.done ? 1 : options.timeScale?.(progress.round) ?? 1;
+  const seconds = base === null ? null : Math.round(base * scale);
   const sound = (effect: SoundEffect) => {
     if (settings.sound) playEffect(effect);
   };

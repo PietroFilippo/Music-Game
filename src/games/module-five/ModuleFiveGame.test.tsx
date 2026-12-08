@@ -21,7 +21,10 @@ vi.mock('../../components/MeasureNotation', () => ({
     <div role="img" aria-label={label}>{`Measure ${tab ? 'with tab' : 'staff only'}, ringed ${highlightIndex}`}</div>,
 }));
 const playNotes = vi.fn();
-vi.mock('../../audio/sound', () => ({ playNotes: (...args: unknown[]) => playNotes(...args), playEffect: () => {} }));
+const playTimed = vi.fn();
+vi.mock('../../audio/sound', () => ({
+  playNotes: (...args: unknown[]) => playNotes(...args), playTimed: (...args: unknown[]) => playTimed(...args), playEffect: () => {},
+}));
 
 const cellName = (p: FretPosition) =>
   p.fret === 0 ? `String ${p.string + 1}, open` : `String ${p.string + 1}, fret ${p.fret}`;
@@ -85,7 +88,7 @@ describe('module 5 games', () => {
     expect(question.explanation).toContain('outside first position');
   });
 
-  it('draws a phrase on the staff alone, rings the note, and plays the phrase', () => {
+  it('draws a phrase on the staff alone, rings the note, and plays the phrase in rhythm', () => {
     const deck = startGame('primeira-posicao');
     const question = playUntil(deck, q => q.id.startsWith('phrase-'));
     if (question.answer.kind !== 'board' || question.answer.visual?.kind !== 'measure') throw new Error('expected a phrase');
@@ -94,9 +97,9 @@ describe('module 5 games', () => {
     expect(question.answer.visual.label).toContain(`note ${question.answer.visual.highlight! + 1} is ringed`);
     expect(measure.textContent).toBe(`Measure staff only, ringed ${question.answer.visual.highlight}`);
     answerCorrectly(question);
-    playNotes.mockClear();
+    playTimed.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
-    expect(playNotes).toHaveBeenCalledWith(question.sound!.notes, { spacing: 0.6 });
+    expect(playTimed).toHaveBeenCalledWith(question.sound!.notes.map((midi, i) => ({ midi, start: i * 0.6, length: 0.6 })), []);
     expect(question.sound!.notes).toHaveLength(4);
   });
 
