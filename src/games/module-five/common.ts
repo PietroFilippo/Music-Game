@@ -1,6 +1,7 @@
 import type { FretMarker, MarkerTone } from '../../components/Fretboard';
 import { fretsForVexKey, positionKey, type FretPosition } from '../../music/guitar';
 import { LETTERS, spell, type Accidental, type LetterNote, type SpelledNote } from '../../music/notes';
+import { staffStep, staffPlace, placeWithAccidental } from '../../music/staff-place';
 import { NECK_FRETS, type BoardView, type Choice, type Copy, type NotatedPosition } from '../fretboard/model';
 
 // Shared by Module 5's question banks and lessons. Every pitch is a written
@@ -57,50 +58,16 @@ export const firstPositionOf = (vexKey: string) => fretsForVexKey(vexKey, FIRST_
 export const notated = (p: FretPosition, vexKey: string): NotatedPosition =>
   (parseVexKey(vexKey).accidental === 'b' ? { ...p, flat: true } : p);
 
-// Lines and spaces counted from the bottom line (E4, step 0) up to F5 (step 8).
-const STAFF_STEP_E4 = 4 * 7 + LETTERS.indexOf('E');
-const staffStep = (vexKey: string) => {
-  const { letter, octave } = parseVexKey(vexKey);
-  return octave * 7 + LETTERS.indexOf(letter) - STAFF_STEP_E4;
-};
-
 /** Whether the written note sits below the staff (D4 and lower). */
 export const isBelowStaff = (vexKey: string) => staffStep(vexKey) < 0;
 
 /** Module 5's wording helpers, on top of the shared ones. */
 export function readingCopy(c: Copy) {
   const { text } = c;
-  const ordinalPt = (n: number, feminine: boolean) => `${n}${feminine ? 'ª' : 'º'}`;
-  const ordinalEn = (n: number) => `${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'}`;
-  const ledger = (step: number) => {
-    const below = step < 0;
-    // Ledger lines away from the staff: 1 for C4 or A5, 2 for A3 or C6, 3 for F3 or E6.
-    const distance = below ? -step : step - 8;
-    const sidePt = below ? 'inferior' : 'superior';
-    const sidePtPlural = below ? 'inferiores' : 'superiores';
-    const sideEn = below ? 'below the staff' : 'above the staff';
-    if (distance === 1) {
-      return text(`no espaço logo ${below ? 'abaixo' : 'acima'} da pauta`, `in the space just ${sideEn}`);
-    }
-    const line = Math.floor(distance / 2);
-    if (distance % 2 === 0) {
-      return text(`na ${ordinalPt(line, true)} linha suplementar ${sidePt}`, `on the ${ordinalEn(line)} ledger line ${sideEn}`);
-    }
-    if (line === 3) {
-      return text(`no espaço ${below ? 'abaixo' : 'acima'} da 3ª linha suplementar ${sidePt}`,
-        `in the space ${below ? 'below' : 'above'} the 3rd ledger line ${sideEn}`);
-    }
-    return text(`no espaço entre a ${ordinalPt(line, true)} e a ${ordinalPt(line + 1, true)} linhas suplementares ${sidePtPlural}`,
-      `in the space between the ${ordinalEn(line)} and ${ordinalEn(line + 1)} ledger lines ${sideEn}`);
-  };
   /** Where the note sits on the staff, e.g. "on the 2nd ledger line below the staff". */
-  const place = (vexKey: string) => {
-    const step = staffStep(vexKey);
-    if (step < 0 || step > 8) return ledger(step);
-    return step % 2 === 0
-      ? text(`na ${ordinalPt(step / 2 + 1, true)} linha`, `on the ${ordinalEn(step / 2 + 1)} line`)
-      : text(`no ${ordinalPt((step + 1) / 2, false)} espaço`, `in the ${ordinalEn((step + 1) / 2)} space`);
-  };
+  const place = (vexKey: string) => staffPlace(vexKey, c.language);
+  /** The place and the accidental written before the note, e.g. "…, with a sharp". */
+  const placeAndSign = (vexKey: string) => placeWithAccidental(vexKey, c.language);
   /** The written note's name with its octave, e.g. "B♭3" or "Si♭3". */
   const named = (vexKey: string) => {
     const { octave, ...note } = parseVexKey(vexKey);
@@ -109,16 +76,21 @@ export function readingCopy(c: Copy) {
   /** A short marker label, e.g. "B♭" or "Si♭". */
   const marker = (p: FretPosition, vexKey: string, tone: MarkerTone = 'accent'): FretMarker =>
     ({ ...p, label: c.shortSpelled(parseVexKey(vexKey)), tone });
-  /** Every place of a written note on frets 0–12, with the first position tinted. */
-  const placesBoard = (vexKey: string, tone: MarkerTone = 'accent'): BoardView => ({
-    markers: placesOf(vexKey).map(p => marker(p, vexKey, tone)),
+  /** Every place of a written note on frets 0–12 (or up to `maxFret`), with the first position tinted. */
+  const placesBoard = (vexKey: string, tone: MarkerTone = 'accent', maxFret = NECK_FRETS): BoardView => ({
+    markers: fretsForVexKey(vexKey, maxFret).map(p => marker(p, vexKey, tone)),
     stringLabels: 'name', showFretNumbers: true, zone: FIRST_POSITION,
+    ...(maxFret > NECK_FRETS ? { frets: maxFret } : {}),
   });
   const list = (items: string[]) => (items.length < 2 ? items.join('')
     : `${items.slice(0, -1).join(', ')} ${text('e', 'and')} ${items[items.length - 1]}`);
   const or = (items: string[]) => items.join(text(' ou ', ' or '));
   /** Several places, e.g. "string 5, fret 3 / string 6, fret 8". */
   const places = (positions: FretPosition[]) => positions.map(c.where).join(' / ');
+  /** Places in a sentence: "na 5ª corda, casa 5 ou na 6ª corda, casa 10" / "at string 5, fret 5 or string 6, fret 10". */
+  const atPlaces = (positions: FretPosition[]) => (c.language === 'pt'
+    ? positions.map(p => `na ${c.where(p)}`).join(' ou ')
+    : `at ${positions.map(c.where).join(' or ')}`);
   /** Position choices: each value a position key, each label "String 2, fret 1". */
   const positionChoices = (positions: FretPosition[]): Choice[] => positions.map(p => {
     const label = c.where(p);
@@ -132,7 +104,7 @@ export function readingCopy(c: Copy) {
     `Acima da pauta, suba a partir do ${c.name('F')} da 5ª linha: ${c.name('G')} fica no espaço logo acima; as linhas suplementares são ${list(['A', 'C', 'E'].map(l => c.name(l as LetterNote)))}, e os espaços entre elas, ${list(['B', 'D'].map(l => c.name(l as LetterNote)))}.`,
     `Above the staff, count up from ${c.name('F')} on the top line: ${c.name('G')} sits in the space just above; the ledger lines read ${list(['A', 'C', 'E'].map(l => c.name(l as LetterNote)))}, and the spaces between them ${list(['B', 'D'].map(l => c.name(l as LetterNote)))}.`,
   );
-  return { place, named, marker, placesBoard, list, or, places, positionChoices, lowRule, highRule };
+  return { place, placeAndSign, named, marker, placesBoard, list, or, places, atPlaces, positionChoices, lowRule, highRule };
 }
 
 export type ReadingCopy = ReturnType<typeof readingCopy>;

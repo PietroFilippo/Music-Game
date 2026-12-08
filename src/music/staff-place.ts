@@ -1,0 +1,99 @@
+import type { Language } from '../types';
+
+// Where a written note sits on the treble staff, in words, without naming the
+// note: for explanations ("on the 2nd ledger line below the staff") and for
+// screen readers, who cannot see the staff a question asks them to read.
+
+const LETTERS = 'cdefgab';
+const BOTTOM_LINE = 4 * 7 + LETTERS.indexOf('e');
+
+/** Lines and spaces from the bottom line (E4 = 0) up: even steps are lines, odd steps spaces; F5, the top line, is 8. */
+export function staffStep(vexKey: string): number {
+  const [name, octave] = vexKey.split('/');
+  return Number(octave) * 7 + LETTERS.indexOf(name[0].toLowerCase()) - BOTTOM_LINE;
+}
+
+const ordinal = (n: number, language: Language, feminine = true) =>
+  (language === 'pt' ? `${n}${feminine ? 'ª' : 'º'}` : `${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'}`);
+
+function ledgerPlace(step: number, language: Language): string {
+  const pt = language === 'pt';
+  const below = step < 0;
+  // Steps away from the staff: 1 is the space just outside it, 2 the 1st ledger line, 3 the space beyond it...
+  const distance = below ? -step : step - 8;
+  const side = pt ? (below ? 'inferior' : 'superior') : (below ? 'below the staff' : 'above the staff');
+  if (distance === 1) return pt ? `no espaço logo ${below ? 'abaixo' : 'acima'} da pauta` : `in the space just ${side}`;
+  const line = Math.floor(distance / 2);
+  if (distance % 2 === 0) {
+    return pt ? `na ${ordinal(line, language)} linha suplementar ${side}` : `on the ${ordinal(line, language)} ledger line ${side}`;
+  }
+  if (line === 3) {
+    return pt ? `no espaço ${below ? 'abaixo' : 'acima'} da 3ª linha suplementar ${side}`
+      : `in the space ${below ? 'below' : 'above'} the 3rd ledger line ${side}`;
+  }
+  return pt
+    ? `no espaço entre a ${ordinal(line, language)} e a ${ordinal(line + 1, language)} linhas suplementares ${below ? 'inferiores' : 'superiores'}`
+    : `in the space between the ${ordinal(line, language)} and ${ordinal(line + 1, language)} ledger lines ${side}`;
+}
+
+/**
+ * Where the note sits, e.g. "on the 2nd line", "in the space just below the
+ * staff" or "on the 1st ledger line above the staff". Lines and spaces inside
+ * the staff count from the bottom; `fromBottom` says so.
+ */
+export function staffPlace(vexKey: string, language: Language, { fromBottom = false } = {}): string {
+  const step = staffStep(vexKey);
+  if (step < 0 || step > 8) return ledgerPlace(step, language);
+  const pt = language === 'pt';
+  const count = fromBottom ? (pt ? ', contando de baixo' : ' from the bottom') : '';
+  if (step % 2 === 0) {
+    const n = ordinal(step / 2 + 1, language);
+    return pt ? `na ${n} linha${count}` : `on the ${n} line${count}`;
+  }
+  const n = ordinal((step + 1) / 2, language, false);
+  return pt ? `no ${n} espaço${count}` : `in the ${n} space${count}`;
+}
+
+const ACCIDENTAL_WORDS: Record<string, { pt: string; en: string }> = {
+  '#': { pt: 'com sustenido', en: 'with a sharp' },
+  b: { pt: 'com bemol', en: 'with a flat' },
+  n: { pt: 'com bequadro', en: 'with a natural sign' },
+};
+
+/** The accidental written before the note, in words, or '' for none. */
+export function accidentalWords(vexKey: string, language: Language): string {
+  return ACCIDENTAL_WORDS[vexKey.split('/')[0].slice(1)]?.[language] ?? '';
+}
+
+/** The note's place and its accidental, e.g. "on the 1st ledger line below the staff, with a sharp". */
+export function placeWithAccidental(vexKey: string, language: Language, options: { fromBottom?: boolean } = {}): string {
+  const accidental = accidentalWords(vexKey, language);
+  return `${staffPlace(vexKey, language, options)}${accidental ? `, ${accidental}` : ''}`;
+}
+
+export interface StaffSigns {
+  /** An 8va bracket over the note. */
+  ottava?: boolean;
+  /** The treble clef with an 8 below it. */
+  clef?: 'treble' | 'treble8';
+}
+
+/**
+ * A screen-reader name for a staff with one note: the clef, where the note sits
+ * and its accidental, and any octave sign, without naming the note.
+ */
+export function describeStaffNote(vexKey: string, language: Language, { ottava = false, clef = 'treble' }: StaffSigns = {}): string {
+  const pt = language === 'pt';
+  const staff = clef === 'treble8'
+    ? (pt ? 'Pauta na clave de sol oitavada, com um 8 embaixo' : 'Staff with a treble clef that has an 8 below it')
+    : (pt ? 'Pauta na clave de sol' : 'Treble staff');
+  const sign = ottava ? (pt ? ', sob um colchete de 8va' : ', under an 8va bracket') : '';
+  return `${staff}: ${pt ? 'uma nota' : 'one note'} ${placeWithAccidental(vexKey, language, { fromBottom: true })}${sign}.`;
+}
+
+/** The ringed note of a measure: which one it is, where it sits and its accidental. */
+export function describeRingedNote(vexKey: string, index: number, language: Language): string {
+  return language === 'pt'
+    ? `a nota ${index + 1} está circulada, ${placeWithAccidental(vexKey, language, { fromBottom: true })}`
+    : `note ${index + 1} is ringed, ${placeWithAccidental(vexKey, language, { fromBottom: true })}`;
+}

@@ -9,9 +9,13 @@ import {
 export const LOW_NATURALS = ['e/3', 'f/3', 'g/3', 'a/3', 'b/3', 'c/4', 'd/4'];
 /** The notes to find: the naturals and the sharps and flats between them. */
 export const LOW_FIND = [...LOW_NATURALS, 'f#/3', 'g#/3', 'bb/3', 'c#/4'];
-/** Every natural whose letter comes back in another octave within first position (frets 0–4). */
+/**
+ * Every natural whose letter comes back in another octave within first
+ * position (frets 0–4), up to F5 on the top line: G5, above the staff, is
+ * taught with the high notes.
+ */
 export const OCTAVE_NOTES = [
-  'e/3', 'e/4', 'e/5', 'f/3', 'f/4', 'f/5', 'g/3', 'g/4', 'g/5', 'a/3', 'a/4', 'b/3', 'b/4', 'c/4', 'c/5', 'd/4', 'd/5',
+  'e/3', 'e/4', 'e/5', 'f/3', 'f/4', 'f/5', 'g/3', 'g/4', 'a/3', 'a/4', 'b/3', 'b/4', 'c/4', 'c/5', 'd/4', 'd/5',
 ];
 
 /** The same letter's other written octaves that also have a place in first position. */
@@ -48,16 +52,18 @@ export function lowNoteQuestions(c: Copy): Question[][] {
     const [first] = firstPositionOf(vexKey);
     return {
       id: `find-${vexKey}`,
-      prompt: text('Toque em qualquer posição que toque a nota escrita (casas 0 a 12).',
+      prompt: text('Toque em qualquer lugar do braço que dê a nota escrita (casas 0 a 12).',
         'Tap any position that plays the written note (frets 0–12).'),
       answer: {
         kind: 'board', visual: { kind: 'staff', vexKey },
         board: { stringLabels: 'name', showFretNumbers: true }, accepts,
       },
-      explanation: text(
-        `${r.named(vexKey)} fica ${r.place(vexKey)}${parseVexKey(vexKey).accidental ? ', com o acidente antes da nota' : ''}. ${r.lowRule} Nas casas 0 a 12: ${r.places(accepts)}. Na primeira posição (casas 0 a 4): ${c.where(first)}.`,
-        `${r.named(vexKey)} sits ${r.place(vexKey)}${parseVexKey(vexKey).accidental ? ', with the accidental before the note' : ''}. ${r.lowRule} On frets 0–12: ${r.places(accepts)}. In first position (frets 0–4): ${c.where(first)}.`,
-      ),
+      explanation: `${text(`${r.named(vexKey)} fica ${r.placeAndSign(vexKey)}.`, `${r.named(vexKey)} sits ${r.placeAndSign(vexKey)}.`)} ${r.lowRule} ${
+        accepts.length === 1
+          ? text(`Nas casas 0 a 12 ela só está na ${c.where(first)}, na primeira posição (casas 0 a 4).`,
+            `On frets 0–12 its only place is ${c.where(first)}, in first position (frets 0–4).`)
+          : text(`Nas casas 0 a 12: ${r.places(accepts)}. Na primeira posição (casas 0 a 4): ${c.where(first)}.`,
+            `On frets 0–12: ${r.places(accepts)}. In first position (frets 0–4): ${c.where(first)}.`)}`,
       reveal: r.placesBoard(vexKey),
       notation: notated(first, vexKey),
     };
@@ -78,8 +84,8 @@ export function lowNoteQuestions(c: Copy): Question[][] {
       if (!picked.some(q => samePosition(p, q))) picked.push(p);
     }
     const alsoText = alsoCorrect.length ? text(
-      ` ${c.where(alsoCorrect[0])} toca a mesma nota, também na primeira posição.`,
-      ` ${c.where(alsoCorrect[0])} plays the same note, also in first position.`,
+      ` A mesma nota também está na ${c.where(alsoCorrect[0])}, ainda na primeira posição.`,
+      ` The same note is also at ${c.where(alsoCorrect[0])}, still in first position.`,
     ) : '';
     const otherText = others.map(key => `${r.named(key)} ${text('fica', 'sits')} ${r.place(key)} (${firstPositionOf(key).map(c.where).join(text(' ou ', ' or '))})`);
     return {

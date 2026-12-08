@@ -6,6 +6,7 @@ import { SettingsProvider } from '../../SettingsContext';
 import { getAttempts } from '../../store/attempts';
 import { getScore } from '../../store/scores';
 import type { FretboardQuestion } from '../fretboard/model';
+import { describeStaffNote } from '../../music/staff-place';
 import { ModuleFiveGame } from './ModuleFiveGame';
 import { createQuestionDeck, MODULE_FIVE_IDS, type ModuleFiveId } from './questions';
 
@@ -88,7 +89,9 @@ describe('module 5 games', () => {
     const deck = startGame('primeira-posicao');
     const question = playUntil(deck, q => q.id.startsWith('phrase-'));
     if (question.answer.kind !== 'board' || question.answer.visual?.kind !== 'measure') throw new Error('expected a phrase');
-    const measure = screen.getByRole('img', { name: '4/4 measure on the staff alone, without tab, with one note ringed' });
+    // The label says which note is ringed and where it sits, not its name.
+    const measure = screen.getByRole('img', { name: question.answer.visual.label });
+    expect(question.answer.visual.label).toContain(`note ${question.answer.visual.highlight! + 1} is ringed`);
     expect(measure.textContent).toBe(`Measure staff only, ringed ${question.answer.visual.highlight}`);
     answerCorrectly(question);
     playNotes.mockClear();
@@ -97,17 +100,28 @@ describe('module 5 games', () => {
     expect(question.sound!.notes).toHaveLength(4);
   });
 
-  it('draws the 8va bracket and the treble clef with an 8, each with a name for screen readers', () => {
+  it('draws the 8va bracket and the treble clef with an 8, named by where the note sits', () => {
     let deck = startGame('notas-agudas', 0.37);
     let question = playUntil(deck, q => q.id.startsWith('ottava-'));
     const key = question.id.slice('ottava-'.length);
-    expect(screen.getByRole('img', { name: 'Note written under an 8va sign' }).textContent).toBe(`Staff ${key} 8va`);
+    expect(screen.getByRole('img', { name: describeStaffNote(key, 'en', { ottava: true }) }).textContent).toBe(`Staff ${key} 8va`);
+    expect(describeStaffNote(key, 'en', { ottava: true })).toMatch(/under an 8va bracket\.$/);
     answerCorrectly(question);
     continueQuiz();
-    // A fresh deck until a clef-8 round comes up.
+    // The rest of the deck until a clef-8 round comes up.
     deck = deck.slice(deck.indexOf(question) + 1);
     question = playUntil(deck, q => q.id.startsWith('clef8-'));
-    expect(screen.getByRole('img', { name: 'Note on a treble clef with an 8 below' }).textContent)
-      .toBe(`Staff ${question.id.slice('clef8-'.length)} clef 8`);
+    const clefKey = question.id.slice('clef8-'.length);
+    expect(screen.getByRole('img', { name: describeStaffNote(clefKey, 'en', { clef: 'treble8' }) }).textContent)
+      .toBe(`Staff ${clefKey} clef 8`);
+  });
+
+  it('names every staff question by where its note sits, for screen readers', () => {
+    const deck = startGame('notas-graves');
+    const question = deck.find(q => q.answer.kind === 'choice' && q.answer.visual.kind === 'staff')
+      ?? deck.find(q => q.answer.kind === 'board' && q.answer.visual?.kind === 'staff')!;
+    playUntil(deck, q => q === question);
+    const key = question.id.slice(question.id.indexOf('-') + 1);
+    expect(screen.getByRole('img', { name: describeStaffNote(key, 'en') }).textContent).toBe(`Staff ${key}`);
   });
 });

@@ -1,5 +1,6 @@
 import { positionKey, soundingMidi, vexKeyToMidi, writtenVexKey } from '../../music/guitar';
 import type { MeasureNote } from '../../music/measure';
+import { describeRingedNote } from '../../music/staff-place';
 import type { Copy, ModuleTwoQuestion as Question } from '../fretboard/model';
 import { measureSound } from '../module-two/reading';
 import { FIRST_POSITION, firstPositionOf, notated, placesOf, readingCopy, readingVexKey } from './common';
@@ -59,14 +60,14 @@ export function firstPositionQuestions(c: Copy): Question[][] {
     // "open string 2", or "string 5, fret 1 (finger 1)".
     const here = r.or(first.map(p => (p.fret === 0 ? c.where(p) : `${c.where(p)} (${text('dedo', 'finger')} ${p.fret})`)));
     const elsewhere = outside.length ? text(
-      ` A mesma nota também está em ${r.places(outside)}, mas fora da primeira posição: ali a mão sai das casas 0 a 4.`,
-      ` The same pitch is also at ${r.places(outside)}, but outside first position: there the hand leaves frets 0–4.`,
+      ` A mesma nota também está ${r.atPlaces(outside)}, mas fora da primeira posição: ali a mão sai das casas 0 a 4.`,
+      ` The same pitch is also ${r.atPlaces(outside)}, but outside first position: there the hand leaves frets 0–4.`,
     ) : '';
     const twice = first.length > 1 ? text(
       ' É a única nota com dois lugares na primeira posição.',
       ' It is the only note with two places in first position.',
     ) : '';
-    return `${r.named(vexKey)}, ${r.place(vexKey)}: ${here}.${twice}${elsewhere}`;
+    return `${r.named(vexKey)}, ${r.placeAndSign(vexKey)}: ${here}.${twice}${elsewhere}`;
   };
   const reveal = (vexKey: string) => ({ ...board, markers: firstPositionOf(vexKey).map(p => r.marker(p, vexKey)) });
 
@@ -102,8 +103,11 @@ export function firstPositionQuestions(c: Copy): Question[][] {
     };
   });
 
-  const measureLabel = text('Compasso em 4/4 só na pauta, sem tablatura, com uma nota circulada',
-    '4/4 measure on the staff alone, without tab, with one note ringed');
+  // Screen readers hear which note is ringed and where it sits, but not its name.
+  const measureLabel = (vexKey: string, index: number) => text(
+    `Compasso em 4/4 só na pauta, sem tablatura, com quatro semínimas: ${describeRingedNote(vexKey, index, 'pt')}.`,
+    `4/4 measure on the staff alone, without tab, with four quarter notes: ${describeRingedNote(vexKey, index, 'en')}.`,
+  );
   const phrase = PHRASES.flatMap(keys => {
     const notes = phraseNotes(keys);
     return keys.map((vexKey, index): Question => {
@@ -115,7 +119,7 @@ export function firstPositionQuestions(c: Copy): Question[][] {
           `Tap the ringed note, note ${index + 1} of the measure, in first position (frets 0–4).`),
         answer: {
           kind: 'board',
-          visual: { kind: 'measure', notes, label: measureLabel, highlight: index, tab: false },
+          visual: { kind: 'measure', notes, label: measureLabel(vexKey, index), highlight: index, tab: false },
           board, accepts,
         },
         explanation: `${located(vexKey)} ${text(
