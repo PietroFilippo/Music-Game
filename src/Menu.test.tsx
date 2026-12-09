@@ -67,7 +67,7 @@ describe('continue recommendation', () => {
   it('suggests the first reading topic once Module 2 is played, then alternates with Modules 3 and 4', () => {
     const played: string[] = [...modulesOneAndTwo];
     const suggested: string[] = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 13; i++) {
       save(done(played));
       const pick = recommendTopic();
       expect(pick.kind).toBe('next');
@@ -75,7 +75,7 @@ describe('continue recommendation', () => {
       played.push(pick.id);
     }
     expect(suggested).toEqual(['notas-graves', 'triades', 'primeira-posicao', 'inversoes-triades', 'pausas', 'arpejos-triades',
-      'notas-agudas', 'triades-progressoes', 'tetrades', 'tetrades-formacoes', 'arpejos-tetrades', 'tetrades-aplicacao']);
+      'colcheias', 'triades-progressoes', 'notas-agudas', 'tetrades', 'tetrades-formacoes', 'arpejos-tetrades', 'tetrades-aplicacao']);
     // Everything played: the weakest topic comes back.
     save({ ...done(played), 'primeira-posicao': { best: 50, last: 90, date: '2026-09-01T10:00:00Z' } });
     expect(recommendTopic()).toEqual({ id: 'primeira-posicao', kind: 'continue' });
@@ -106,23 +106,24 @@ describe('module cards', () => {
     expect(module1.getByRole('article', { name: 'Clefs' }).textContent).toContain('Not played yet');
   });
 
-  it('shows Module 5 with its four topics and the six topics still to come', () => {
+  it('shows Module 5 with its five topics and the five topics still to come', () => {
     const { card } = showMenu();
     const module5 = card('Reading on the guitar');
     expect(module5.getByText('Module 5 · in progress')).toBeDefined();
-    expect(module5.getByRole('img', { name: '0 of 4 topics' })).toBeDefined();
+    expect(module5.getByRole('img', { name: '0 of 5 topics' })).toBeDefined();
     expect(module5.getByText(/Read melodies on the guitar/)).toBeDefined();
-    for (const title of ['Low Notes — Ledger Lines Below', 'First Position', 'Rests', 'High Notes, 8va and the Clef with an\u00a08']) {
+    for (const title of ['Low Notes — Ledger Lines Below', 'First Position', 'Rests', 'Counting Eighths', 'High Notes, 8va and the Clef with an\u00a08']) {
       const topic = within(module5.getByRole('article', { name: title }));
       expect(topic.getByRole('button', { name: 'Learn' })).toBeDefined();
       expect(topic.getByRole('button', { name: 'Practice' })).toBeDefined();
     }
     expect(module5.getByRole('heading', { name: 'Coming next' })).toBeDefined();
-    expect(module5.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Counting eighths', 'Dots and ties',
+    expect(module5.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Dots and ties',
       'Time signatures', 'Key signatures', 'Accidentals in the measure', 'Fifth position: one phrase in two positions']);
-    // In course order: Rests after First Position.
+    // In course order: Rests after First Position, then Counting Eighths.
     const topics = module5.getAllByRole('article').map(a => a.getAttribute('aria-label'));
     expect(topics.indexOf('Rests')).toBe(topics.indexOf('First Position') + 1);
+    expect(topics.indexOf('Counting Eighths')).toBe(topics.indexOf('Rests') + 1);
   });
 
   it('names Module 5 and its upcoming topics in Portuguese', () => {
@@ -132,7 +133,8 @@ describe('module cards', () => {
     expect(module5.getByRole('article', { name: 'Notas Graves — Linhas Suplementares' })).toBeDefined();
     expect(module5.getByRole('heading', { name: 'Próximos tópicos' })).toBeDefined();
     expect(module5.getByRole('article', { name: 'Pausas' })).toBeDefined();
-    expect(module5.getAllByRole('listitem')).toHaveLength(6);
+    expect(module5.getByRole('article', { name: 'Contando Colcheias' })).toBeDefined();
+    expect(module5.getAllByRole('listitem')).toHaveLength(5);
     expect(module5.getByText('Armaduras de clave')).toBeDefined();
   });
 
