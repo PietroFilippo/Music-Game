@@ -30,7 +30,8 @@ describe('tuner', () => {
     renderTuner();
     fireEvent.click(screen.getByRole('button', { name: 'Hear string 6 (E)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Hear string 3 (G)' }));
-    expect(vi.mocked(playNotes).mock.calls).toEqual([[[40]], [[55]]]);
+    // Reference tones ring on together: they do not stop one another as Listen playbacks do.
+    expect(vi.mocked(playNotes).mock.calls).toEqual([[[40], { exclusive: false }], [[55], { exclusive: false }]]);
   });
 
   it('keeps the readout hidden with one line until a note is heard', () => {

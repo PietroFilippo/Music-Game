@@ -161,9 +161,14 @@ function play(plucks: Pluck[], lead: number, listen: boolean): StopPlayback {
   return playback.stop;
 }
 
-/** Plucks MIDI notes in order for Listen: one note, a strummed chord or an arpeggio. Returns a stop function. */
-export function playNotes(notes: number[], { spacing = 0, damping = 0.996, gain = 0.25 } = {}): StopPlayback {
-  return play(notes.map((midi, i) => ({ midi, at: i * spacing, gain, damping })), 0.01, true);
+/**
+ * Plucks MIDI notes in order: one note, a strummed chord or an arpeggio.
+ * Returns a stop function. As a Listen playback (`exclusive`, the default) it
+ * stops the one before; the tuner's reference tones pass false, so tapping
+ * one string after another lets both ring.
+ */
+export function playNotes(notes: number[], { spacing = 0, damping = 0.996, gain = 0.25, exclusive = true } = {}): StopPlayback {
+  return play(notes.map((midi, i) => ({ midi, at: i * spacing, gain, damping })), 0.01, exclusive);
 }
 
 // The click on each count: a short, quiet, high pluck, louder on main beats and higher on a measure's first count.
