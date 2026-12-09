@@ -109,23 +109,25 @@ export const DOT_COUNT_LINES: readonly LineItem[] = [
  * "Listen: which rhythm is it?": the same rhythm dotted, tied or plain. A
  * dotted value and a tie of the same length sound alike, so only one of them
  * is ever offered; the others pick again where the tie or dot holds (the
- * plain version) or move the note. The right one is dotted in some items,
- * tied in some and plain in others.
+ * plain version), move the note, or change a wrong choice once more, so the
+ * drawing most like the other three is not the answer. The right one is
+ * dotted in some items, tied in some and plain in others, and where it is
+ * tied, a wrong choice has a tie too.
  */
 export const DOT_HEAR_ITEMS: readonly HearItem[] = [
   { rhythms: ['qd 8 h', 'q 8 8 h', 'q q h', 'h~ 8 8 q'], pitch: 'g/4' },
-  { rhythms: ['q 8 8 h', 'qd 8 h', 'q q h', '8 8 8 8 h'], pitch: 'b/4' },
-  { rhythms: ['h~ 8 8 q', 'h 8 8 q', 'hd 8 8', 'h q q'], pitch: 'a/4' },
-  { rhythms: ['hd q', 'h q q', 'w', 'q q~ h'], pitch: 'e/4' },
-  { rhythms: ['8 8~ 8 8 h', '8 8 8 8 h', 'q 8 8 h', 'qd 8 h'], pitch: 'c/5' },
-  { rhythms: ['q qd 8 q', 'q q 8 8 q', 'q h~ 8 8', 'q h q'], pitch: 'g/4' },
-  { rhythms: ['h q~ 8 8', 'h q 8 8', 'h q q', 'hd 8 8'], pitch: 'b/4' },
+  { rhythms: ['q 8 8 h', 'qd 8 h', 'qd 8 q q', 'q q h'], pitch: 'b/4' },
+  { rhythms: ['h~ 8 8 q', 'h 8 8 q', 'h 8 8~ q', 'hd 8 8'], pitch: 'a/4' },
+  { rhythms: ['hd q', 'h q q', 'h h', 'w'], pitch: 'e/4' },
+  { rhythms: ['8 8~ 8 8 h', '8 8 8 8 h', '8 8 8 8~ h', 'qd 8 h'], pitch: 'c/5' },
+  { rhythms: ['q qd 8 q', 'q q 8 8 q', 'q q 8 8 8 8', 'q q 8 8~ q'], pitch: 'g/4' },
+  { rhythms: ['h q~ 8 8', 'h q 8 8', 'q q q~ 8 8', 'hd 8 8'], pitch: 'b/4' },
   { rhythms: ['q 8 8 q 8 8', 'qd 8 qd 8', 'q q~ 8 8 q', 'qd 8 h'], pitch: 'a/4' },
   { rhythms: ['h h', 'w', 'hd q', 'h q q'], pitch: 'e/4' },
-  { rhythms: ['h 8 8 q', 'h~ 8 8 q', 'hd 8 8', 'h q q'], pitch: 'g/4' },
-  { rhythms: ['qd 8 q q', 'q 8 8 q q', 'q q q q', 'qd 8 h'], pitch: 'c/5' },
-  { rhythms: ['q h q', 'q q q q', 'q q~ h', 'qd 8 q q'], pitch: 'b/4' },
-  { rhythms: ['8 8~ 8 8 q q', '8 8 8 8 q q', 'qd 8 q q', 'q 8 8 q q'], pitch: 'a/4' },
+  { rhythms: ['h 8 8 q', 'h q q', 'q q q q', 'hd 8 8'], pitch: 'g/4' },
+  { rhythms: ['qd 8 q q', 'q 8 8 q q', 'q 8 8 h', 'qd 8 h'], pitch: 'c/5' },
+  { rhythms: ['q h q', 'q q q q', 'q q h', 'q q~ h'], pitch: 'b/4' },
+  { rhythms: ['8 8~ 8 8 q q', '8 8 8 8 q q', '8 8 8 8~ q q', 'qd 8 q q'], pitch: 'a/4' },
 ];
 
 // Onset misreadings: where a learner who misreads the values before the ring would put it, in ticks into its measure.

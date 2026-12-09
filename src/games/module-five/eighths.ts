@@ -94,22 +94,24 @@ export interface HearItem {
  * "Listen: which rhythm is it?": the right measure and three that sound
  * different but close: a pair of eighths on another beat, the rest and the
  * note of an eighth pair swapped, a pair played as a quarter or a quarter
- * split in two. No two choices start their notes at the same moments.
+ * split in two. One wrong choice is a step from another wrong choice rather
+ * than from the right one, so the drawing most like the other three is not
+ * the answer. No two choices start their notes at the same moments.
  */
 export const EIGHTH_HEAR_ITEMS: readonly HearItem[] = [
-  { rhythms: ['q 8 8 h', '8 8 q h', 'q q h', 'q 8 8 q q'], pitch: 'g/4' },
-  { rhythms: ['8 8 q 8 8 q', 'q 8 8 8 8 q', '8 8 q q q', '8 8 8 8 8 8 q'], pitch: 'b/4' },
-  { rhythms: ['8r 8 q h', '8 8r q h', 'qr q h', '8 8 q h'], pitch: 'a/4' },
-  { rhythms: ['h 8 8 q', 'h q 8 8', 'h q q', '8 8 h q'], pitch: 'e/4' },
-  { rhythms: ['q 8r 8 h', 'q 8 8r h', 'q 8 8 h', 'q qr h'], pitch: 'c/5' },
-  { rhythms: ['q q h', 'q 8 8 h', '8 8 q h', 'q q q q'], pitch: 'g/4' },
-  { rhythms: ['q q 8 8 q', 'q q q 8 8', 'q q q q', 'q 8 8 q q'], pitch: 'b/4' },
-  { rhythms: ['8 8r 8 8r h', '8r 8 8r 8 h', '8 8 8 8 h', 'q 8r 8 h'], pitch: 'a/4' },
-  { rhythms: ['hr 8 8 q', 'hr q 8 8', 'hr q q', 'h 8 8 q'], pitch: 'g/4' },
-  { rhythms: ['qr q h', '8r 8 q h', 'qr 8 8 h', 'q q h'], pitch: 'e/4' },
-  { rhythms: ['h q 8r 8', 'h q 8 8r', 'h 8r 8 q', 'h h'], pitch: 'b/4' },
-  { rhythms: ['qr 8 8 h', 'qr q h', '8 8 qr h', 'qr 8 8 q q'], pitch: 'c/5' },
-  { rhythms: ['8 8 h 8 8', '8 8 h q', 'q h 8 8', '8 8 q q 8 8'], pitch: 'a/4' },
+  { rhythms: ['q 8 8 h', '8 8 q h', '8 8 q q q', 'q q h'], pitch: 'g/4' },
+  { rhythms: ['8 8 q 8 8 q', 'q 8 8 8 8 q', 'q 8 8 q q', '8 8 q q q'], pitch: 'b/4' },
+  { rhythms: ['8r 8 q h', '8 8r q h', '8 8r 8 8 h', 'qr q h'], pitch: 'a/4' },
+  { rhythms: ['h 8 8 q', 'h q 8 8', 'q q q 8 8', '8 8 h q'], pitch: 'e/4' },
+  { rhythms: ['q 8r 8 h', 'q 8 8r h', 'q 8 8r q q', 'q qr h'], pitch: 'c/5' },
+  { rhythms: ['q q h', 'q 8 8 h', '8 8 8 8 h', 'q q q q'], pitch: 'g/4' },
+  { rhythms: ['q q 8 8 q', 'q q q 8 8', 'h q 8 8', 'q 8 8 q q'], pitch: 'b/4' },
+  { rhythms: ['8 8r 8 8r h', '8r 8 8r 8 h', '8 8r 8 8r q q', '8 8 8 8 h'], pitch: 'a/4' },
+  { rhythms: ['hr 8 8 q', 'hr q 8 8', 'hr q q', 'hr q 8r 8'], pitch: 'g/4' },
+  { rhythms: ['qr q h', '8r 8 q h', '8r 8 q q q', 'q q h'], pitch: 'e/4' },
+  { rhythms: ['h q 8r 8', 'h q 8 8r', 'h qr 8 8r', 'h h'], pitch: 'b/4' },
+  { rhythms: ['qr 8 8 h', 'qr q h', 'qr q q q', '8 8 qr h'], pitch: 'c/5' },
+  { rhythms: ['8 8 h 8 8', '8 8 h q', 'q h q', 'q h 8 8'], pitch: 'a/4' },
   { rhythms: ['8r 8 8r 8 q q', '8 8r 8 8r q q', '8r 8 q q q', '8 8 8 8 q q'], pitch: 'g/4' },
 ];
 

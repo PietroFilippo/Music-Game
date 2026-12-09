@@ -62,6 +62,14 @@ function bestGuess(questions: FretboardQuestion[], feature: (q: FretboardQuestio
   return [...groups.values()].reduce((sum, answers) => sum + Math.max(...Object.values(tally(answers))), 0) / questions.length;
 }
 
+/** How many written values must change, come or go to turn one rhythm into another. */
+function editDistance(a: readonly string[], b: readonly string[]) {
+  const d = a.map(() => b.map(() => 0));
+  const at = (i: number, j: number) => (i < 0 ? j + 1 : j < 0 ? i + 1 : d[i][j]);
+  a.forEach((x, i) => b.forEach((y, j) => { d[i][j] = Math.min(at(i - 1, j) + 1, at(i, j - 1) + 1, at(i - 1, j - 1) + (x === y ? 0 : 1)); }));
+  return at(a.length - 1, b.length - 1);
+}
+
 /** How often a rule that scores each choice finds the right one; ties share the credit. */
 function success(questions: FretboardQuestion[], score: (label: string, labels: string[], q: FretboardQuestion) => number) {
   return questions.reduce((sum, q) => {
@@ -412,6 +420,22 @@ describe('counting eighths: listen and pick the notation', () => {
       }],
     ];
     for (const [name, rule] of rules) expect(success(questions, rule), name).toBeLessThanOrEqual(0.4);
+    // One wrong drawing is a step from another wrong one, not from the right one, so neither the drawing most like the
+    // other three (by its written values, or by when its notes start) nor the one least like them is the answer.
+    const rhythmIn = (label: string, q: FretboardQuestion) => choiceOf(q).choices.find(c => c.label === label)!.value.replace(/\./g, ' ');
+    const starts = (rhythm: string) => new Set(tokens(rhythm).filter(t => !t.rest).map(t => t.onset));
+    const looksApart = (a: string, b: string) => editDistance(a.split(' '), b.split(' '));
+    const soundsApart = (a: string, b: string) => {
+      const [x, y] = [starts(a), starts(b)];
+      return [...x].filter(o => !y.has(o)).length + [...y].filter(o => !x.has(o)).length;
+    };
+    const apartFromOthers = (apart: (a: string, b: string) => number) => (l: string, labels: string[], q: FretboardQuestion) =>
+      labels.reduce((sum, other) => sum + apart(rhythmIn(l, q), rhythmIn(other, q)), 0);
+    for (const [name, apart] of [['looks', looksApart], ['sounds', soundsApart]] as const) {
+      const distance = apartFromOthers(apart);
+      expect(success(questions, (l, labels, q) => -distance(l, labels, q)), `${name} most like the others`).toBeLessThanOrEqual(0.4);
+      expect(success(questions, distance), `${name} least like the others`).toBeLessThanOrEqual(0.4);
+    }
   });
 
   it('keeps every drawn note between E4 and C5, so the four drawings share one size', () => {
