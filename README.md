@@ -2,7 +2,7 @@
 
 Sight-reading practice for electric guitar, built with React, TypeScript, Vite and VexFlow. The exercise structure is inspired by [jogosdemusica.com.br](https://jogosdemusica.com.br); lessons and questions in this repository are written for this app.
 
-The course has five module sections. Each can be expanded independently, and the menu remembers the selection. A module starts expanded while it has topics not yet played; finished modules start collapsed. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4, and plans Module 5, reading on the guitar, whose first four topics are built.
+The course has five module sections. Each can be expanded independently, and the menu remembers the selection. A module starts expanded while it has topics not yet played; finished modules start collapsed. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4, and plans Module 5, reading on the guitar, whose topics 1, 2, 3 and 9 are built.
 
 ## Interface
 
@@ -21,7 +21,7 @@ The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000
 - **Quizzes:**
   - The header shows a round strip, correct and wrong counts, a countdown ring when timed, and a sound toggle.
   - In two panes the neck, staff or text is on the left (the neck up to 1160 px wide) and the question, answers and feedback are in a column on the right. After an answer the solution is drawn on the same neck and Continue stays at the bottom of the column. In one column the feedback follows the question, with Continue pinned to the bottom of the screen.
-  - Fretboard topics add a Listen button that plays the answer: one note, both notes of an interval, a scale, a strummed chord or an arpeggio. A measure plays in its rhythm, each note held for its value and rests silent; Module 5's rhythm topics add a soft click on each beat.
+  - Fretboard topics add a Listen button that plays the answer: one note, both notes of an interval, a scale, a strummed chord or an arpeggio. A measure plays in its rhythm, each note held for its value and rests silent; Module 5's rhythm topics count in one measure of clicks and click every beat. A new Listen, a new round or leaving the screen stops the sound.
   - Keys 1–9 pick the matching answer; with a mouse, the answers show their number keys. On the neck, the arrow keys move and Enter selects. Enter or Space continues after an answer, and in automatic mode skips the wait.
   - Opening Settings mid-quiz pauses the timer and any automatic advance.
   - Results compare the score with the previous best and last play, list each missed round with the right answer, and offer Play again, Lesson and Back to course. After misses, Review these N replays the missed questions once each, without changing scores. After a perfect score, the next recommended topic is offered.
