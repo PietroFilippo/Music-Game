@@ -166,6 +166,23 @@ describe('counting', () => {
     expect(spokenCounts('1 2 3 4', 'en')).not.toBe(spokenCounts('1 2 (3) 4', 'en'));
   });
 
+  it('says an offbeat with its beat when the line opens on one', () => {
+    const pickup = line('4/4', '8 | w', { pickup: true });
+    expect(countLine(pickup, 'pt')).toBe('e | 1 2 3 4');
+    // From the line, the pickup is on the "e" of 4; from the written count alone, a bare "e".
+    expect(spokenCounts(pickup, 'pt')).toBe('e do 4, barra de compasso, 1, 2, 3, 4');
+    expect(spokenCounts(pickup, 'en')).toBe('and, bar line, 1, 2, 3, 4');
+    expect(spokenCounts(countLine(pickup, 'pt'), 'pt')).toBe('e, barra de compasso, 1, 2, 3, 4');
+    expect(spokenCounts(line('3/4', '8 8r | hd', { pickup: true }), 'pt')).toBe('3, e do 3 em silêncio, barra de compasso, 1, 2, 3');
+    // Elsewhere the line and its written count are said alike.
+    for (const [meter, rhythm] of [['4/4', 'qr q 8 8r hr'], ['6/8', 'qd 8 8r 8 | 8 8 8 qd'], ['¢', 'q q h | h hr']] as const) {
+      for (const language of ['pt', 'en'] as const) {
+        const l = line(meter, rhythm);
+        expect(spokenCounts(l, language), `${meter} ${rhythm}`).toBe(spokenCounts(countLine(l, language), language));
+      }
+    }
+  });
+
   it('marks which counts are picked, held or silent', () => {
     const marks = countMarks(line('4/4', 'h q~ q | qr q h'), 'en');
     expect(marks.map(m => [m.text, m.attack, m.silent, m.flat, m.startTicks])).toEqual([

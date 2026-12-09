@@ -110,11 +110,13 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
   const counted = (line: RhythmLine) => countLine(line, lang);
   const rhythm = (line: RhythmLine, { counts = true, width }: { counts?: boolean; width?: number } = {}) => (
     <MeasureNotation line={line} tab={false} counts={counts} width={width}
-      label={`${describeLine(line, lang)}${counts ? ` ${text('Contagem escrita embaixo', 'Counts written below')}: ${spokenCounts(counted(line), lang)}.` : ''}`} />
+      label={`${describeLine(line, lang)}${counts ? ` ${text('Contagem escrita embaixo', 'Counts written below')}: ${spokenCounts(line, lang)}.` : ''}`} />
   );
   // A count line in prose: written as under the staff (the Portuguese "e" quoted, so it does not read as
   // the word "e"), and said with its silent beats named, as screen readers skip parentheses.
-  const saidCounts = (counts: string) => <Said text={proseCounts(counts, lang)} spoken={spokenCounts(counts, lang)} />;
+  const saidCounts = (counts: string | RhythmLine) => (
+    <Said text={proseCounts(typeof counts === 'string' ? counts : counted(counts), lang)} spoken={spokenCounts(counts, lang)} />
+  );
   const restName = (duration: Duration) => valueName({ duration, rest: true }, lang);
   const firstLine = restLine('q qr h', ['c/4', 'e/4']);
   // The four rests, each on a small staff named underneath in page text: the whole and half rest first,
@@ -262,14 +264,14 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
       step('Conte as pausas', 'Count through the rests',
         <>
           Conte em voz alta todos os tempos, inclusive os das pausas. Aqui os tempos em silêncio aparecem entre
-          parênteses: {saidCounts(counted(countingLine))}. Diga esses tempos baixinho, ou só na cabeça, mas sem pular
+          parênteses: {saidCounts(countingLine)}. Diga esses tempos baixinho, ou só na cabeça, mas sem pular
           nenhum: assim a nota seguinte entra no tempo certo. A {restName('8')} dura meio tempo, o “e” depois do
           número: {saidCounts('2 (e)')}. Ouvir conta um compasso de cliques antes de começar e segue com um clique em
           cada tempo; o clique do primeiro tempo é um pouco mais forte e mais agudo.
         </>,
         <>
           Count every beat out loud, the rests’ beats too. Here the count shows the silent beats in
-          parentheses: {saidCounts(counted(countingLine))}. Say those beats quietly, or just in your head, but never
+          parentheses: {saidCounts(countingLine)}. Say those beats quietly, or just in your head, but never
           skip one: that way the next note comes in on time. The {restName('8')} lasts half a beat, the {'“&”'} after the
           number: {saidCounts('2 (&)')}. Listen clicks one measure to count you in, then a click on every beat; the
           click on beat 1 is a little louder and higher.
@@ -289,7 +291,7 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
       step('No seu instrumento', 'On your guitar',
         <>
           Leia esta linha de dois compassos na primeira posição: {route(exerciseKeys)}. Conte “1, 2, 3, 4” antes de
-          começar e mantenha a contagem até o fim: {saidCounts(counted(exercise))}. Pare o som em cada pausa, como no
+          começar e mantenha a contagem até o fim: {saidCounts(exercise)}. Pare o som em cada pausa, como no
           passo anterior. E ao passar para outra corda, pare a que você deixa: depois de {n('e/4')} na 4ª corda,
           alivie o dedo 2 ao tocar {n('g/4')} solto, senão {n('e/4')} continua soando por baixo; o dedo, ainda
           encostado, abafa a 4ª corda. Toque três vezes, depois use Ouvir para conferir o ritmo: ele também conta um
@@ -297,7 +299,7 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
         </>,
         <>
           Read this two-measure line in first position: {route(exerciseKeys)}. Count “1, 2, 3, 4” before you start
-          and keep counting to the end: {saidCounts(counted(exercise))}. Stop the sound at each rest, as in the
+          and keep counting to the end: {saidCounts(exercise)}. Stop the sound at each rest, as in the
           previous step. And when you move to another string, stop the one you leave: after {n('e/4')} on string 4,
           ease finger 2 as you pick the open {n('g/4')}, or {n('e/4')} keeps ringing under it; the finger, still
           touching, damps string 4. Play it three times, then use Listen to check the rhythm: it also counts one

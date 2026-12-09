@@ -348,23 +348,36 @@ export function countLine(line: RhythmLine, language: Language): string {
 }
 
 /**
- * A written count line as screen readers should say it, since they skip
- * parentheses: "1 (2) 3 4 | 1" becomes "1, 2 silent, 3, 4, bar line, 1"
- * ("1, 2 em silêncio, 3, 4, barra de compasso, 1"). In Portuguese the
- * offbeat is said "e do 2", as the explanations write it, since a bare "e"
- * reads as the word "and".
+ * A count line as screen readers should say it, since they skip parentheses:
+ * "1 (2) 3 4 | 1" becomes "1, 2 silent, 3, 4, bar line, 1" ("1, 2 em
+ * silêncio, 3, 4, barra de compasso, 1"). In Portuguese the offbeat is said
+ * "e do 2", as the explanations write it, since a bare "e" reads as the word
+ * "and". Given the line, each offbeat takes its beat from where it falls, so a
+ * line that opens on one (a pickup on the "e" of 4) says "e do 4"; given only
+ * the written count, an offbeat with no beat before it is a bare "e".
  */
-export function spokenCounts(text: string, language: Language): string {
+export function spokenCounts(counts: string | RhythmLine, language: Language): string {
   const pt = language === 'pt';
-  let count = '';
-  return text.trim().split(/\s+/).map(token => {
-    if (token === '|') return pt ? 'barra de compasso' : 'bar line';
-    const silent = token.startsWith('(');
-    const syllable = token.replace(/[()\u201c\u201d]/g, '');
-    let said = syllable;
-    if (/^\d+$/.test(syllable)) count = syllable;
-    else said = pt ? `e do ${count}` : 'and';
+  const bar = pt ? 'barra de compasso' : 'bar line';
+  const say = (syllable: string, beat: string | null, silent: boolean) => {
+    const said = /^\d+$/.test(syllable) ? syllable : pt ? (beat ? `e do ${beat}` : 'e') : 'and';
     return silent ? `${said} ${pt ? 'em silêncio' : 'silent'}` : said;
+  };
+  if (typeof counts !== 'string') {
+    const { count } = METERS[counts.meter];
+    const marks = countMarks(counts, language);
+    return counts.measures.map((_, m) => marks.filter(k => k.measure === m)
+      .map(k => say(k.text, String(Math.floor(k.onsetTicks / count) + 1), k.silent)).join(', ')).join(`, ${bar}, `);
+  }
+  let beat: string | null = null;
+  return counts.trim().split(/\s+/).map(token => {
+    if (token === '|') {
+      beat = null;
+      return bar;
+    }
+    const syllable = token.replace(/[()\u201c\u201d]/g, '');
+    if (/^\d+$/.test(syllable)) beat = syllable;
+    return say(syllable, beat, token.startsWith('('));
   }).join(', ');
 }
 

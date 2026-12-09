@@ -188,7 +188,7 @@ export function restQuestions(c: Copy): Question[][] {
   // spoken, with the silent beats named, as screen readers skip parentheses.
   const counted = (line: RhythmLine, spoken = false) => {
     const counts = countLine(line, language);
-    return `${text('Contagem', 'Counted')}: ${spoken ? spokenCounts(counts, language) : proseCounts(counts, language)}.`;
+    return `${text('Contagem', 'Counted')}: ${spoken ? spokenCounts(line, language) : proseCounts(counts, language)}.`;
   };
   /** An explanation and its spoken form, built from the same parts. */
   const explained = (build: (counted: (line: RhythmLine) => string) => string) => ({
@@ -203,7 +203,7 @@ export function restQuestions(c: Copy): Question[][] {
   // Screen readers skip parentheses, so the counts in the label say which beats are silent.
   const withCounts = (line: RhythmLine, highlight?: number): QuestionVisual => ({
     kind: 'rhythm', line, tab: false, counts: true, highlight,
-    label: `${describeLine(line, language, { highlight })} ${text('Contagem escrita embaixo', 'Counts written below')}: ${spokenCounts(countLine(line, language), language)}.`,
+    label: `${describeLine(line, language, { highlight })} ${text('Contagem escrita embaixo', 'Counts written below')}: ${spokenCounts(line, language)}.`,
   });
   const listen = (line: RhythmLine) => restSound(line);
 
