@@ -433,7 +433,9 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
     });
     // Slurs join different pitches, on one line only (the lesson's tie-or-slur comparison).
     for (const [from, to] of JSON.parse(slurred) as [number, number][]) {
-      new Curve(staffNotes[from], staffNotes[to], {}).setStyle({ fillStyle: INK.glyph, strokeStyle: INK.glyph }).setContext(ctx).draw();
+      // Higher than a tie, which hugs the noteheads: a slur arches over the phrase.
+      new Curve(staffNotes[from], staffNotes[to], { cps: [{ x: 0, y: 22 }, { x: 0, y: 22 }], thickness: 2 })
+        .setStyle({ fillStyle: INK.glyph, strokeStyle: INK.glyph }).setContext(ctx).draw();
     }
 
     if (counts) {

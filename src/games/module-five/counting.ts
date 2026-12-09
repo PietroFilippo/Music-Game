@@ -166,9 +166,10 @@ export function rhythmInWords(line: RhythmLine, language: Language): string {
 
 /**
  * Each sound and silence of a line with where it falls, for explanations:
- * "Semínima no 1; colcheias no 2 e no “e” do 2; mínima no 3 (2 tempos)." A
- * note tied on is one sound, named with what it is tied to; measures are
- * walked one by one.
+ * "Semínima no 1; colcheia no 2; colcheia no “e” do 2; mínima no 3 (2
+ * tempos)." A note tied on is one sound, named with what it is tied to, and
+ * a length is given where it is held past a beat, dotted or tied; measures
+ * are walked one by one.
  */
 export function walkLine(line: RhythmLine, language: Language, capital = true): string {
   const pt = language === 'pt';
@@ -181,10 +182,17 @@ export function walkLine(line: RhythmLine, language: Language, capital = true): 
     let end = i;
     while (!isRest(placed[end].event) && (placed[end].event as NoteEvent).tie && placed[end + 1]) end++;
     const length = placed.slice(i, end + 1).reduce((sum, e) => sum + e.lengthTicks, 0);
+    // "colcheia ligada a uma colcheia, no “e” do 1"; "eighth note tied to an eighth note, on the “&” of 1".
+    const tiedTo = (e: PlacedEvent) => {
+      const name = valueName(e.event, language);
+      return pt ? `ligada a uma ${name}` : `tied to ${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+    };
     const name = end > i
-      ? placed.slice(i, end + 1).map((e, k) => (k === 0 ? valueName(e.event, language) : `${pt ? 'ligada a' : 'tied to'} ${valueName(e.event, language)}`)).join(' ')
+      ? `${[valueName(p.event, language), ...placed.slice(i + 1, end + 1).map(tiedTo)].join(' ')},`
       : valueName(p.event, language);
-    const held = length > HALF ? ` (${beatsText(toQuarters(length), language)}${placed[end].measure !== p.measure ? (pt ? ', atravessando a barra' : ', over the bar line') : ''})` : '';
+    // The length is said where it is worth reading: a value held past a beat, dotted or tied.
+    const worth = length > Q || end > i || !!p.event.dot;
+    const held = worth ? ` (${beatsText(toQuarters(length), language)}${placed[end].measure !== p.measure ? (pt ? ', atravessando a barra' : ', over the bar line') : ''})` : '';
     parts[p.measure].push(`${name} ${atCount(p.onsetTicks, language)}${held}`);
   }
   const measures = parts.map(items => items.join('; '));

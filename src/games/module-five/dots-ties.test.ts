@@ -159,6 +159,11 @@ describe('dots and ties: how many times you pick', () => {
         : `each of the ${noteheads(q)} notes is picked`);
     }
     expect(new Set(questions.map(ties))).toEqual(new Set([0, 1, 2, 3]));
+    // A tied note is walked as one sound, with how long it lasts.
+    expect(questions.find(q => q.id === 'picks-8.8~.8.8.q.q')!.explanation)
+      .toContain('Eighth note on 1; eighth note tied to an eighth note, on the “&” of 1 (1 beat); eighth note on the “&” of 2; quarter note on 3; quarter note on 4.');
+    expect(createQuestionPool('ponto-ligadura', 'pt', 'letter').find(q => q.id === 'picks-hd.q~_q~.q.h')!.explanation)
+      .toContain('Compasso 1: mínima pontuada no 1 (3 tempos); semínima ligada a uma semínima ligada a uma semínima, no 4 (3 tempos, atravessando a barra). Compasso 2: mínima no 3 (2 tempos).');
   });
 
   it('cannot be answered by counting noteheads, taking one away, or from where the answer sits', () => {
