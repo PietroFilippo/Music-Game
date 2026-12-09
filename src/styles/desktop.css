@@ -3,7 +3,10 @@
    docs/design/DESKTOP.md, direction B. #root scrolls instead of the page, so
    the scrollbar starts below the buttons rather than beside them. */
 .desktop, .desktop body { height: 100%; overflow: hidden; }
-.desktop #root { height: 100vh; overflow-y: auto; container-type: inline-size; }
+/* The bar's room is kept even when nothing scrolls (scrollbar-gutter), so
+   nothing shifts, and no quiz line is laid out again, when an answer makes the
+   page long enough to scroll. */
+.desktop #root { height: 100vh; overflow-y: auto; scrollbar-gutter: stable; container-type: inline-size; }
 .desktop #root::-webkit-scrollbar { width: 10px; }
 .desktop #root::-webkit-scrollbar-track { background: transparent; margin-top: 32px; }
 .desktop #root::-webkit-scrollbar-thumb { background: var(--line-strong); border: 2px solid var(--bg); border-radius: 5px; }

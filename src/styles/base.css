@@ -125,6 +125,11 @@
 
 * { box-sizing: border-box; }
 
+/* The page keeps its scrollbar's room even when nothing scrolls, so nothing
+   shifts, and no quiz line is laid out again, when an answer makes the page
+   long enough to scroll. (The desktop window scrolls #root instead: desktop.css.) */
+html:not(.desktop) { scrollbar-gutter: stable; }
+
 html, body, #root {
   min-height: 100%;
   margin: 0;
