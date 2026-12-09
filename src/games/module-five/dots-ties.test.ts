@@ -191,6 +191,14 @@ describe('dots and ties: how many times you pick', () => {
       .toContain('Compasso 1: mínima pontuada no 1 (3 tempos); semínima ligada a uma semibreve, no 4 (5 tempos, atravessando a barra). 3 notas escritas − 1 ligadura = 2 palhetadas.');
   });
 
+  it('says a tie over the bar line counts once where a phone breaks the line there, and only on such lines', () => {
+    const overBarline = (q: FretboardQuestion) => tokens(rhythmOf(q)).some((t, i, all) => t.tie && all[i + 1].measure !== t.measure);
+    expect(questions.some(overBarline)).toBe(true);
+    for (const q of questions) expect(q.explanation.includes('continues on the next: it counts once'), q.id).toBe(overBarline(q));
+    expect(createQuestionPool('ponto-ligadura', 'pt', 'letter').find(q => q.id === 'picks-hd.q~_w')!.explanation)
+      .toContain('Se a linha quebra na barra, a ligadura sai do fim de uma linha e continua na seguinte: conta uma vez só.');
+  });
+
   it('cannot be answered by counting noteheads, taking one away, or from where the answer sits', () => {
     const rules: [string, (q: FretboardQuestion) => number][] = [
       ['every notehead', noteheads],

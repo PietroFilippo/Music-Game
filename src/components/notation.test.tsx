@@ -504,7 +504,8 @@ describe('a rhythm drawn in an answer button', () => {
     const dotted = render(<RhythmChoice line={rhythm('4/4', 'qd 8 h~ 8 8', B(4))} />).container;
     expect([...dotted.querySelectorAll('svg path')].filter(p => /A/.test(p.getAttribute('d')!))).toHaveLength(1);
     expect(dotted.querySelectorAll('.vf-stavetie')).toHaveLength(1);
-    for (const key of ['e/4', 'c/5']) {
+    // A4 is the highest note with stems up and B4 the lowest with stems down: the two reach furthest out.
+    for (const key of ['e/4', 'a/4', 'b/4', 'c/5']) {
       const c = render(<RhythmChoice line={rhythm('4/4', '8 8 q h', Array<string>(4).fill(key))} />).container;
       const ysAll = [...c.querySelectorAll('.vf-stem path, .vf-beam path, .vf-notehead path')].flatMap(ys);
       expect(Math.min(...ysAll)).toBeGreaterThan(0);

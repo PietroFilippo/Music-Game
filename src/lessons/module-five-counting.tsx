@@ -70,6 +70,7 @@ export function CountingLesson({ id, onExit, onPractice }: LessonProps & { id: C
   // Topic 5: dots and ties.
   const dotted = readingLine('hd q | qd 8 h', ['c/4', 'e/4', 'g/4', 'e/4', 'c/4']);
   const dottedPair = readingLine('qd 8 qd 8', ['e/4', 'f/4', 'g/4', 'e/4']);
+  const dottedOnTwo = readingLine('q qd 8 q', ['e/4', 'f/4', 'g/4', 'e/4']);
   const tied = readingLine('h~ 8 8 q~ | q q h', ['g/4', 'a/4', 'b/4', 'a/4', 'g/4']);
   const syncopatedTie = readingLine('8 8~ 8 8 h', ['c/4', 'e/4', 'd/4', 'c/4']);
   const syncopatedPlain = readingLine('8 q 8 h', ['c/4', 'e/4', 'd/4', 'c/4']);
@@ -84,13 +85,13 @@ export function CountingLesson({ id, onExit, onPractice }: LessonProps & { id: C
         <>
           A colcheia vale meio tempo: duas colcheias cabem num tempo, no lugar de uma semínima. Para contá-las,
           divida cada tempo em dois e diga {saidCounts(eightEighths)}: o número cai no tempo, junto com o pé que
-          marca o pulso, e o “e” cai no meio, quando o pé sobe. Esse “e” é o contratempo. Ouvir conta um compasso de
+          marca o pulso, e o “e” cai no meio, quando o pé sobe. Esse meio do tempo é o contratempo. Ouvir conta um compasso de
           cliques e toca o compasso; o clique continua só nos tempos, e as colcheias do “e” caem entre dois cliques.
         </>,
         <>
           An eighth note lasts half a beat: two eighths fit in one beat, in place of a quarter note. To count them,
           split each beat in two and say {saidCounts(eightEighths)}: the number falls on the beat, with your foot
-          tapping the pulse, and the “&” falls halfway, as the foot comes up. That “&” is the offbeat. Listen clicks
+          tapping the pulse, and the “&” falls halfway, as the foot comes up. That half of the beat is the offbeat. Listen clicks
           one measure to count you in, then plays the measure; the click stays on the beats, and the eighths on the
           “&” fall between two clicks.
         </>,
@@ -98,20 +99,21 @@ export function CountingLesson({ id, onExit, onPractice }: LessonProps & { id: C
           {rhythm(eightEighths)}
           {listen(eightEighths)}
         </>),
-      step('A barra mostra o tempo', 'Beams show the beat',
+      step('A barra de ligação mostra o tempo', 'Beams show the beat',
         <>
-          Duas colcheias no mesmo tempo são unidas por uma barra; uma colcheia sozinha leva bandeirola. Em 4/4 as
-          barras juntam as colcheias de duas em duas, uma dupla por tempo, e nunca atravessam o meio do compasso,
-          entre o 2 e o 3. Cada barra é um tempo: a primeira colcheia cai no número, a segunda no “e”. Na contagem
-          escrita, todo tempo tem o seu número e o “e” só aparece onde uma nota ou pausa começa: esta linha se conta{' '}
-          {saidCounts(beamed)}.
+          Duas colcheias no mesmo tempo são unidas por uma barra de ligação; uma colcheia sozinha leva bandeirola.
+          As colcheias são agrupadas para mostrar os tempos: aqui, uma dupla por tempo, com a primeira colcheia no
+          número e a segunda no “e”. Em partituras você também vai ver quatro colcheias numa barra só, cobrindo meio
+          compasso de 4/4 (do 1 ao 2, ou do 3 ao 4); a barra não atravessa o meio do compasso, entre o 2 e o 3. Na
+          contagem escrita, todo tempo tem o seu número e o “e” só aparece onde uma nota ou pausa começa: esta linha
+          se conta {saidCounts(beamed)}.
         </>,
         <>
-          Two eighths in the same beat are joined by a beam; an eighth on its own has a flag. In 4/4 the beams join
-          eighths in twos, one pair per beat, and never cross the middle of the measure, between 2 and 3. Each beam
-          is one beat: its first eighth falls on the number, the second on the “&”. In the written count every beat
-          gets its number and the “&” appears only where a note or rest starts: this line is counted{' '}
-          {saidCounts(beamed)}.
+          Two eighths in the same beat are joined by a beam; an eighth on its own has a flag. Eighths are grouped to
+          show the beats: here, one pair per beat, the first eighth on the number and the second on the “&”. In
+          printed music you will also see four eighths under one beam across half a 4/4 measure (1 to 2, or 3 to 4);
+          a beam does not cross the middle of the measure, between 2 and 3. In the written count every beat gets its
+          number and the “&” appears only where a note or rest starts: this line is counted {saidCounts(beamed)}.
         </>,
         <>
           {rhythm(beamed)}
@@ -192,7 +194,7 @@ export function CountingLesson({ id, onExit, onPractice }: LessonProps & { id: C
     'ponto-ligadura': [
       step('O ponto de aumento', 'The dot',
         <>
-          Um ponto depois da nota aumenta metade do valor dela. A mínima vale 2 tempos; a mínima pontuada, 2 + 1 = 3.
+          Um ponto depois da nota acrescenta metade do seu valor. A mínima vale 2 tempos; a mínima pontuada, 2 + 1 = 3.
           A semínima vale 1; a semínima pontuada, 1 + ½ = 1 tempo e meio. A nota pontuada é palhetada uma vez, no
           tempo em que começa, e continua soando nos seguintes: aqui, a mínima pontuada soa no 1, no 2 e no 3. Contagem:{' '}
           {saidCounts(dotted)}.
@@ -213,15 +215,20 @@ export function CountingLesson({ id, onExit, onPractice }: LessonProps & { id: C
           pense em colcheias, “1 e 2 e”: palhete no 1, segure pelo “e” e pelo 2, e toque a colcheia no “e” do 2.
           Na contagem escrita, todo tempo tem o seu número, escrito mesmo quando a nota só continua soando nele, e o
           “e” só aparece onde algo começa. Por isso a dupla se escreve “1 2 e”, e esta linha se conta{' '}
-          {saidCounts(dottedPair)}.
-          Com palhetada alternada, a colcheia do “e” sai para cima.
+          {saidCounts(dottedPair)}. Muitos métodos põem entre parênteses o tempo em que a nota só continua soando,
+          como <Said text="1 (2) “e”" spoken="1, 2 entre parênteses, e do 2" />; aqui os parênteses marcam só silêncio. A
+          semínima pontuada também pode começar no 2 e atravessar o meio do compasso, {saidCounts(dottedOnTwo)}:
+          conte o 3 mesmo assim. Com palhetada alternada, a colcheia do
+          “e” sai para cima.
         </>,
         <>
           The commonest pair with a dot is a dotted quarter followed by an eighth: 2 beats together. To play it,
           think in eighths, “1 & 2 &”: pick on 1, hold through the “&” and 2, and play the eighth on the “&” of 2. In
           the written count every beat gets its number, written even when the note only keeps sounding on it, and the
           “&” appears only where something starts. So the pair is written “1 2 &”, and this line is counted{' '}
-          {saidCounts(dottedPair)}. With alternate picking, the eighth on the “&” is an upstroke.
+          {saidCounts(dottedPair)}. Many method books put a count the note only holds through in parentheses, as in
+          <Said text="1 (2) &" spoken="1, 2 in parentheses, and of 2" />; here parentheses mark silence only. A dotted quarter
+          can also start on 2 and cross the middle of the measure, {saidCounts(dottedOnTwo)}: count the 3 anyway. With alternate picking, the eighth on the “&” is an upstroke.
         </>,
         <>
           {rhythm(dottedPair)}
@@ -232,15 +239,19 @@ export function CountingLesson({ id, onExit, onPractice }: LessonProps & { id: C
           A ligadura é uma curva entre duas notas de mesma altura: elas viram um som só, que dura as duas somadas.
           Palhete só a primeira e segure pela segunda, sem tocar de novo. Ela pode ficar dentro do compasso, como a
           mínima ligada à colcheia (2 tempos e meio, que nenhuma figura sozinha escreve), ou atravessar a barra de
-          compasso, levando o som do 4 até o 1 seguinte. Na tablatura, a nota ligada aparece entre parênteses: é
-          para segurar, não para palhetar. Contagem: {saidCounts(tied)}.
+          compasso, levando o som do 4 até o 1 seguinte. Uma semínima ligada a uma colcheia dura o mesmo que uma
+          semínima pontuada: o ponto é a forma curta dessa ligadura. Se a linha quebra no meio de uma ligadura, a
+          curva sai do fim de uma linha e continua no começo da seguinte: é uma ligadura só. Na tablatura, a nota
+          ligada aparece entre parênteses: é para segurar, não para palhetar. Contagem: {saidCounts(tied)}.
         </>,
         <>
           A tie is a curve between two notes of the same pitch: they become one sound that lasts as long as both
           together. Pick only the first and hold through the second without picking again. It can sit inside the
           measure, like the half note tied to an eighth (2½ beats, which no single value can write), or cross the
-          bar line, carrying the sound from 4 into the next 1. In the tab the tied note is in parentheses: hold it,
-          do not pick it. Counted: {saidCounts(tied)}.
+          bar line, carrying the sound from 4 into the next 1. A quarter tied to an eighth lasts as long as a dotted
+          quarter: the dot is the short way to write that tie. Where a line breaks in the middle of a tie, the curve
+          runs off the end of one line and continues at the start of the next: it is still one tie. In the tab the
+          tied note is in parentheses: hold it, do not pick it. Counted: {saidCounts(tied)}.
         </>,
         <>
           {rhythm(tied, { tab: true })}
@@ -249,16 +260,17 @@ export function CountingLesson({ id, onExit, onPractice }: LessonProps & { id: C
       step('Síncope com ligadura', 'Syncopation with a tie',
         <>
           Na síncope, a nota entra fora do tempo e continua soando no tempo seguinte. Aqui a nota do “e” do 1 está
-          ligada a uma colcheia no 2: palhete no “e” e segure pelo 2, sem palhetar. A mesma síncope também aparece
-          escrita sem ligadura, com uma semínima no “e” do 1. As duas soam iguais e se contam igual,{' '}
-          {saidCounts(syncopatedTie)}; a ligadura deixa você ver onde cai o 2. Muitas partituras usam as duas
-          escritas.
+          ligada a uma colcheia no 2: palhete no “e” e segure pelo 2, sem palhetar; no 2 a mão ainda desce, como na
+          palhetada alternada, mas passa por cima da corda. A mesma síncope também se escreve sem ligadura, com uma
+          semínima no “e” do 1, e é assim que as partituras impressas costumam escrevê-la. As duas soam iguais e se
+          contam igual, {saidCounts(syncopatedTie)}; a ligadura deixa você ver onde cai o 2.
         </>,
         <>
           In syncopation a note comes in off the beat and keeps sounding into the next beat. Here the note on the “&”
-          of 1 is tied to an eighth on 2: pick on the “&” and hold through 2 without picking. The same syncopation is
-          also written without a tie, as a quarter note on the “&” of 1. Both sound the same and are counted the
-          same, {saidCounts(syncopatedTie)}; the tie lets you see where 2 falls. Much printed music uses both.
+          of 1 is tied to an eighth on 2: pick on the “&” and hold through 2 without picking; on 2 the hand still
+          comes down, as in alternate picking, but passes over the string. The same syncopation is also written
+          without a tie, as a quarter note on the “&” of 1, which is how printed music mostly writes it. Both sound
+          the same and are counted the same, {saidCounts(syncopatedTie)}; the tie lets you see where 2 falls.
         </>,
         <>
           {pair([
@@ -271,8 +283,8 @@ export function CountingLesson({ id, onExit, onPractice }: LessonProps & { id: C
         <>
           Uma curva entre duas notas diferentes não é uma ligadura de valor: é uma ligadura de expressão, o ligado.
           Nela as duas notas soam, mas só a primeira é palhetada; a segunda sai da mão que pressiona as cordas, com
-          martelo, puxada ou slide, assunto do Módulo 6. Para não confundir: a mesma nota dos dois lados da curva é
-          ligadura de valor, tocada uma vez só; notas diferentes, ligado. Aqui, {n('g/4')} ligado a {n('g/4')} soa
+          ligado ascendente (martelada), ligado descendente (puxada) ou slide, assunto do Módulo 6. Para não confundir: a mesma nota dos dois lados da curva é
+          ligadura de valor, tocada uma vez só; notas diferentes, ligado. Aqui, {n('g/4')} com ligadura para {n('g/4')} soa
           uma vez por 4 tempos; {n('g/4')} ligado a {n('a/4')} são duas notas.
         </>,
         <>

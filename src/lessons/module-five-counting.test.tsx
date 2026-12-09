@@ -56,6 +56,14 @@ describe('the Counting Eighths lesson', () => {
     expect(screen.getByRole('button', { name: /Ouvir/ })).toBeDefined();
   });
 
+  it('says beams group eighths by the beat, and charts may beam four across half a measure', () => {
+    const { next, copy } = open('colcheias', 'pt');
+    next();
+    expect(screen.getByRole('heading', { name: 'A barra de ligação mostra o tempo' })).toBeDefined();
+    expect(copy().textContent).toContain('quatro colcheias numa barra só');
+    expect(copy().textContent).not.toMatch(/Cada barra é um tempo/);
+  });
+
   it('picks once for a tie and down on every count', () => {
     const strokes = pickStrokes(readingLine('h~ 8 8 q', ['g/4', 'a/4', 'g/4']));
     expect(strokes.map(s => `${s.down ? 'd' : 'u'}${s.plays ? '!' : ''}`).join(' ')).toBe('d! u d u d u! d! u');
@@ -67,8 +75,22 @@ describe('the Dots and Ties lesson', () => {
     const { next, written, spoken } = open('ponto-ligadura', 'pt');
     expect(written()).toEqual(['1 2 3 4 | 1 2 “e” 3 4']);
     next();
-    expect(written()).toEqual(['1 2 “e” 3 4 “e”']);
-    expect(spoken()).toEqual(['1, 2, e do 2, 3, 4, e do 4']);
+    // The pair's count, a method book's held count (parentheses there are not silence), and a dotted quarter on 2.
+    expect(written()).toEqual(['1 2 “e” 3 4 “e”', '1 (2) “e”', '1 2 3 “e” 4']);
+    expect(spoken()).toEqual(['1, 2, e do 2, 3, 4, e do 4', '1, 2 entre parênteses, e do 2', '1, 2, 3, e do 3, 4']);
+  });
+
+  it('tells the held counts of method books from silence, and keeps counting through a dotted quarter on 2', () => {
+    const { next, copy } = open('ponto-ligadura', 'en');
+    next();
+    expect(copy().textContent).toContain('here parentheses mark silence only');
+    expect(copy().textContent).toContain('count the 3 anyway');
+    next();
+    expect(copy().textContent).toContain('A quarter tied to an eighth lasts as long as a dotted quarter');
+    expect(copy().textContent).toContain('it is still one tie');
+    next();
+    expect(copy().textContent).toContain('on 2 the hand still comes down');
+    expect(copy().textContent).toContain('which is how printed music mostly writes it');
   });
 
   it('draws the tie with its tab, and the tie and the slur side by side', () => {

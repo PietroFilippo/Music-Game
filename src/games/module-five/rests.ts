@@ -222,7 +222,7 @@ export function restQuestions(c: Copy): Question[][] {
       : text(`no tempo ${beatNumber}`, `on beat ${beatNumber}`);
     return {
       id: `beat-${rhythmId(item.rhythm)}-${ring + 1}`,
-      prompt: text('Em qual tempo do compasso dela começa a nota circulada?', 'On which beat of its measure does the ringed note start?'),
+      prompt: text('Em qual tempo do seu compasso começa a nota circulada?', 'On which beat of its measure does the ringed note start?'),
       answer: {
         kind: 'choice', visual: question(line, { highlight: ring }), choices: beatChoices, correct: String(beatNumber),
       },

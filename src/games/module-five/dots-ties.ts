@@ -182,11 +182,21 @@ export function dotTieQuestions(c: Copy): Question[][] {
         `${noteheads} notas escritas − ${ties} ${ties === 1 ? 'ligadura' : 'ligaduras'} = ${answer} palhetadas.`,
         `${noteheads} written notes − ${ties} ${ties === 1 ? 'tie' : 'ties'} = ${answer} picks.`,
       );
+    // On a phone the measures wrap, and a tie over the bar line is drawn as a curve leaving one line and another
+    // reaching the next: still one tie.
+    const overBarline = line.measures.slice(0, -1).some(measure => {
+      const last = measure[measure.length - 1];
+      return !isRest(last) && !!last.tie;
+    });
+    const split = overBarline ? text(
+      ' Se a linha quebra na barra, a ligadura sai do fim de uma linha e continua na seguinte: conta uma vez só.',
+      ' Where the line breaks at the bar line, a tie leaves the end of one line and continues on the next: it counts once.',
+    ) : '';
     return {
       id: `picks-${rhythmId(item.rhythm)}`,
       prompt: text('Quantas vezes você palheta para tocar esta linha?', 'How many times do you pick to play this line?'),
       answer: { kind: 'choice', visual: questionDrawing(line, lang), choices, correct: String(answer) },
-      ...explainWithCounts(line, lang, `${walkLine(line, lang)} ${sum}`),
+      ...explainWithCounts(line, lang, `${walkLine(line, lang)} ${sum}${split}`),
       feedbackVisual: countedDrawing(line, lang),
       sound: countingSound(line),
       timeScale: 1.5,
