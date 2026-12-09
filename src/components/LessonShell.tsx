@@ -115,7 +115,7 @@ export function LessonShell({ title, steps, onExit, onPractice }: Props) {
           </div>
           {current.visual && (
             <div className="lesson-panel">
-              <div className="lesson-visual">{current.visual}</div>
+              <div key={step} className="lesson-visual">{current.visual}</div>
             </div>
           )}
         </main>
@@ -139,7 +139,7 @@ export function LessonShell({ title, steps, onExit, onPractice }: Props) {
         <p className="label">{t('lesson.step', { n: step + 1, total })}</p>
         {current.title && <h2 className="lesson-heading">{current.title}</h2>}
         <div className="lesson-text">{current.body}</div>
-        {current.visual && <div className="lesson-visual">{current.visual}</div>}
+        {current.visual && <div key={step} className="lesson-visual">{current.visual}</div>}
       </main>
       <footer className="bottombar">{nav}</footer>
     </div>
