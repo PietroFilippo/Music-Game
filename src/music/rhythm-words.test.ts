@@ -41,5 +41,9 @@ describe('rests and lines for screen readers', () => {
       .toBe('Pauta sem tablatura, em 4/4, um compasso: 1) cabeça cheia, com haste; 2) uma pausa em zigue-zague, de pé; 3) cabeça vazada, com haste.');
     expect(describeLine(buildLine('6/8', '8 | qd qd', ['b/4', 'b/4', 'b/4'], undefined, { pickup: true }), 'en'))
       .toMatch(/^Staff alone, in 6\/8, 2 measures, the first one partial\. Measure 1: 1\) a filled notehead with a stem and a flag\./);
+    // An eighth beside the box keeps its flag: the value behind the box is not drawn, so nothing beams to it.
+    expect(describeLine(buildLine('4/4', 'h q 8 8', Array(4).fill('b/4')), 'en', { placeholder: 3 }))
+      .toBe('Staff alone, in 4/4, one measure: 1) a hollow notehead with a stem; 2) a filled notehead with a stem; '
+        + '3) a filled notehead with a stem and a flag; 4) a dashed box with a question mark.');
   });
 });
