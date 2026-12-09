@@ -36,9 +36,11 @@ interface Item {
  * rest always follows an eighth note on a beat, so the next note starts on a
  * beat. Beat 1 is only ever the first note of a second measure, so second
  * measures also open with rests, and their first note falls on any beat:
- * neither the number of measures nor the ring's place gives the answer, and
- * a half value or an eighth pair before the ring keeps counting each symbol
- * as one beat from working.
+ * neither the number of measures nor the ring's place gives the answer. A
+ * half value or an eighth pair before the ring keeps counting each symbol as
+ * one beat from working, and the rests before beats 3 and 4 are never a lone
+ * quarter rest or an eighth rest after a note, so neither counting each rest
+ * as one beat nor skipping rests works either.
  */
 export const BEAT_LINES: readonly Item[] = [
   { rhythm: '8 8r h q', pitches: ['e/4', 'f/4', 'g/4'], ring: 3 },
@@ -47,7 +49,7 @@ export const BEAT_LINES: readonly Item[] = [
   { rhythm: 'hr q q', pitches: ['a/3', 'b/3'], ring: 2 },
   { rhythm: 'hr h', pitches: ['b/3'], ring: 2 },
   { rhythm: 'qr 8 8r h', pitches: ['d/4', 'g/4'], ring: 4 },
-  { rhythm: 'h qr q', pitches: ['c/4', 'e/4'], ring: 3 },
+  { rhythm: 'qr q 8 8r q', pitches: ['c/4', 'e/4', 'g/4'], ring: 5 },
   { rhythm: 'hr qr q', pitches: ['f/4'], ring: 3 },
   { rhythm: 'q 8 8r qr q', pitches: ['e/4', 'g/4', 'c/5'], ring: 5 },
   { rhythm: 'q q hr | q qr h', pitches: ['c/4', 'd/4', 'e/4', 'g/4'], ring: 4 },
@@ -58,19 +60,19 @@ export const BEAT_LINES: readonly Item[] = [
   { rhythm: 'q h qr | h h', pitches: ['c/5', 'b/4', 'a/4', 'g/4'], ring: 4 },
   { rhythm: 'h h | hr q q', pitches: ['c/4', 'e/4', 'g/4', 'f/4'], ring: 4 },
   { rhythm: 'h h | hr q q', pitches: ['c/4', 'e/4', 'g/4', 'f/4'], ring: 5 },
-  { rhythm: 'w | 8 8r q h', pitches: ['e/4', 'f/4', 'g/4', 'a/4'], ring: 4 },
+  { rhythm: 'q q h | qr h q', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'f/4'], ring: 5 },
   { rhythm: 'w | hr qr q', pitches: ['g/4', 'd/4'], ring: 4 },
   { rhythm: 'h hr | 8 8r h q', pitches: ['a/3', 'c/4', 'b/3', 'c/4'], ring: 5 },
   { rhythm: 'q q q q | hr h', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'b/4'], ring: 6 },
   { rhythm: 'w | qr q hr', pitches: ['e/5', 'c/5'], ring: 3 },
-  { rhythm: 'w | h qr q', pitches: ['c/5', 'a/4', 'f/4'], ring: 4 },
+  { rhythm: 'h h | q 8 8r qr q', pitches: ['c/5', 'a/4', 'f/4', 'g/4', 'e/4'], ring: 7 },
   { rhythm: 'h h | 8 8r qr h', pitches: ['d/4', 'f/4', 'a/4', 'f/4'], ring: 6 },
 ];
 
 /** "Choose the count": whole beats only, at least one rest. */
 export const COUNT_LINES: readonly Item[] = [
-  { rhythm: 'q q qr q', pitches: ['e/4', 'f/4', 'a/4'] },
-  { rhythm: 'q q q qr', pitches: ['c/4', 'd/4', 'e/4'] },
+  { rhythm: 'h qr q', pitches: ['e/4', 'a/4'] },
+  { rhythm: 'h q qr', pitches: ['c/4', 'e/4'] },
   { rhythm: 'h hr', pitches: ['g/4'] },
   { rhythm: 'hr q qr', pitches: ['b/4'] },
   { rhythm: 'q qr q qr', pitches: ['a/3', 'c/4'] },
@@ -87,7 +89,8 @@ export const COUNT_LINES: readonly Item[] = [
 
 /**
  * "Which rest completes the measure?": the boxed value (`ring`, the last one
- * by default) is a rest, sometimes an eighth rest before an eighth note. A measure with nothing else in it takes a whole rest;
+ * by default) is a rest, sometimes an eighth rest before an eighth note; a
+ * lone eighth beside the box does not always mean an eighth rest. A measure with nothing else in it takes a whole rest;
  * a whole rest is never the answer elsewhere, and two-measure lines box a
  * value of every kind, in either measure.
  */
@@ -98,14 +101,14 @@ export const COMPLETE_LINES: readonly Item[] = [
   { rhythm: 'wr | h h', pitches: ['a/3', 'b/3'], ring: 1 },
   { rhythm: 'wr | q h q', pitches: ['d/4', 'e/4', 'c/4'], ring: 1 },
   { rhythm: 'wr', pitches: [], ring: 1 },
-  { rhythm: 'q q hr', pitches: ['e/4', 'g/4'] },
+  { rhythm: '8 8 8r 8 hr', pitches: ['g/4', 'a/4', 'b/4'] },
   { rhythm: 'h hr', pitches: ['a/4'] },
   { rhythm: '8 8 q hr', pitches: ['c/4', 'd/4', 'e/4'] },
   { rhythm: 'q q h | q q hr', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'b/4'] },
   { rhythm: 'w | qr q hr', pitches: ['f/4', 'a/4'] },
   { rhythm: 'h h | h hr', pitches: ['c/5', 'g/4', 'e/4'] },
   { rhythm: 'q q q qr', pitches: ['g/3', 'a/3', 'b/3'] },
-  { rhythm: 'h q qr', pitches: ['c/5', 'b/4'] },
+  { rhythm: 'h 8r 8 qr', pitches: ['c/5', 'b/4'] },
   { rhythm: 'q 8 8 q qr', pitches: ['f/4', 'e/4', 'd/4', 'c/4'] },
   { rhythm: 'w | h q qr', pitches: ['e/4', 'g/4', 'f/4'] },
   { rhythm: 'h h | q h qr', pitches: ['d/4', 'f/4', 'a/4', 'g/4'] },
@@ -219,7 +222,7 @@ export function restQuestions(c: Copy): Question[][] {
       : text(`no tempo ${beatNumber}`, `on beat ${beatNumber}`);
     return {
       id: `beat-${rhythmId(item.rhythm)}-${ring + 1}`,
-      prompt: text('Em qual tempo do seu compasso começa a nota circulada?', 'On which beat of its measure does the ringed note start?'),
+      prompt: text('Em qual tempo do compasso dela começa a nota circulada?', 'On which beat of its measure does the ringed note start?'),
       answer: {
         kind: 'choice', visual: question(line, { highlight: ring }), choices: beatChoices, correct: String(beatNumber),
       },
@@ -346,7 +349,8 @@ export const COUNT_SHAPES: readonly CountShape[] = ['square', 'quieter', 'decoy-
 
 /**
  * The count line of a line of whole beats, with three wrong lines built from
- * plausible miscounts: a rest counted as a note, a half rest counted as one
+ * plausible miscounts: each value counted as one beat (always offered when it
+ * differs from the right line), a rest counted as a note, a half rest counted as one
  * beat, a quarter rest counted as two, the silence a beat late or early, a
  * note read as a rest, and two of these together. Each choice carries its
  * spoken form, as screen readers skip parentheses. Lines of whole beats in
@@ -368,7 +372,10 @@ export function countChoices(line: RhythmLine, language: Language, { shape = 'sq
   const set = (base: boolean[], beats: number[], quiet: boolean) => base.map((x, b) => (beats.includes(b) ? quiet : x));
   const rests = placed.filter(p => isRest(p.event));
   const notes = placed.filter(p => !isRest(p.event));
+  // Every value read as one beat, the last one lasting to the end of its measure: the commonest miscount.
+  const oneEach = line.measures.flatMap(measure => Array.from({ length: per }, (_, b) => isRest(measure[Math.min(b, measure.length - 1)])));
   const misreads: boolean[][] = [
+    oneEach,
     ...rests.map(r => set(silent, beatsOf(r), false)),
     ...rests.filter(r => r.lengthTicks === 2 * Q).map(r => [...silent.slice(0, r.startTicks / Q + 1), ...silent.slice(r.startTicks / Q + 2), false]),
     ...rests.filter(r => r.lengthTicks === Q).map(r => [...silent.slice(0, r.startTicks / Q + 1), true, ...silent.slice(r.startTicks / Q + 1)].slice(0, total)),
@@ -410,7 +417,8 @@ export function countChoices(line: RhythmLine, language: Language, { shape = 'sq
     const seconds = unique(present(singles.map(s => together(first, s)))).sort((a, b) => Math.abs(lean(a)) - Math.abs(lean(b)));
     preferred = [first, ...seconds];
   }
-  const wrong = unique([...preferred, ...all]).slice(0, 3);
+  // The one-beat-per-value miscount comes first, so counting each value as a beat never finds the right line.
+  const wrong = unique([oneEach, ...preferred, ...all]).slice(0, 3);
   return {
     choices: shuffle([correct, ...wrong.map(format)]).map(value => ({ value, label: value, spoken: spokenCounts(value, language) })),
     correct,

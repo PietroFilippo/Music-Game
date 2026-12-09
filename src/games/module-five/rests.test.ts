@@ -170,22 +170,33 @@ describe('rests: on which beat the ringed note starts', () => {
     expect(questions.some(q => q.id === 'beat-h.h_hr.q.q-5' && choiceOf(q).correct === '4')).toBe(true);
   });
 
-  it('cannot be answered by counting every note and rest as one beat', () => {
-    // The ringed value's place in its measure, as if every symbol lasted a beat.
-    const symbolCount = (q: FretboardQuestion) => {
+  it('cannot be answered by misreading what comes before the ring', () => {
+    // The values before the ring in its measure, and the beat a misreading of them gives.
+    const before = (q: FretboardQuestion) => {
       const ts = tokens(rhythmOf(q));
       const ring = ts[Number(q.id.split('-').pop()) - 1];
-      return String(ts.filter(t => t.measure === ring.measure).indexOf(ring) + 1);
+      return ts.filter(t => t.measure === ring.measure && t.onset < ring.onset);
     };
-    const right = questions.filter(q => symbolCount(q) === choiceOf(q).correct);
-    expect(right.length / questions.length).toBeLessThanOrEqual(0.4);
+    const misreadings: [string, (t: Token) => number][] = [
+      ['every note and rest as one beat', () => 1],
+      ['every rest as one beat', t => (t.rest ? 1 : t.beats)],
+      ['rests skipped, one beat per note', t => (t.rest ? 0 : 1)],
+    ];
+    for (const [name, beats] of misreadings) {
+      const right = questions.filter(q => String(1 + before(q).reduce((sum, t) => sum + beats(t), 0)) === choiceOf(q).correct);
+      expect(right.length / questions.length, name).toBeLessThanOrEqual(0.4);
+    }
     // Beat 4 always needs a half value or an eighth pair read.
-    expect(right.every(q => choiceOf(q).correct !== '4')).toBe(true);
+    expect(questions.filter(q => before(q).length + 1 === 4).every(q => choiceOf(q).correct !== '4')).toBe(true);
   });
 });
 
 describe('rests: choose the count', () => {
   const questions = byPrefix('count');
+  const oneBeatEach = (rhythm: string) => rhythm.split('|').map(bar => {
+    const ts = tokens(bar);
+    return [1, 2, 3, 4].map(beat => (ts[Math.min(beat, ts.length) - 1].rest ? `(${beat})` : String(beat))).join(' ');
+  }).join(' | ');
   const countOf = (rhythm: string) => rhythm.split('|').map(bar => {
     const ts = tokens(bar);
     return [1, 2, 3, 4].map(beat => {
@@ -223,16 +234,18 @@ describe('rests: choose the count', () => {
 
   it('lets no simple rule find the right count', () => {
     // How often a rule that scores each choice finds the right one; ties share the credit.
-    const success = (score: (value: string, values: string[]) => number) => questions.reduce((sum, q) => {
+    const success = (score: (value: string, values: string[], q: FretboardQuestion) => number) => questions.reduce((sum, q) => {
       const { choices, correct } = choiceOf(q);
       const values = choices.map(c => c.value);
-      const scores = values.map(v => score(v, values));
+      const scores = values.map(v => score(v, values, q));
       const winners = values.filter((_, i) => scores[i] === Math.max(...scores));
       return sum + (winners.includes(correct) ? 1 / winners.length : 0);
     }, 0) / questions.length;
     const silentBeats = (v: string) => (v.match(/\(/g) ?? []).length;
     const spread = (v: string, values: string[]) => values.reduce((sum, w) => sum + countDistance(v, w), 0);
-    const rules: [string, (v: string, values: string[]) => number][] = [
+    const rules: [string, (v: string, values: string[], q: FretboardQuestion) => number][] = [
+      // The line nearest to counting each value as one beat, the last one to the end of its measure.
+      ['each value one beat', (v, _, q) => -countDistance(v, oneBeatEach(rhythmOf(q)))],
       ['most silent beats', v => silentBeats(v)],
       ['fewest silent beats', v => -silentBeats(v)],
       ['farthest from the others', spread],
@@ -245,6 +258,11 @@ describe('rests: choose the count', () => {
     }
     // Wrong lines combine two miscounts as well as one.
     expect(questions.some(q => choiceOf(q).choices.some(c => countDistance(c.value, choiceOf(q).correct) >= 2))).toBe(true);
+    // Counting each value as one beat is always offered where it is wrong.
+    for (const q of questions) {
+      const misread = oneBeatEach(rhythmOf(q));
+      if (misread !== choiceOf(q).correct) expect(choiceOf(q).choices.map(c => c.value), q.id).toContain(misread);
+    }
   });
 
   it('builds wrong lines from real miscounts of the line, alone or two together', () => {
@@ -315,6 +333,13 @@ describe('rests: which rest completes the measure', () => {
     expect(new Set(twoMeasures.map(q => choiceOf(q).correct))).toEqual(new Set(['w', 'h', 'q', '8']));
     expect(questions.find(q => q.id === 'complete-q.q.h_q.q.hr')!.answer).toMatchObject({ correct: 'h' });
     expect(questions.find(q => q.id === 'complete-w_q.q.q.8.8r')!.answer).toMatchObject({ correct: '8' });
+    // A lone eighth note beside the box (not beamed to another) leaves a half or a quarter beat as often as half a beat.
+    const loneEighthBeside = questions.filter(q => {
+      const ts = tokens(rhythmOf(q));
+      return [boxOf(q) - 1, boxOf(q) + 1].some(i => ts[i]?.value === '8' && !ts[i].rest && ts[i].measure === ts[boxOf(q)].measure
+        && ![ts[i - 1], ts[i + 1]].some(n => n?.value === '8' && !n.rest && n.measure === ts[i].measure));
+    });
+    expect(new Set(loneEighthBeside.map(q => choiceOf(q).correct))).toEqual(new Set(['8', 'h', 'q']));
   });
 
   it('adds up the beats before the box in the explanation', () => {
