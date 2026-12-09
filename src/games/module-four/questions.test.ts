@@ -27,10 +27,10 @@ describe('module 4 banks', () => {
           expect(Number.isInteger(p.fret) && p.fret >= 0 && p.fret <= 12).toBe(true);
           expect(chordPitches).toContain(pitchClassAt(p));
         };
-        expect(q.reveal.markers!.length).toBeGreaterThan(0);
+        expect(q.reveal!.markers!.length).toBeGreaterThan(0);
         if (q.id.startsWith('guide-')) {
           // The previous chord's seventh and every place its resolution sounds; Listen plays the motion.
-          const [source, ...resolutions] = q.reveal.markers!;
+          const [source, ...resolutions] = q.reveal!.markers!;
           expect(source.label).toBe('♭7');
           if (q.answer.kind !== 'board') throw new Error('expected a board answer');
           expect(resolutions.map(m => `${m.string}:${m.fret}`)).toEqual(q.answer.accepts.map(m => `${m.string}:${m.fret}`));
@@ -40,20 +40,20 @@ describe('module 4 banks', () => {
             expect(soundingMidi(source) - soundingMidi(m)).toBeGreaterThanOrEqual(1);
             expect(soundingMidi(source) - soundingMidi(m)).toBeLessThanOrEqual(2);
           });
-          expect(q.sound!.notes).toEqual([soundingMidi(source), soundingMidi(resolutions[0])]);
+          expect(q.sound!.notes!).toEqual([soundingMidi(source), soundingMidi(resolutions[0])]);
           continue;
         }
-        for (const marker of q.reveal.markers!) {
+        for (const marker of q.reveal!.markers!) {
           checkPosition(marker);
           const i = chordPitches.indexOf(pitchClassAt(marker));
           expect(marker.label).toBe(i === 0 ? 'R' : quality.tones[i].degree);
         }
-        expect(q.sound!.notes.length).toBeGreaterThanOrEqual(q.id.startsWith('seventh-') ? 2 : 4);
+        expect(q.sound!.notes!.length).toBeGreaterThanOrEqual(q.id.startsWith('seventh-') ? 2 : 4);
         expect(q.sound!.spacing).toBe(id === 'arpejos-tetrades' ? 0.3 : 0.03);
-        q.sound!.notes.forEach(m => {
+        q.sound!.notes!.forEach(m => {
           expect(Number.isFinite(m)).toBe(true);
           expect(chordPitches).toContain(m % 12);
-          expect(q.reveal.markers!.map(soundingMidi)).toContain(m);
+          expect(q.reveal!.markers!.map(soundingMidi)).toContain(m);
         });
         if (q.answer.kind === 'choice') {
           const { choices, correct } = q.answer;
@@ -111,7 +111,7 @@ describe('module 4 banks', () => {
     const seen = new Set<string>();
     for (const q of createQuestionPool('tetrades-formacoes', 'en', 'letter')) {
       if (q.id.startsWith('order-') && q.answer.kind === 'choice') {
-        const markers = q.reveal.markers!;
+        const markers = q.reveal!.markers!;
         expect(markers[0].label).toBe('R');
         expect(markers.every((m, i) => i === 0 || soundingMidi(m) > soundingMidi(markers[i - 1]))).toBe(true);
         const actual = markers.map(m => m.label === 'R' ? '1' : m.label!.replaceAll('♭', '').replaceAll('♯', '')).join('–');
@@ -120,7 +120,7 @@ describe('module 4 banks', () => {
       }
       if (q.id.startsWith('degree-') && q.answer.kind === 'choice' && q.answer.visual.kind === 'board') {
         const target = q.answer.visual.board.markers!.find(m => m.label === '?')!;
-        expect(q.reveal.markers!.find(m => m.string === target.string && m.fret === target.fret)!.label).toBe(q.answer.correct);
+        expect(q.reveal!.markers!.find(m => m.string === target.string && m.fret === target.fret)!.label).toBe(q.answer.correct);
       }
       if (q.answer.kind === 'board') {
         const i = Number(q.id.split('-').at(-1));
@@ -153,23 +153,23 @@ describe('module 4 banks', () => {
 
   it('completes four-tone arpeggios in either direction and transposes every pitch', () => {
     for (const q of createQuestionPool('arpejos-tetrades', 'en', 'letter')) {
-      expect(new Set(q.reveal.markers!.map(pitchClassAt)).size).toBe(4);
-      expect(q.sound!.notes).toHaveLength(5);
-      const shape = [...q.reveal.markers!].sort((a, b) => soundingMidi(a) - soundingMidi(b));
+      expect(new Set(q.reveal!.markers!.map(pitchClassAt)).size).toBe(4);
+      expect(q.sound!.notes!).toHaveLength(5);
+      const shape = [...q.reveal!.markers!].sort((a, b) => soundingMidi(a) - soundingMidi(b));
       expect(shape.every((p, i) => i === 0 || [0, 1].includes(shape[i - 1].string - p.string))).toBe(true);
       const frets = shape.map(p => p.fret);
       expect(Math.max(...frets) - Math.min(...frets)).toBeLessThanOrEqual(4);
       if (q.id.startsWith('next-') && q.answer.kind === 'board') {
         const index = Number(q.id.split('-').at(-1));
-        const sequence = q.sound!.notes;
+        const sequence = q.sound!.notes!;
         expect(sequence.every((m, i) => i === 0 || (q.id.includes('-up-') ? m > sequence[i - 1] : m < sequence[i - 1]))).toBe(true);
         expect(q.answer.accepts.every(p => soundingMidi(p) === sequence[index])).toBe(true);
         expect(q.answer.board.markers!.map(soundingMidi)).toEqual(sequence.slice(0, index));
       }
       if (q.id.startsWith('transpose-') && q.answer.kind === 'board') {
         q.answer.board.markers!.forEach((m, i) => {
-          expect(q.reveal.markers![i].fret).toBe(m.fret + 2);
-          expect(q.reveal.markers![i].string).toBe(m.string);
+          expect(q.reveal!.markers![i].fret).toBe(m.fret + 2);
+          expect(q.reveal!.markers![i].string).toBe(m.string);
         });
       }
     }

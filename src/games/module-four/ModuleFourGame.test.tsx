@@ -13,7 +13,7 @@ import { createQuestionDeck, MODULE_FOUR_IDS, type SeventhQuestion } from './que
 vi.mock('../../components/Staff', () => ({ Staff: () => <div>Staff diagram</div> }));
 vi.mock('../../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
 const playNotes = vi.fn();
-vi.mock('../../audio/sound', () => ({ playNotes: (...args: unknown[]) => playNotes(...args), playEffect: () => {} }));
+vi.mock('../../audio/sound', () => ({ playNotes: (...args: unknown[]) => playNotes(...args), playEffect: () => {}, stopPlayback: () => {} }));
 
 const cellName = (p: FretPosition, language: Language = 'en') => language === 'pt'
   ? p.fret === 0 ? `Corda ${p.string + 1}, solta` : `Corda ${p.string + 1}, casa ${p.fret}`
@@ -89,8 +89,8 @@ describe('module 4 games', () => {
     answerCorrectly(deck[0]);
     playNotes.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
-    expect(playNotes).toHaveBeenCalledWith(deck[0].sound!.notes, { spacing: 0.03 });
-    expect(deck[0].sound!.notes.length).toBeGreaterThanOrEqual(2);
+    expect(playNotes).toHaveBeenCalledWith(deck[0].sound!.notes!, { spacing: 0.03 });
+    expect(deck[0].sound!.notes!.length).toBeGreaterThanOrEqual(2);
   });
 
   it('plays arpeggio feedback one note at a time', () => {
@@ -98,7 +98,7 @@ describe('module 4 games', () => {
     answerCorrectly(deck[0]);
     playNotes.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
-    expect(playNotes).toHaveBeenCalledWith(deck[0].sound!.notes, { spacing: 0.3 });
+    expect(playNotes).toHaveBeenCalledWith(deck[0].sound!.notes!, { spacing: 0.3 });
   });
 
   it('accepts a fretboard answer using arrows and Enter', () => {

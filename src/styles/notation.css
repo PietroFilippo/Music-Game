@@ -19,6 +19,8 @@
 }
 .lesson-panel { --notation-scale: 2; }
 .lesson-panel .notation-pair { --notation-scale: 1.6; }
+/* A line of several measures stays on one line in the panel, as in the quiz. */
+.lesson-panel .vex-line-multi { --notation-scale: 1.25; }
 .fret-cell { fill: transparent; cursor: pointer; outline: none; }
 /* The hovered position: a light tint (ALPHA.cellHover in src/theme/palette.ts),
    which also covers the fret, so frets keep 3 : 1 under it. */
@@ -41,3 +43,18 @@
 .explorer-readout { min-width: 180px; min-height: 52px; font-size: 15px; line-height: 1.5; }
 .explorer-readout strong { display: block; color: var(--accent); font-size: var(--t3); line-height: 1.2; }
 .explorer-hint { color: var(--muted); font-size: 14px; }
+/* The four rests of the Module 5 Rests lesson: a small staff each, two by two, named underneath in page text. */
+.rest-chart { --notation-scale: 1.4; display: grid; grid-template-columns: repeat(2, auto); justify-content: center; align-items: end; gap: var(--s4) var(--s6); }
+.rest-chart figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
+.rest-chart figcaption { text-align: center; font-size: var(--t0); line-height: 1.4; color: var(--fg-2); }
+.rest-chart figcaption strong { display: block; font-weight: 600; color: var(--fg); }
+.rest-chart figcaption span { display: block; color: var(--muted); }
+.lesson-panel .rest-chart { --notation-scale: 1.8; }
+/* Narrow phones: one rest a row, larger, named beside its staff, so the small blocks of the whole and half rest read. */
+@media (max-width: 399.98px) {
+  .rest-chart { --notation-scale: 1.75; grid-template-columns: minmax(0, max-content); gap: var(--s3); }
+  .rest-chart figure { display: grid; grid-template-columns: calc(118px * var(--notation-scale)) minmax(0, 1fr); align-items: center; column-gap: var(--s3); }
+  /* Right-aligned, the staves line up: both kinds keep the same room right of the staff. */
+  .rest-chart figure > .vex-diagram { justify-self: end; }
+  .rest-chart figcaption { text-align: left; }
+}

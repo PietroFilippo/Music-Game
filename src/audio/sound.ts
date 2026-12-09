@@ -1,3 +1,5 @@
+import type { TimedClick, TimedNote } from '../music/timing';
+
 // Feedback sounds synthesized in the browser as plucked strings
 // (Karplus–Strong), so the app ships no audio files. The same pluck can strum
 // chords when later modules need them.
@@ -74,31 +76,123 @@ export function pluckSamples(frequency: number, sampleRate: number, seconds: num
   return out;
 }
 
-function pluck(ctx: AudioContext, midi: number, at: number, damping: number, gain: number) {
-  const key = `${midi}:${damping}`;
+// A held note's buffer is rounded up to this many seconds, so held notes share buffers.
+const HOLD_STEP = 0.25;
+// How long a held note takes to stop: quick, so a rest after it is heard as silence.
+const RELEASE = 0.03;
+
+// The samples of one pluck, cached: without `hold` it rings for SECONDS, as
+// feedback sounds and chords always have; a held note's buffer lasts at least
+// its length, rounded up so held notes share buffers.
+function pluckBuffer(ctx: AudioContext, midi: number, damping: number, hold?: number): AudioBuffer {
+  const seconds = hold === undefined ? SECONDS : Math.max(SECONDS, Math.ceil((hold + RELEASE * 4) / HOLD_STEP) * HOLD_STEP);
+  const key = hold === undefined ? `${midi}:${damping}` : `${midi}:${damping}:${seconds}`;
   let buffer = buffers.get(key);
   if (!buffer) {
-    buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * SECONDS), ctx.sampleRate);
-    buffer.getChannelData(0).set(pluckSamples(midiToFrequency(midi), ctx.sampleRate, SECONDS, damping));
+    buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate);
+    buffer.getChannelData(0).set(pluckSamples(midiToFrequency(midi), ctx.sampleRate, seconds, damping));
     buffers.set(key, buffer);
   }
+  return buffer;
+}
+
+// One pluck of `buffer` at `at` into `out`. Without `hold` it fades out over
+// SECONDS; with `hold` it sounds for that many seconds (its written length)
+// and then stops, so a rest after it is silent.
+function pluck(ctx: AudioContext, out: AudioNode, buffer: AudioBuffer, at: number, gain: number, hold?: number): AudioBufferSourceNode {
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   const amp = ctx.createGain();
   amp.gain.setValueAtTime(gain, at);
-  amp.gain.exponentialRampToValueAtTime(0.001, at + SECONDS);
-  source.connect(amp).connect(ctx.destination);
+  if (hold === undefined) amp.gain.exponentialRampToValueAtTime(0.001, at + SECONDS);
+  source.connect(amp).connect(out);
   source.start(at);
+  if (hold !== undefined) {
+    const end = at + Math.max(0.05, hold - RELEASE);
+    amp.gain.setValueAtTime(gain, end);
+    amp.gain.setTargetAtTime(0, end, RELEASE / 3);
+    source.stop(end + RELEASE * 3);
+  }
+  return source;
 }
 
-// Pluck MIDI notes in order: one note, a strummed chord or an arpeggio.
-export function playNotes(notes: number[], { spacing = 0, damping = 0.996, gain = 0.25 } = {}): void {
+interface Pluck { midi: number; at: number; gain: number; damping: number; hold?: number }
+
+/** Stops a playback: silent within a few hundredths of a second. Calling it again does nothing. */
+export type StopPlayback = () => void;
+
+// The Listen playback sounding now. A new one stops it first, so two never
+// overlap; HearButton and the quiz stop it when they go away.
+let current: { stop: StopPlayback } | null = null;
+
+/** Stops whatever Listen is playing. */
+export function stopPlayback(): void {
+  current?.stop();
+}
+
+// Schedules plucks through one gain node, so the whole playback can be stopped.
+// Every buffer is built before the start time is read: synthesizing them
+// takes a while on slow phones, and the schedule must not start late.
+function play(plucks: Pluck[], lead: number, listen: boolean): StopPlayback {
+  if (listen) stopPlayback();
   const ctx = audioContext();
-  if (!ctx) return;
-  const start = ctx.currentTime + 0.01;
-  notes.forEach((midi, i) => pluck(ctx, midi, start + i * spacing, damping, gain));
+  if (!ctx) return () => {};
+  const buffers = plucks.map(p => pluckBuffer(ctx, p.midi, p.damping, p.hold));
+  const out = ctx.createGain();
+  out.connect(ctx.destination);
+  const start = ctx.currentTime + lead;
+  const sources = plucks.map((p, i) => pluck(ctx, out, buffers[i], start + p.at, p.gain, p.hold));
+  let stopped = false;
+  const playback = {
+    stop: () => {
+      if (stopped) return;
+      stopped = true;
+      if (current === playback) current = null;
+      const now = ctx.currentTime;
+      out.gain.cancelScheduledValues(now);
+      out.gain.setValueAtTime(out.gain.value, now);
+      out.gain.linearRampToValueAtTime(0, now + 0.03);
+      for (const source of sources) {
+        try { source.stop(now + 0.04); } catch { /* already stopped */ }
+      }
+    },
+  };
+  if (listen) current = playback;
+  return playback.stop;
 }
 
+/**
+ * Plucks MIDI notes in order: one note, a strummed chord or an arpeggio.
+ * Returns a stop function. As a Listen playback (`exclusive`, the default) it
+ * stops the one before; the tuner's reference tones pass false, so tapping
+ * one string after another lets both ring.
+ */
+export function playNotes(notes: number[], { spacing = 0, damping = 0.996, gain = 0.25, exclusive = true } = {}): StopPlayback {
+  return play(notes.map((midi, i) => ({ midi, at: i * spacing, gain, damping })), 0.01, exclusive);
+}
+
+// The click on each count: a short, quiet, high pluck, louder on main beats and higher on a measure's first count.
+const CLICKS: Record<0 | 1 | 2, { midi: number; gain: number }> = {
+  0: { midi: 96, gain: 0.035 },
+  1: { midi: 96, gain: 0.065 },
+  2: { midi: 101, gain: 0.1 },
+};
+const CLICK = { damping: 0.9, length: 0.05 };
+
+/**
+ * Plays notes in rhythm for Listen: each plucked at its start and held for its
+ * length (seconds), so rests are silent, with a soft click on each count.
+ * Returns a stop function; a new playback stops this one.
+ */
+export function playTimed(notes: TimedNote[], clicks: TimedClick[] = [], { damping = 0.996, gain = 0.25 } = {}): StopPlayback {
+  return play([
+    ...notes.map(n => ({ midi: n.midi, at: n.start, gain, damping, hold: n.length })),
+    ...clicks.map(c => ({ midi: CLICKS[c.level].midi, at: c.start, gain: CLICKS[c.level].gain, damping: CLICK.damping, hold: CLICK.length })),
+  ], 0.05, true);
+}
+
+// Sound effects for answers play over whatever Listen is playing, and are not stopped with it.
 export function playEffect(effect: SoundEffect): void {
-  playNotes(EFFECTS[effect].notes, EFFECTS[effect]);
+  const { notes, spacing, damping, gain } = EFFECTS[effect];
+  play(notes.map((midi, i) => ({ midi, at: i * spacing, gain, damping })), 0.01, false);
 }

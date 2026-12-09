@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Fretboard, type FretMarker, type MarkerTone } from '../components/Fretboard';
 import { FretboardExplorer } from '../components/FretboardExplorer';
 import { GuitarTab } from '../components/GuitarTab';
@@ -56,7 +56,7 @@ export function ModuleTwoLesson({ id, onExit, onPractice }: LessonProps & { id: 
   const degree = (string: number, fret: number, label: string, tone: MarkerTone = 'accent'): FretMarker =>
     ({ string, fret, label, tone });
   // Listen buttons sit on their own row, under the diagram they play.
-  const listen = (...buttons: { notes: number[]; label?: string; spacing?: number }[]) =>
+  const listen = (...buttons: ComponentProps<typeof HearButton>[]) =>
     <div className="lesson-listen">{buttons.map((b, i) => <HearButton key={i} {...b} />)}</div>;
 
   // A scale shape labeled with degrees, and the same notes as sounding pitches for playback.
@@ -92,8 +92,8 @@ export function ModuleTwoLesson({ id, onExit, onPractice }: LessonProps & { id: 
         'Numbers alone do not tell you the duration. In this tab, stems and beams also show rhythm: each number under a beam is an eighth note. Two eighth notes take one beat when the quarter note gets one beat. Read the numbers from left to right, aligned with the staff notes.',
         <><MeasureNotation notes={READING_MEASURES[3].notes} label={measureLabel} />{listen(measureSound(READING_MEASURES[3].notes))}</>),
       step('Conte quatro tempos', 'Count four beats',
-        'Retome as figuras rítmicas do Módulo 1. Em 4/4, a semínima vale 1 tempo; a mínima, 2; a semibreve, 4; e a colcheia, meio tempo. Aqui: mínima nos tempos 1–2, semínima no 3 e duas colcheias no 4 (conte “4 e”). Na dúvida sobre a duração de um número, confira a figura na pauta. O áudio toca as alturas com espaçamento uniforme, sem reproduzir este ritmo misto.',
-        'Recall the rhythm figures from Module 1. In 4/4, a quarter note gets 1 beat; a half note, 2; a whole note, 4; and an eighth note, half a beat. Here: a half note on beats 1–2, a quarter on 3, and two eighths on 4 (count “4 and”). If a tab number’s duration is unclear, check the staff symbol. Audio plays the pitches evenly, without reproducing this mixed rhythm.',
+        'Retome as figuras rítmicas do Módulo 1. Em 4/4, a semínima vale 1 tempo; a mínima, 2; a semibreve, 4; e a colcheia, meio tempo. Aqui: mínima nos tempos 1–2, semínima no 3 e duas colcheias no 4 (conte “4 e”). Na dúvida sobre a duração de um número, confira a figura na pauta. Ouvir toca este ritmo: conte junto.',
+        'Recall the rhythm figures from Module 1. In 4/4, a quarter note gets 1 beat; a half note, 2; a whole note, 4; and an eighth note, half a beat. Here: a half note on beats 1–2, a quarter on 3, and two eighths on 4 (count “4 and”). If a tab number’s duration is unclear, check the staff symbol. Listen plays this rhythm: count along.',
         <><MeasureNotation notes={mixedPhrase} label={measureLabel} />{listen(measureSound(mixedPhrase))}</>),
       step('Leia uma frase curta', 'Read a short phrase',
         `Na 1ª corda, leia 3 – 5 – 7 – 5: ${['G', 'A', 'B', 'A'].map(n => readingCopy.name(n as 'G' | 'A' | 'B')).join(' – ')}. São quatro semínimas, uma por tempo: 1, 2, 3, 4. Primeiro conte, depois encontre as casas e toque. A nota na pauta e o número logo abaixo representam o mesmo ataque.`,

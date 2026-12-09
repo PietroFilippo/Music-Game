@@ -13,7 +13,10 @@ vi.mock('../../components/Staff', () => ({ Staff: () => <div>Staff diagram</div>
 vi.mock('../../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
 vi.mock('../../components/MeasureNotation', () => ({ MeasureNotation: () => <div>Measure notation</div> }));
 const playNotes = vi.fn();
-vi.mock('../../audio/sound', () => ({ playNotes: (...args: unknown[]) => playNotes(...args), playEffect: () => {} }));
+const playTimed = vi.fn();
+vi.mock('../../audio/sound', () => ({
+  playNotes: (...args: unknown[]) => playNotes(...args), playTimed: (...args: unknown[]) => playTimed(...args), playEffect: () => {}, stopPlayback: () => {},
+}));
 
 const cellName = (p: FretPosition) =>
   p.fret === 0 ? `String ${p.string + 1}, open` : `String ${p.string + 1}, fret ${p.fret}`;
@@ -202,7 +205,7 @@ describe('module 2 games', () => {
     expect(screen.getByRole('status').textContent).toContain('Correct!');
   });
 
-  it('renders a reading measure and plays its sounding pitches with the configured spacing', () => {
+  it('renders a reading measure and plays its sounding pitches in its rhythm', () => {
     const deck = startGame('leitura-braco');
     const index = deck.findIndex(q => q.answer.kind === 'choice' && q.answer.visual.kind === 'measure');
     expect(index).toBeGreaterThanOrEqual(0);
@@ -213,7 +216,12 @@ describe('module 2 games', () => {
     expect(screen.getByText('Measure notation')).toBeDefined();
     answerCorrectly(deck[index]);
     playNotes.mockClear();
+    playTimed.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
-    expect(playNotes).toHaveBeenCalledWith(deck[index].sound!.notes, { spacing: deck[index].sound!.spacing });
+    expect(playNotes).not.toHaveBeenCalled();
+    // At 100 quarter notes a minute a beat lasts 0.6 s; no clicks and no count-in.
+    const { rhythm } = deck[index].sound!;
+    expect(playTimed).toHaveBeenCalledWith(
+      rhythm!.notes.map(n => ({ midi: n.midi, start: (n.start / 48) * 0.6, length: (n.length / 48) * 0.6 })), []);
   });
 });

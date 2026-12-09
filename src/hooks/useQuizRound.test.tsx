@@ -39,6 +39,23 @@ describe('quiz round sounds', () => {
     expect(effects()).toEqual(['wrong']);
   });
 
+  it('gives a round more time when its question asks for it, and the default time otherwise', () => {
+    vi.useFakeTimers();
+    saveSettings({ difficulty: 'hard' });
+    const scales = [1.5, 1];
+    const { result } = renderHook(() => useQuizRound<string>('pauta-i', 2, { timeScale: round => scales[round] }), { wrapper });
+    expect(result.current.seconds).toBe(6);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(result.current.expired).toBe(false);
+    act(() => vi.advanceTimersByTime(1100));
+    expect(result.current.expired).toBe(true);
+    act(() => result.current.next());
+    expect(result.current.seconds).toBe(4);
+    saveSettings({ difficulty: 'none' });
+    const untimed = renderHook(() => useQuizRound<string>('pauta-i', 2, { timeScale: () => 2 }), { wrapper });
+    expect(untimed.result.current.seconds).toBeNull();
+  });
+
   it('records each answer and timeout against the question ID', () => {
     vi.useFakeTimers();
     saveSettings({ difficulty: 'hard' });

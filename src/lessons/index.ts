@@ -41,6 +41,7 @@ export const LESSONS: Record<GameId, ComponentType<LessonProps>> = {
   'notas-graves': moduleFiveLesson('notas-graves'),
   'primeira-posicao': moduleFiveLesson('primeira-posicao'),
   'notas-agudas': moduleFiveLesson('notas-agudas'),
+  pausas: moduleFiveLesson('pausas'),
 };
 
 function moduleLesson(id: ModuleOneId) {

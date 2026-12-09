@@ -1,4 +1,5 @@
 import type { Language } from '../types';
+import { isRest, METERS, placeEvents, type Duration, type RhythmEvent, type RhythmLine } from './timing';
 
 // Where a written note sits on the treble staff, in words, without naming the
 // note: for explanations ("on the 2nd ledger line below the staff") and for
@@ -97,7 +98,7 @@ export function describeStaffNote(vexKey: string, language: Language, { ottava =
  * How a rhythm figure is drawn, without saying how long it lasts: reading the
  * figure is what the question asks. `beamed`: an eighth joined to a neighbor.
  */
-export function describeFigure(duration: 'w' | 'h' | 'q' | '8', language: Language, beamed = false): string {
+export function describeFigure(duration: Duration, language: Language, beamed = false): string {
   const pt = language === 'pt';
   switch (duration) {
     case 'w': return pt ? 'cabeça vazada, sem haste' : 'a hollow notehead without a stem';
@@ -106,7 +107,71 @@ export function describeFigure(duration: 'w' | 'h' | 'q' | '8', language: Langua
     case '8': return beamed
       ? (pt ? 'cabeça cheia, com haste unida a uma nota vizinha por uma barra' : 'a filled notehead with a stem joined to a neighboring note by a beam')
       : (pt ? 'cabeça cheia, com haste e bandeirola' : 'a filled notehead with a stem and a flag');
+    case '16': return beamed
+      ? (pt ? 'cabeça cheia, com haste unida a uma nota vizinha por duas barras' : 'a filled notehead with a stem joined to a neighboring note by two beams')
+      : (pt ? 'cabeça cheia, com haste e duas bandeirolas' : 'a filled notehead with a stem and two flags');
   }
+}
+
+/**
+ * How a rest is drawn, without naming it: naming it can be the question.
+ * The whole rest hangs from the 4th line and the half rest sits on the 3rd.
+ */
+export function describeRest(duration: Duration, language: Language): string {
+  const pt = language === 'pt';
+  switch (duration) {
+    case 'w': return pt ? 'uma pausa em forma de bloco, pendurada na 4ª linha' : 'a rest shaped like a small block, hanging from the 4th line';
+    case 'h': return pt ? 'uma pausa em forma de bloco, sentada sobre a 3ª linha' : 'a rest shaped like a small block, sitting on the 3rd line';
+    case 'q': return pt ? 'uma pausa em zigue-zague, de pé' : 'an upright zigzag rest';
+    case '8': return pt ? 'uma pausa em forma de 7, com uma bolinha no alto' : 'a rest shaped like a 7, with a dot at the top';
+    case '16': return pt ? 'uma pausa em forma de 7, com duas bolinhas' : 'a rest shaped like a 7, with two dots';
+  }
+}
+
+/** A note or rest as drawn: its figure, its dot, a tie to the next note. */
+export function describeEvent(event: RhythmEvent, language: Language, beamed = false): string {
+  const pt = language === 'pt';
+  const figure = isRest(event) ? describeRest(event.duration, language) : describeFigure(event.duration, language, beamed);
+  const dot = event.dot ? (pt ? ', com um ponto ao lado' : ', with a dot after it') : '';
+  const tie = !isRest(event) && event.tie ? (pt ? ', ligada à nota seguinte' : ', tied to the next note') : '';
+  return `${figure}${dot}${tie}`;
+}
+
+const meterWords = (line: RhythmLine, pt: boolean) => {
+  if (line.meter === 'C') return pt ? 'em C, o 4/4' : 'in C, common time';
+  if (line.meter === '¢') return pt ? 'em C cortado, o 2/2' : 'in cut time, 2/2';
+  return pt ? `em ${line.meter}` : `in ${line.meter}`;
+};
+
+/**
+ * A screen-reader name for a line on the staff alone: the meter, then each
+ * note and rest in order as it is drawn, numbered across the line, with the
+ * ringed one and a placeholder box marked. Nothing is named by value or pitch.
+ */
+export function describeLine(line: RhythmLine, language: Language, { highlight, placeholder }: { highlight?: number; placeholder?: number } = {}): string {
+  const pt = language === 'pt';
+  const placed = placeEvents(line);
+  const count = line.measures.length;
+  const head = pt
+    ? `Pauta sem tablatura, ${meterWords(line, pt)}, ${count === 1 ? 'um compasso' : `${count} compassos`}${line.pickup ? ', o primeiro incompleto' : ''}`
+    : `Staff alone, ${meterWords(line, pt)}, ${count === 1 ? 'one measure' : `${count} measures`}${line.pickup ? ', the first one partial' : ''}`;
+  const short = (e: RhythmEvent) => !isRest(e) && (e.duration === '8' || e.duration === '16');
+  // An eighth shares a beam with a neighbor in the same beat.
+  const beamed = (i: number) => {
+    const { event, measure, onsetTicks } = placed[i];
+    const beat = (o: number) => Math.floor(o / METERS[line.meter].beat);
+    // The value behind a box is not drawn, so it shares no beam.
+    return short(event) && i !== placeholder && [placed[i - 1], placed[i + 1]]
+      .some(p => p && p.flat !== placeholder && p.measure === measure && short(p.event) && beat(p.onsetTicks) === beat(onsetTicks));
+  };
+  const item = (i: number) => {
+    if (i === placeholder) return `${i + 1}) ${pt ? 'um quadro tracejado com um ponto de interrogação' : 'a dashed box with a question mark'}`;
+    const ringed = i === highlight ? (pt ? ', circulada' : ', ringed') : '';
+    return `${i + 1}) ${describeEvent(placed[i].event, language, beamed(i))}${ringed}`;
+  };
+  const measures = line.measures.map((_, m) => placed.filter(p => p.measure === m).map(p => item(p.flat)).join('; '));
+  if (count === 1) return `${head}: ${measures[0]}.`;
+  return `${head}. ${measures.map((text, m) => `${pt ? 'Compasso' : 'Measure'} ${m + 1}: ${text}.`).join(' ')}`;
 }
 
 /** The ringed note of a measure: which one it is, where it sits and its accidental. */

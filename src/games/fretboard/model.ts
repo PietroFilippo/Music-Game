@@ -7,6 +7,7 @@ import {
 import { shuffle } from '../../music/theory';
 import type { Language, Notation } from '../../types';
 import type { MeasureNote } from '../../music/measure';
+import type { RhythmLine, RhythmTiming } from '../../music/timing';
 
 // Fretboard quizzes (modules 2–4) stay between the open strings and the octave at fret 12.
 export const NECK_FRETS = 12;
@@ -30,11 +31,23 @@ export type QuestionVisual =
   | { kind: 'staff'; vexKey: string; ottava?: boolean; clef?: 'treble' | 'treble8' }
   /** `highlight`: the index of the note the question asks about. `tab`: false draws the staff alone. */
   | { kind: 'measure'; notes: MeasureNote[]; label: string; highlight?: number; tab?: boolean }
+  /**
+   * Measures with rests, dots and ties in any meter. `highlight`: a note or rest to ring, by its place in the
+   * line. `placeholder`: an event drawn as a box to work out. `counts`: the counts under the staff;
+   * `countRoom` keeps their room empty, so the feedback's drawing with counts replaces it in place.
+   */
+  | { kind: 'rhythm'; line: RhythmLine; label: string; highlight?: number; placeholder?: number; tab?: boolean; counts?: boolean; countRoom?: boolean }
   | { kind: 'text'; text: string };
 
+/** A multiple-choice answer, shown as its label. Later topics may draw a choice instead (e.g. as notation). */
 export interface Choice {
   value: string;
   label: string;
+  /**
+   * How screen readers should say the label when it reads wrongly aloud (they skip the parentheses of
+   * "1 (2) 3 4"): given as the button's description, after its visible label, which stays its name.
+   */
+  spoken?: string;
 }
 
 export type QuestionAnswer =
@@ -46,12 +59,14 @@ export interface NotatedPosition extends FretPosition {
   flat?: boolean;
 }
 
-/** Sounding pitches (MIDI numbers) played by the feedback's Listen button. */
-export interface QuestionSound {
-  notes: number[];
-  /** Seconds between notes; near 0 strums them as a chord. */
-  spacing?: number;
-}
+/**
+ * What the feedback's Listen button plays: sounding pitches (MIDI numbers) one
+ * after another (`spacing` seconds apart; near 0 strums them as a chord), or a
+ * measure in its rhythm.
+ */
+export type QuestionSound =
+  | { notes: number[]; spacing?: number; rhythm?: undefined }
+  | { rhythm: RhythmTiming; notes?: undefined; spacing?: undefined };
 
 export interface FretboardQuestion {
   /** Stable across plays and languages, for answer history and review. */
@@ -59,12 +74,18 @@ export interface FretboardQuestion {
   prompt: string;
   answer: QuestionAnswer;
   explanation: string;
-  /** Fretboard shown after answering. */
-  reveal: BoardView;
+  /** The explanation as screen readers should say it, when it quotes a count line ("1, 2 silent, 3, 4"). */
+  explanationSpoken?: string;
+  /** Fretboard shown after answering; rhythm questions have none. */
+  reveal?: BoardView;
+  /** Drawn after answering instead of the question's visual, e.g. the measure again with its counts. */
+  feedbackVisual?: QuestionVisual;
   /** Position shown as tablature and written notation after answering. */
   notation?: NotatedPosition;
   /** What Listen plays after answering; defaults to the notation position's sounding pitch. */
   sound?: QuestionSound;
+  /** Answer time as a share of the difficulty's (15, 8 or 4 s): more for a question with more to read. Defaults to 1. */
+  timeScale?: number;
 }
 
 export type ModuleTwoQuestion = FretboardQuestion;

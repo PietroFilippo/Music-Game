@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useId, useRef } from 'react';
 import { Icon } from './Icon';
 import { useStage } from './Stage';
 
 interface Choice<V extends string | number> {
   value: V;
   label: string;
+  /** Said by screen readers after the label, which stays the button's name (voice control uses what is shown). */
+  spoken?: string;
 }
 
 interface Props<V extends string | number> {
@@ -47,6 +49,7 @@ export function AnswerBank<V extends string | number>({
   const showKeys = keyHints ?? column;
   const reveal = forceReveal || lastPick !== undefined;
   const long = choices.some(c => c.label.length > 14);
+  const spokenId = useId();
   const pick = useRef(onPick);
   pick.current = onPick;
 
@@ -68,12 +71,13 @@ export function AnswerBank<V extends string | number>({
         const isCorrect = reveal && c.value === correctValue;
         const isWrongPick = reveal && c.value === lastPick && lastPick !== correctValue;
         return (
+          <Fragment key={String(c.value)}>
           <button
-            key={String(c.value)}
             type="button"
             className={`answer${isCorrect ? ' answer-ok' : isWrongPick ? ' answer-bad' : ''}`}
             disabled={disabled}
             aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
+            aria-describedby={c.spoken ? `${spokenId}-${i}` : undefined}
             onClick={() => onPick(c.value)}
           >
             {isCorrect && <Icon name="check" size={18} />}
@@ -81,6 +85,8 @@ export function AnswerBank<V extends string | number>({
             <span className="answer-label">{c.label}</span>
             {showKeys && i < 9 && <span className="kbd" aria-hidden="true">{i + 1}</span>}
           </button>
+          {c.spoken && <span id={`${spokenId}-${i}`} hidden>{c.spoken}</span>}
+          </Fragment>
         );
       })}
     </div>

@@ -2,7 +2,14 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TWO_PANE } from '../hooks/useMediaQuery';
 import { SettingsProvider } from '../SettingsContext';
+import { HearButton } from './HearButton';
 import { LessonShell, type LessonStep } from './LessonShell';
+
+const stops: ReturnType<typeof vi.fn>[] = [];
+vi.mock('../audio/sound', () => ({
+  playNotes: () => { const stop = vi.fn(); stops.push(stop); return stop; },
+  playTimed: () => { const stop = vi.fn(); stops.push(stop); return stop; },
+}));
 
 const STEPS: LessonStep[] = [
   { title: 'Lines', body: <p>Five lines.</p>, visual: <div>Lines diagram</div> },
@@ -100,5 +107,27 @@ describe('lesson shell, two panes', () => {
     expect(screen.getByRole('button', { name: 'Practice' })).toBeDefined();
     arrow('ArrowLeft', last);
     expect(list.getByRole('button', { name: /Step 2/ }).getAttribute('aria-current')).toBe('step');
+  });
+});
+
+describe('Listen in lessons', () => {
+  it.each([false, true])('stops a step’s playback when the step changes, even to a step drawn alike (two panes: %s)', wide => {
+    // Two steps with the same elements: without a key per step React would keep the same Listen button.
+    const steps: LessonStep[] = [
+      { title: 'One', body: <p>First step.</p>, visual: <div><HearButton notes={[40]} /></div> },
+      { title: 'Two', body: <p>Second step.</p>, visual: <div><HearButton notes={[45]} /></div> },
+    ];
+    window.matchMedia = ((query: string) => ({
+      matches: wide && query === TWO_PANE, media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));
+    render(<SettingsProvider><LessonShell title="Rests" steps={steps} onExit={() => {}} onPractice={() => {}} /></SettingsProvider>);
+    stops.length = 0;
+    fireEvent.click(screen.getByRole('button', { name: /Listen/ }));
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    expect(screen.getByText('Second step.')).toBeDefined();
+    expect(stops[0]).toHaveBeenCalledTimes(1);
   });
 });

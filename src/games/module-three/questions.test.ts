@@ -28,16 +28,16 @@ describe('module 3 banks', () => {
           expect(Number.isInteger(p.fret) && p.fret >= 0 && p.fret <= 12).toBe(true);
           expect(chordPitches).toContain(pitchClassAt(p));
         };
-        expect(q.reveal.markers!.length).toBeGreaterThan(0);
-        for (const marker of q.reveal.markers!) {
+        expect(q.reveal!.markers!.length).toBeGreaterThan(0);
+        for (const marker of q.reveal!.markers!) {
           checkPosition(marker);
           const i = chordPitches.indexOf(pitchClassAt(marker));
           expect(marker.label).toBe(i === 0 ? 'R' : quality.tones[i].degree);
         }
         // Missing-tone questions play the root and the requested tone; the rest play the whole chord.
-        expect(q.sound!.notes.length).toBeGreaterThanOrEqual(q.id.startsWith('missing-') ? 2 : 3);
+        expect(q.sound!.notes!.length).toBeGreaterThanOrEqual(q.id.startsWith('missing-') ? 2 : 3);
         expect(q.sound!.spacing).toBe(id === 'arpejos-triades' ? 0.3 : 0.03);
-        q.sound!.notes.forEach(m => {
+        q.sound!.notes!.forEach(m => {
           expect(Number.isFinite(m)).toBe(true);
           expect(chordPitches).toContain(m % 12);
         });
@@ -92,13 +92,13 @@ describe('module 3 banks', () => {
     const seen = new Set<number>();
     for (const q of pool) {
       if (q.id.startsWith('inversion-') && q.answer.kind === 'choice') {
-        const i = inversionOf(q.chord.root, TRIADS[q.chord.quality], q.reveal.markers!);
+        const i = inversionOf(q.chord.root, TRIADS[q.chord.quality], q.reveal!.markers!);
         expect(q.answer.correct).toBe(String(i));
         seen.add(i);
       }
       if (q.id.startsWith('degree-') && q.answer.kind === 'choice' && q.answer.visual.kind === 'board') {
         const marked = q.answer.visual.board.markers!.find(m => m.label === '?')!;
-        expect(q.reveal.markers!.find(m => m.string === marked.string && m.fret === marked.fret)!.label).toBe(q.answer.correct);
+        expect(q.reveal!.markers!.find(m => m.string === marked.string && m.fret === marked.fret)!.label).toBe(q.answer.correct);
       }
       if (q.answer.kind === 'board') {
         expect(q.answer.accepts).toHaveLength(1);
@@ -110,18 +110,18 @@ describe('module 3 banks', () => {
 
   it('completes ascending and descending arpeggios in the requested octave and transposes every tone', () => {
     for (const q of createQuestionPool('arpejos-triades', 'en', 'letter')) {
-      expect(new Set(q.reveal.markers!.map(pitchClassAt)).size).toBe(3);
+      expect(new Set(q.reveal!.markers!.map(pitchClassAt)).size).toBe(3);
       if (q.id.startsWith('next-') && q.answer.kind === 'board') {
         const index = Number(q.id.split('-').at(-1));
-        const sequence = q.sound!.notes;
+        const sequence = q.sound!.notes!;
         expect(sequence.every((m, i) => i === 0 || (q.id.includes('-up-') ? m > sequence[i - 1] : m < sequence[i - 1]))).toBe(true);
         expect(q.answer.accepts.every(p => soundingMidi(p) === sequence[index])).toBe(true);
         expect(q.answer.board.markers!.map(soundingMidi)).toEqual(sequence.slice(0, index));
       }
       if (q.id.startsWith('transpose-') && q.answer.kind === 'board') {
         q.answer.board.markers!.forEach((m, i) => {
-          expect(q.reveal.markers![i].fret).toBe(m.fret + 2);
-          expect(q.reveal.markers![i].string).toBe(m.string);
+          expect(q.reveal!.markers![i].fret).toBe(m.fret + 2);
+          expect(q.reveal!.markers![i].string).toBe(m.string);
         });
       }
     }
@@ -201,7 +201,7 @@ describe('module 3 banks', () => {
       e.shape.slice(1).forEach((t, i) => expect(e.shape[i].position.string - t.position.string).toBeLessThanOrEqual(1));
     }
     for (const q of createQuestionPool('triades', 'en', 'letter').filter(q => q.id.startsWith('missing-'))) {
-      expect(q.sound!.notes).toHaveLength(2);
+      expect(q.sound!.notes!).toHaveLength(2);
     }
   });
 });

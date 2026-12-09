@@ -1,9 +1,10 @@
-import { fretsForVexKey, naturalAt, positionKey, soundingMidi, writtenVexKey, type FretPosition } from '../../music/guitar';
+import { fretsForVexKey, naturalAt, positionKey, writtenVexKey, type FretPosition } from '../../music/guitar';
 import { DURATION_BEATS, type MeasureDuration, type MeasureNote } from '../../music/measure';
+import { lineSound } from '../../music/timing';
 import { beatLabel, RHYTHM_VALUES } from '../../music/rhythm';
 import { describeFigure, describeRingedNote } from '../../music/staff-place';
 import { shuffle } from '../../music/theory';
-import { NECK_FRETS, type BoardView, type Copy, type ModuleTwoQuestion } from '../fretboard/model';
+import { NECK_FRETS, type BoardView, type Copy, type ModuleTwoQuestion, type QuestionSound } from '../fretboard/model';
 
 const STAFF_NOTES = ['e/3', 'a/3', 'c/4', 'e/4', 'g/4', 'b/4', 'c/5', 'e/5', 'g/5'];
 const PATTERNS: MeasureDuration[][] = [
@@ -18,9 +19,12 @@ export const READING_MEASURES = [0, 1, 5].flatMap(string => PATTERNS.map((durati
   })),
 })));
 
-export function measureSound(notes: MeasureNote[]) {
-  const even = notes.every(n => n.duration === notes[0].duration);
-  return { notes: notes.map(n => soundingMidi(n.position)), spacing: even ? DURATION_BEATS[notes[0].duration] * 0.6 : 0.6 };
+/** A measure's notes play in its rhythm at 100 quarter notes a minute: a quarter note lasts 0.6 s. */
+export const MEASURE_TEMPO = 100;
+
+/** What Listen plays for a 4/4 measure: its sounding pitches, in rhythm. */
+export function measureSound(notes: MeasureNote[]): QuestionSound {
+  return { rhythm: lineSound({ meter: '4/4', measures: [notes] }, { tempo: MEASURE_TEMPO }) };
 }
 
 export function readingQuestions(c: Copy): ModuleTwoQuestion[][] {
@@ -70,7 +74,6 @@ export function readingQuestions(c: Copy): ModuleTwoQuestion[][] {
     const target = notes[index];
     const beats = DURATION_BEATS[target.duration];
     const rhythm = RHYTHM_VALUES.find(r => r.beats === beats)!;
-    const even = notes.every(n => n.duration === notes[0].duration);
     return {
       id: `duration-${id}`,
       prompt: text(`Quanto dura a nota ${index + 1} da tablatura? Em 4/4, a semínima vale um tempo.`,
@@ -88,7 +91,7 @@ export function readingQuestions(c: Copy): ModuleTwoQuestion[][] {
       explanation: text(
         `A nota ${index + 1} (${c.where(target.position)}) é uma ${rhythm.pt.toLowerCase()}: ${beatLabel(beats, 'pt')}. As figuras acima e abaixo indicam o mesmo ritmo; o compasso soma 4 tempos.`,
         `Note ${index + 1} (${c.where(target.position)}) is ${/^[aeiou]/i.test(rhythm.en) ? 'an' : 'a'} ${rhythm.en.toLowerCase()}: ${beatLabel(beats, 'en')}. The symbols above and below show the same rhythm; the measure totals 4 beats.`,
-      ) + (even ? '' : text(' O áudio toca apenas as alturas, com espaçamento uniforme.', ' Audio plays only the pitches, evenly spaced.')),
+      ),
       reveal: board([...new Map(notes.map(n => [positionKey(n.position), n.position])).values()]),
       notation: target.position, sound: measureSound(notes),
     };

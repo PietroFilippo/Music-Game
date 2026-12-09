@@ -91,7 +91,7 @@ export function Tuner({ onBack }: { onBack: () => void }) {
               {LOW_TO_HIGH.map(s => (
                 <button key={s} type="button" className="tuner-string-button" aria-pressed={reading?.string === s}
                   aria-label={t('tuner.referenceString', { n: s + 1, note: stringName(s) })}
-                  onClick={() => playNotes([OPEN_STRING_MIDI[s]])}>
+                  onClick={() => playNotes([OPEN_STRING_MIDI[s]], { exclusive: false })}>
                   <span className="tuner-string-n">{s + 1}</span>
                   <strong className="readout">{stringName(s)}</strong>
                   <span className="tuner-string-play"><Icon name="play" size={16} /></span>

@@ -13,7 +13,7 @@ import { createQuestionDeck, MODULE_THREE_IDS, type TriadQuestion } from './ques
 vi.mock('../../components/Staff', () => ({ Staff: () => <div>Staff diagram</div> }));
 vi.mock('../../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
 const playNotes = vi.fn();
-vi.mock('../../audio/sound', () => ({ playNotes: (...args: unknown[]) => playNotes(...args), playEffect: () => {} }));
+vi.mock('../../audio/sound', () => ({ playNotes: (...args: unknown[]) => playNotes(...args), playEffect: () => {}, stopPlayback: () => {} }));
 
 const cellName = (p: FretPosition, language: Language = 'en') => language === 'pt'
   ? p.fret === 0 ? `Corda ${p.string + 1}, solta` : `Corda ${p.string + 1}, casa ${p.fret}`

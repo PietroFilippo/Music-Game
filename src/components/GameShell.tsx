@@ -7,6 +7,7 @@ import type { QuizRound } from '../hooks/useQuizRound';
 import { useSettings } from '../SettingsContext';
 import { keyIsTaken } from './AnswerBank';
 import { Icon } from './Icon';
+import { Said } from './Said';
 import { useQuizNav } from './QuizNav';
 import { SettingsSheet } from './SettingsSheet';
 import { StageContext } from './Stage';
@@ -27,7 +28,8 @@ export interface QuestionView {
   choices: number;
 }
 
-type Quiz = Pick<QuizRound<unknown>, 'progress' | 'expired' | 'answered' | 'correct' | 'seconds' | 'timerFraction' | 'reviews' | 'setPaused' | 'next'>;
+type Quiz = Pick<QuizRound<unknown>, 'progress' | 'expired' | 'answered' | 'correct' | 'seconds' | 'timerFraction' | 'reviews' | 'setPaused' | 'next'>
+  & Partial<Pick<QuizRound<unknown>, 'needsContinue'>>;
 
 interface Props {
   title: string;
@@ -125,7 +127,8 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
   // A round must not time out or advance where it cannot be seen: behind the
   // settings sheet, in a background tab or with the desktop window in the tray.
   useEffect(() => setPaused(settingsOpen || hidden), [settingsOpen, hidden]);
-  const autoAdvance = settings.advanceMode === 'auto';
+  // A held round (a miss whose feedback is worth studying) waits for Continue as in manual mode.
+  const autoAdvance = settings.advanceMode === 'auto' && !(answered && quiz.needsContinue);
 
   // Enter or Space continues an answered round: in manual mode when focus has
   // left Continue, and in automatic mode to skip the wait.
@@ -204,7 +207,12 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
           <Icon name={verdict === 'correct' ? 'check' : verdict === 'timeout' ? 'clock' : 'cross'} size={22} />
           {t(verdict === 'timeout' ? 'module.timeUp' : verdict === 'correct' ? 'module.correct' : 'module.review')}
         </div>
-        {verdict !== 'correct' && last && <p className="feedback-answer">{t('quiz.answerWas', { answer: last.correct })}</p>}
+        {verdict !== 'correct' && last && (
+          <p className="feedback-answer">
+            <Said text={t('quiz.answerWas', { answer: last.correct })}
+              spoken={last.spokenCorrect && t('quiz.answerWas', { answer: last.spokenCorrect })} />
+          </p>
+        )}
         {feedback}
       </div>
       <div className="continue-bar">
@@ -331,13 +339,13 @@ function Results({ quiz, review = false, reviewMisses, onPlayAgain, onExit }: Re
                       <span className="was">
                         <Icon name={r.given === undefined ? 'clock' : 'cross'} size={14} />
                         <span className="visually-hidden">{t('results.yourAnswer')}: </span>
-                        {r.given ?? t('results.timeout')}
+                        {r.given === undefined ? t('results.timeout') : <Said text={r.given} spoken={r.spokenGiven} />}
                       </span>
                       <span className="missed-arrow" aria-hidden="true">→</span>
                       <span className="is">
                         <Icon name="check" size={14} />
                         <span className="visually-hidden">{t('results.rightAnswer')}: </span>
-                        {r.correct}
+                        <Said text={r.correct} spoken={r.spokenCorrect} />
                       </span>
                     </span>
                   </span>
