@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
   Barline, Beam, Dot, Formatter, Fraction, Stave, StaveNote, StaveTie, TabNote, TabStave, Voice, type Tickable,
 } from 'vexflow/bravura';
@@ -44,7 +44,12 @@ interface LineProps {
   counts?: boolean;
   /** Keep the room the counts take without drawing them, so a drawing with counts can replace this one in place. */
   countRoom?: boolean;
-  /** The drawing's width when the measures share one line; phones always draw 320 per line. */
+  /**
+   * The drawing units to lay the line out in. The two-pane quiz passes its pane's room, since the box
+   * around the drawing there is shrink-wrapped; elsewhere the container is measured.
+   */
+  available?: number;
+  /** The drawing's width when the measures share one line. */
   width?: number;
   notes?: never;
   ottava?: never;
@@ -133,6 +138,9 @@ function SingleMeasure({ notes, label, highlightIndex, tab: withTab = true, otta
 
 
 // Lines of measures (Module 5's rhythm topics).
+
+/** Room after the time signature before the first value. */
+const SIGNATURE_GAP = 8;
 
 const durationCode = (event: RhythmEvent) => `${event.duration}${event.dot ? 'd' : ''}`;
 // A whole rest hangs from the 4th line; the others sit on or around the middle line.
@@ -255,11 +263,12 @@ function drawPlaceholder(ctx: DrawingContext, stave: Stave, note: StaveNote) {
  * scale the layout applies to notation. Undefined until measured, and where
  * ResizeObserver is missing (tests).
  */
-function useAvailableUnits(ref: RefObject<HTMLDivElement | null>): number | undefined {
+function useAvailableUnits(ref: RefObject<HTMLDivElement | null>, enabled: boolean): number | undefined {
   const [units, setUnits] = useState<number>();
-  useEffect(() => {
+  // Measured before the first paint, so a phone does not see the drawing redrawn at another size.
+  useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!enabled || !el || typeof ResizeObserver === 'undefined') return;
     let box = el.parentElement;
     while (box && box.tagName === 'FIGURE') box = box.parentElement;
     if (!box) return;
@@ -269,7 +278,8 @@ function useAvailableUnits(ref: RefObject<HTMLDivElement | null>): number | unde
       const style = getComputedStyle(container);
       const inner = container.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
       const scale = parseFloat(getComputedStyle(el).getPropertyValue('--notation-scale')) || 1;
-      if (inner > 0) setUnits(Math.floor(inner / scale));
+      // Rounded to 10 units, so dragging a window edge does not redraw on every frame.
+      if (inner > 0) setUnits(Math.floor(inner / scale / 10) * 10);
     };
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
@@ -281,17 +291,17 @@ function useAvailableUnits(ref: RefObject<HTMLDivElement | null>): number | unde
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [ref]);
+  }, [ref, enabled]);
   return units;
 }
 
-function LineNotation({ line, label, highlightIndex, tab = true, placeholder, counts = false, countRoom = false, width: requested }: LineProps) {
+function LineNotation({ line, label, highlightIndex, tab = true, placeholder, counts = false, countRoom = false, width: requested, available: given }: LineProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { lang } = useI18n();
-  const measured = useAvailableUnits(ref);
+  const measured = useAvailableUnits(ref, given === undefined);
   // Before the container is measured (and in tests), a phone gets its 320-unit lines.
   const phone = useMediaQuery('(max-width: 480px)');
-  const available = measured ?? (phone ? 320 : undefined);
+  const available = given ?? measured ?? (phone ? 320 : undefined);
   const layout = lineLayout(line, { available, tab, counts: counts || countRoom, width: requested });
   const { width, height } = layout;
   const names = useStringNames().join('|');
@@ -347,7 +357,8 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
         }
         // A line that opens with a note tied over from the line before leaves room for the end of the tie.
         afterClef[m] = Math.max(staff.getNoteStartX(), tabStave?.getNoteStartX() ?? 0);
-        const start = afterClef[m] + (i === 0 && opensTied ? TIED_IN_ROOM : 0);
+        // A little air after the time signature, where a rest would otherwise sit tight against it.
+        const start = afterClef[m] + (i === 0 && opensTied ? TIED_IN_ROOM : 0) + (m === 0 ? SIGNATURE_GAP : 0);
         styleStave(staff).setNoteStartX(start).setContext(ctx).draw();
         if (tabStave) {
           styleStave(tabStave);
@@ -446,5 +457,7 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
     fitDrawing(el, width, height);
   }, [content, shape, width, height, highlightIndex, placeholder, counts, names, palette, lang]);
 
-  return <div className="vex-stave vex-measure" role="img" aria-label={label} ref={ref} />;
+  // Lines of several measures take a smaller scale where layouts give notation a large one (the lesson panel).
+  const multi = line.measures.length > 1 ? ' vex-line-multi' : '';
+  return <div className={`vex-stave vex-measure${multi}`} role="img" aria-label={label} ref={ref} />;
 }

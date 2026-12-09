@@ -19,6 +19,8 @@
 }
 .lesson-panel { --notation-scale: 2; }
 .lesson-panel .notation-pair { --notation-scale: 1.6; }
+/* A line of several measures stays on one line in the panel, as in the quiz. */
+.lesson-panel .vex-line-multi { --notation-scale: 1.25; }
 .fret-cell { fill: transparent; cursor: pointer; outline: none; }
 /* The hovered position: a light tint (ALPHA.cellHover in src/theme/palette.ts),
    which also covers the fret, so frets keep 3 : 1 under it. */

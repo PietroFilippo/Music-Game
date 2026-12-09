@@ -298,7 +298,11 @@ export function lineLayout(line: RhythmLine, { available, tab = true, counts = f
   let groups: number[][] = [all];
   let drawingWidth: number;
   if (oneLine) {
-    drawingWidth = width ?? (line.measures.length === 1 && !line.pickup ? 500 : natural(all));
+    // A single measure keeps the single measure's 500 units where there is room, and takes the room there is on
+    // a phone (never under 320), so its staff is drawn at about the size of a wrapped line's.
+    const single = line.measures.length === 1 && !line.pickup;
+    const singleWidth = available === undefined ? 500 : Math.max(MIN_LINE_WIDTH, Math.min(500, available));
+    drawingWidth = width ?? (single ? singleWidth : natural(all));
   } else {
     groups = [];
     for (const m of all) {

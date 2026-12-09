@@ -457,6 +457,22 @@ describe('the layout of a line of measures', () => {
     }
   });
 
+  it('draws one measure as wide as the room on a phone, so its staff is not shrunk', () => {
+    const one = rhythm('4/4', 'q q q 8 8r', B(4));
+    const widthFor = (available?: number) => lineLayout(one, { tab: false, available }).width;
+    // Where there is room it keeps 500 units; on a phone it takes the room there is, never under 320.
+    expect(widthFor()).toBe(500);
+    expect(widthFor(900)).toBe(500);
+    expect(widthFor(360)).toBe(360);
+    expect(widthFor(380)).toBe(380);
+    expect(widthFor(300)).toBe(320);
+    // So a phone draws it at about the scale of a wrapped two-measure line: 1 unit a pixel.
+    phone(true);
+    expect(svgOf(drawLine(one)).getAttribute('viewBox')).toBe(`0 0 320 ${STAFF_ONLY_HEIGHT}`);
+    expect(svgOf(drawLine(rhythm('4/4', 'w | w', B(2)))).getAttribute('viewBox')!.split(' ')[2]).toBe('320');
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
   it('adds no room under a tab for counts, which sit between staff and tab', () => {
     const withTab = buildLine('4/4', 'w', ['x'], () => ({ position: { string: 1, fret: 3 } }));
     expect(lineLayout(withTab, { counts: true }).height).toBe(310);

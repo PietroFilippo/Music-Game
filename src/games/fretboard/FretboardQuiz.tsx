@@ -18,11 +18,14 @@ import { NECK_FRETS, type BoardView, type FretboardQuestion, type QuestionSound,
 
 type BoardRoom = 'interactive' | 'plain';
 
+/** The share of the stage pane a line of measures may take. */
+const RHYTHM_SHARE = 0.85;
+
 // In the two-pane stage notation is drawn larger, keeping room for the neck
 // that is or will be shown under it.
 function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board?: BoardRoom }) {
   const { lang } = useI18n();
-  const { wide } = useStage();
+  const { wide, width: pane } = useStage();
   switch (visual.kind) {
     case 'tab': return (
       <StageNotation width={220} height={140} max={520} board={board} share={board === 'interactive' ? 0.4 : 0.6}>
@@ -45,12 +48,14 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
       // Room for counts not yet drawn is kept only in the two-pane stage, where the drawing with the
       // counts replaces this one in place; stacked, the feedback draws it below instead.
       const countRoom = !!visual.countRoom && wide;
-      // The stage scales the drawing from the size it is drawn at when the measures share one line.
-      const size = lineLayout(visual.line, { tab: visual.tab ?? true, counts: visual.counts || countRoom });
+      // In the stage the line is laid out from the pane's room (85 % of it, rounded), not from the box around the
+      // drawing, which is shrink-wrapped to the previous round's drawing; the question and its feedback share it.
+      const available = wide && pane ? Math.floor((pane * RHYTHM_SHARE) / 10) * 10 : undefined;
+      const size = lineLayout(visual.line, { tab: visual.tab ?? true, counts: visual.counts || countRoom, available });
       return (
-        <StageNotation width={size.width} height={size.height} max={900} board={board} share={0.85}>
+        <StageNotation width={size.width} height={size.height} max={900} board={board} share={RHYTHM_SHARE}>
           <MeasureNotation line={visual.line} label={visual.label} highlightIndex={visual.highlight} placeholder={visual.placeholder}
-            tab={visual.tab} counts={visual.counts} countRoom={countRoom} />
+            tab={visual.tab} counts={visual.counts} countRoom={countRoom} available={available} />
         </StageNotation>
       );
     }
