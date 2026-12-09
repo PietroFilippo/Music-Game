@@ -110,7 +110,7 @@ describe('module 5 question banks', () => {
     expect(counts).toEqual({
       'notas-graves': [7, 11, 16],
       'primeira-posicao': [29, 28, 72],
-      pausas: [20, 14, 20, 16],
+      pausas: [24, 14, 24, 16],
       'notas-agudas': [6, 8, 5, 6],
     });
   });
@@ -263,10 +263,12 @@ describe('first position (primeira-posicao)', () => {
       const target = keys[visual.highlight!];
       expect(Number(q.id.split('-').pop())).toBe(visual.highlight! + 1);
       expect(sortPlaces(answer.accepts)).toEqual(sortPlaces(placesOf(target, 4)));
-      // Four quarter notes in rhythm, a beat every 0.6 s as before.
+      // Four quarter notes in rhythm, a beat every 0.6 s as before (100 a minute), without clicks.
       expect(q.sound).toEqual({
-        notes: visual.notes.map(n => soundingMidi(n.position)),
-        rhythm: { tempo: 100, length: 4, notes: [0, 1, 2, 3].map(start => ({ start, length: 1 })) },
+        rhythm: {
+          tempo: 100, beat: 48, length: 4 * 48, countIn: 0, clicks: [],
+          notes: visual.notes.map((n, i) => ({ midi: soundingMidi(n.position), start: i * 48, length: 48 })),
+        },
       });
       // Steps and small leaps.
       for (let i = 1; i < 4; i++) expect(Math.abs(diatonic(keys[i]) - diatonic(keys[i - 1]))).toBeLessThanOrEqual(3);

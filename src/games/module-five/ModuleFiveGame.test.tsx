@@ -7,6 +7,9 @@ import { getAttempts } from '../../store/attempts';
 import { getScore } from '../../store/scores';
 import type { FretboardQuestion } from '../fretboard/model';
 import { describeStaffNote } from '../../music/staff-place';
+import { spokenCounts } from '../../music/timing';
+import { act } from '@testing-library/react';
+import { TWO_PANE } from '../../hooks/useMediaQuery';
 import { ModuleFiveGame } from './ModuleFiveGame';
 import { createQuestionDeck, MODULE_FIVE_IDS, type ModuleFiveId } from './questions';
 
@@ -25,8 +28,10 @@ vi.mock('../../components/MeasureNotation', () => ({
 }));
 const playNotes = vi.fn();
 const playTimed = vi.fn();
+const stopPlayback = vi.fn();
 vi.mock('../../audio/sound', () => ({
   playNotes: (...args: unknown[]) => playNotes(...args), playTimed: (...args: unknown[]) => playTimed(...args), playEffect: () => {},
+  stopPlayback: () => stopPlayback(),
 }));
 
 const cellName = (p: FretPosition) =>
@@ -35,7 +40,8 @@ const cellName = (p: FretPosition) =>
 function answerCorrectly(question: FretboardQuestion) {
   const { answer } = question;
   if (answer.kind === 'choice') {
-    fireEvent.click(screen.getByRole('button', { name: answer.choices.find(c => c.value === answer.correct)!.label }));
+    const right = answer.choices.find(c => c.value === answer.correct)!;
+    fireEvent.click(screen.getByRole('button', { name: right.ariaLabel ?? right.label }));
   } else {
     fireEvent.click(screen.getByRole('button', { name: cellName(answer.accepts[0]) }));
   }
@@ -102,8 +108,14 @@ describe('module 5 games', () => {
     answerCorrectly(question);
     playTimed.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
-    expect(playTimed).toHaveBeenCalledWith(question.sound!.notes.map((midi, i) => ({ midi, start: i * 0.6, length: 0.6 })), []);
-    expect(question.sound!.notes).toHaveLength(4);
+    const [played, clicks] = playTimed.mock.calls[0] as [{ midi: number; start: number; length: number }[], unknown[]];
+    expect(clicks).toEqual([]);
+    played.forEach((n, i) => {
+      expect(n.midi).toBe(question.sound!.rhythm!.notes[i].midi);
+      expect(n.start).toBeCloseTo(i * 0.6);
+      expect(n.length).toBeCloseTo(0.6);
+    });
+    expect(question.sound!.rhythm!.notes).toHaveLength(4);
   });
 
   it('draws the 8va bracket and the treble clef with an 8, named by where the note sits', () => {
@@ -139,21 +151,31 @@ describe('module 5 games', () => {
     expect(screen.getByRole('timer').getAttribute('aria-label')).toBe('30 seconds left');
     expect(screen.getByRole('img', { name: question.answer.visual.label }).textContent).toBe('Measure staff only, ringed undefined');
     expect(document.querySelectorAll('svg.fretboard')).toHaveLength(0);
+    // Screen readers hear each count line with its silent beats named.
+    for (const c of question.answer.choices) expect(screen.getByRole('button', { name: c.ariaLabel })).toBeDefined();
     answerCorrectly(question);
-    // No neck after answering either: the measure again, with its counts.
+    // No neck after answering either, and the measure is drawn once: in the feedback, with its counts.
     expect(document.querySelectorAll('svg.fretboard')).toHaveLength(0);
     expect(screen.queryByText('Tab and staff')).toBeNull();
+    expect(screen.queryByRole('img', { name: question.answer.visual.label })).toBeNull();
+    expect(screen.getAllByText(/^Measure /)).toHaveLength(1);
     const feedback = question.feedbackVisual!;
     if (feedback.kind !== 'rhythm') throw new Error('expected a rhythm feedback');
     expect(screen.getByRole('img', { name: feedback.label }).textContent).toBe('Measure staff only, ringed undefined, with counts');
-    expect(feedback.label).toContain(`Counts written below: ${question.answer.correct}.`);
-    // Listen plays it in rhythm at 80 quarter notes a minute, clicking every beat.
+    expect(feedback.label).toContain(`Counts written below: ${spokenCounts(question.answer.correct, 'en')}.`);
+    // Listen counts in a measure of clicks, then plays the rhythm at 80 quarter notes a minute, clicking every beat.
     playTimed.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
-    const [notes, clicks] = playTimed.mock.calls[0] as [{ midi: number; start: number; length: number }[], { start: number }[]];
-    expect(notes.map(n => n.midi)).toEqual(question.sound!.notes);
-    expect(notes.map(n => n.start)).toEqual(question.sound!.rhythm!.notes.map(t => t.start * 0.75));
+    const [notes, clicks] = playTimed.mock.calls[0] as [{ midi: number; start: number; length: number }[], { start: number; level: number }[]];
+    expect(notes.map(n => n.midi)).toEqual(question.sound!.rhythm!.notes.map(n => n.midi));
+    expect(notes.map(n => n.start)).toEqual(question.sound!.rhythm!.notes.map(n => (n.start / 48) * 0.75));
+    expect(Math.min(...notes.map(n => n.start))).toBeGreaterThanOrEqual(4 * 0.75);
     expect(clicks.map(c => c.start)).toEqual(Array.from({ length: clicks.length }, (_, i) => i * 0.75));
+    expect(clicks.slice(0, 5).map(c => c.level)).toEqual([2, 1, 1, 1, 2]);
+    // Moving on stops whatever is still playing.
+    stopPlayback.mockClear();
+    continueQuiz();
+    expect(stopPlayback).toHaveBeenCalled();
   });
 
   it('boxes the missing rest, then draws the rest ringed in the feedback', () => {
@@ -165,10 +187,99 @@ describe('module 5 games', () => {
     expect(screen.getByRole('img', { name: answer.visual.label }).textContent).toBe(`Measure staff only, ringed undefined, box ${box}`);
     expect(answer.visual.label).toContain('a dashed box with a question mark');
     const wrong = answer.choices.find(c => c.value !== answer.correct)!;
-    fireEvent.click(screen.getByRole('button', { name: wrong.label }));
+    fireEvent.click(screen.getByRole('button', { name: wrong.ariaLabel ?? wrong.label }));
     expect(screen.getByRole('status').textContent).toContain('Let’s review');
     expect(screen.getByRole('status').textContent).toContain(answer.choices.find(c => c.value === answer.correct)!.label);
     expect(screen.getByRole('img', { name: question.feedbackVisual!.kind === 'rhythm' ? question.feedbackVisual!.label : '' }).textContent)
       .toBe(`Measure staff only, ringed ${box}, with counts`);
+  });
+
+  it('waits for Continue after a missed rhythm question even when rounds advance by themselves', () => {
+    vi.useFakeTimers();
+    try {
+      const deck = startGame('pausas', 0.37, { advanceMode: 'auto', autoAdvanceDelayMs: 900 });
+      // A right answer still moves on by itself.
+      const first = deck[0];
+      answerCorrectly(first);
+      act(() => vi.advanceTimersByTime(1000));
+      expect(screen.getByText('Round 2 of 10')).toBeDefined();
+      // A miss keeps its counts, explanation and Listen until Continue.
+      const second = deck[1];
+      if (second.answer.kind !== 'choice') throw new Error('expected a choice question');
+      const wrong = second.answer.choices.find(c => c.value !== (second.answer as { correct: string }).correct)!;
+      fireEvent.click(screen.getByRole('button', { name: wrong.ariaLabel ?? wrong.label }));
+      act(() => vi.advanceTimersByTime(5000));
+      expect(screen.getByText('Round 2 of 10')).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Listen' })).toBeDefined();
+      const next = screen.getByRole('button', { name: /^Continue/ });
+      expect(next.className).not.toContain('auto-fill');
+      expect(document.activeElement).toBe(next);
+      fireEvent.click(next);
+      expect(screen.getByText('Round 3 of 10')).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('still moves on by itself after a miss in other quizzes', () => {
+    vi.useFakeTimers();
+    try {
+      const deck = startGame('notas-graves', 0.37, { advanceMode: 'auto', autoAdvanceDelayMs: 900 });
+      const question = deck[0];
+      if (question.answer.kind === 'choice') {
+        const { answer } = question;
+        fireEvent.click(screen.getByRole('button', { name: answer.choices.find(c => c.value !== answer.correct)!.label }));
+      } else {
+        const wrongCell = Array.from({ length: 78 }, (_, i) => ({ string: Math.floor(i / 13), fret: i % 13 }))
+          .find(p => !(question.answer as { accepts: FretPosition[] }).accepts.some(a => a.string === p.string && a.fret === p.fret))!;
+        fireEvent.click(screen.getByRole('button', { name: cellName(wrongCell) }));
+      }
+      expect(screen.getByRole('status').textContent).toContain('Let’s review');
+      act(() => vi.advanceTimersByTime(1000));
+      expect(screen.getByText('Round 2 of 10')).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('in two panes, swaps the counted measure in place of the question without a neck or a jump', () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query === TWO_PANE, media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const deck = startGame('pausas');
+      const question = deck[0];
+      if (question.answer.kind !== 'choice' || question.answer.visual.kind !== 'rhythm') throw new Error('expected a rhythm question');
+      const pane = () => document.querySelector('.stage .vis')!;
+      const scale = () => (pane().querySelector('.stage-notation') as HTMLElement | null)?.style.getPropertyValue('--notation-scale');
+      expect(pane().querySelector('.board-slot')).toBeNull();
+      expect(pane().textContent).toContain('Measure staff only');
+      const before = scale();
+      answerCorrectly(question);
+      // The feedback copy, with its counts, replaces the question in the visual pane; no neck, no second copy.
+      expect(pane().textContent).toContain('with counts');
+      expect(screen.getAllByText(/^Measure /)).toHaveLength(1);
+      expect(document.querySelectorAll('svg.fretboard')).toHaveLength(0);
+      expect(pane().querySelector('.board-slot')).toBeNull();
+      expect(scale()).toBe(before);
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+  });
+
+  it('keeps the extra reading time when missed rounds are reviewed again', () => {
+    const deck = startGame('pausas', 0.37, { difficulty: 'easy' });
+    for (const question of deck) {
+      if (question.answer.kind !== 'choice') throw new Error('expected a choice question');
+      const { answer } = question;
+      const wrong = answer.choices.find(c => c.value !== answer.correct)!;
+      fireEvent.click(screen.getByRole('button', { name: wrong.ariaLabel ?? wrong.label }));
+      continueQuiz();
+    }
+    fireEvent.click(screen.getByRole('button', { name: /^Review these/ }));
+    // Questions with the same prompt share their time scale; the first one replayed is on screen.
+    const reviewed = deck.find(q => screen.queryByText(q.prompt))!;
+    expect(reviewed.timeScale ?? 1).toBeGreaterThan(1);
+    expect(screen.getByRole('timer').getAttribute('aria-label')).toBe(`${Math.round(15 * reviewed.timeScale!)} seconds left`);
   });
 });
