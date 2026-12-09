@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   attackCount, buildLine, countLine, countMarks, countSyllable, DURATION_TICKS, eventQuarters, eventTicks, fillsMeter, isMainBeat,
-  lineProblems, lineSound, measureQuarters, METERS, parseRhythm, placeEvents, playbackSchedule, rhythmId, spokenCounts,
+  lineProblems, lineSound, measureQuarters, METERS, parseRhythm, placeEvents, playbackSchedule, proseCounts, rhythmId, spokenCounts,
   TICKS_PER_QUARTER, timingInSeconds, type Meter, type RhythmLine,
 } from './timing';
 
@@ -84,6 +84,9 @@ describe('onsets', () => {
     expect(placeEvents(l).map(p => p.start)).toEqual([0, 1, 3]);
     expect(onsets(line('3/4', '8 8 | hd', { pickup: true }))).toEqual([2, 2.5, 0]);
     expect(lineProblems(l)).toEqual([]);
+    // A pickup leads in with notes: not silence, and not a rest first.
+    expect(lineProblems(line('4/4', 'qr | h h', { pickup: true }))).toEqual(['measure 1: a pickup starts with a note']);
+    expect(lineProblems(line('4/4', 'qr q | h h', { pickup: true }))).toEqual(['measure 1: a pickup starts with a note']);
   });
 });
 
@@ -109,6 +112,11 @@ describe('attacks and ties', () => {
     expect(lineProblems(l)).toEqual([]);
     (l.measures[1][0] as { position: { string: number; fret: number } }).position = { string: 2, fret: 3 };
     expect(lineProblems(l)).toEqual(['measure 1, note 2: a tie needs a next note of the same pitch']);
+    // A tie joins one written note: F♯ tied to G♭ sounds the same but is not a tie.
+    expect(lineProblems(buildLine('4/4', 'h h~ | w', ['e/4', 'f#/4']))).toEqual([]);
+    const enharmonic = buildLine('4/4', 'h h~ | w', ['e/4', 'f#/4']);
+    (enharmonic.measures[1][0] as { pitch: string }).pitch = 'gb/4';
+    expect(lineProblems(enharmonic)).toEqual(['measure 1, note 2: a tie needs a next note of the same pitch']);
   });
 });
 
@@ -150,7 +158,11 @@ describe('counting', () => {
     expect(spokenCounts('1 (2) 3 4', 'en')).toBe('1, 2 silent, 3, 4');
     expect(spokenCounts('1 2 (3) 4', 'pt')).toBe('1, 2, 3 em silêncio, 4');
     expect(spokenCounts('1 (&) 2 | (1) 2', 'en')).toBe('1, and silent, 2, bar line, 1 silent, 2');
-    expect(spokenCounts('1 (e) 2 | 1', 'pt')).toBe('1, e em silêncio, 2, barra de compasso, 1');
+    // In Portuguese the offbeat is said "e do 1", as the explanations write it.
+    expect(spokenCounts('1 (e) 2 | 1', 'pt')).toBe('1, e do 1 em silêncio, 2, barra de compasso, 1');
+    expect(spokenCounts('3 e 4', 'pt')).toBe('3, e do 3, 4');
+    expect(proseCounts('1 (e) 2 e 3', 'pt')).toBe('1 (“e”) 2 “e” 3');
+    expect(proseCounts('1 (&) 2', 'en')).toBe('1 (&) 2');
     expect(spokenCounts('1 2 3 4', 'en')).not.toBe(spokenCounts('1 2 (3) 4', 'en'));
   });
 
@@ -193,13 +205,24 @@ describe('writing rests so the beats stay visible', () => {
   it('writes a silent dotted-quarter beat of 6/8 as one dotted quarter rest', () => {
     expect(lineProblems(line('6/8', 'qd qdr'))).toEqual([]);
     expect(lineProblems(line('6/8', 'qd 8r 8r 8r'))).toEqual(['measure 1, beat 2: a silent beat is one rest of 1.5 quarters']);
-    expect(lineProblems(line('6/8', 'qd qr 8r'))).toEqual(['measure 1, beat 2: a silent beat is one rest of 1.5 quarters']);
-    expect(lineProblems(line('6/8', 'qr 8r qd'))).toEqual(['measure 1, beat 1: a silent beat is one rest of 1.5 quarters']);
-    // Part of a beat may still be silent in eighths or a quarter.
+    expect(lineProblems(line('6/8', 'qd qr 8r'))).toEqual([
+      'measure 1, value 2 (a rest): compound time writes silence inside a beat in eighth rests',
+      'measure 1, beat 2: a silent beat is one rest of 1.5 quarters',
+    ]);
+    expect(lineProblems(line('6/8', 'qr 8r qd'))).toContain('measure 1, beat 1: a silent beat is one rest of 1.5 quarters');
+  });
+
+  it('writes part of a 6/8 beat silent in eighth rests, never a quarter rest', () => {
+    const quarterRest = (value: number) => [`measure 1, value ${value} (a rest): compound time writes silence inside a beat in eighth rests`];
+    // ♪ 𝄽 and 𝄽 ♪ inside a beat are errors.
+    expect(lineProblems(line('6/8', '8 qr qd'))).toEqual(quarterRest(2));
+    expect(lineProblems(line('6/8', 'qr 8 qd'))).toEqual(quarterRest(1));
+    expect(lineProblems(line('6/8', 'qd qr 8'))).toEqual(quarterRest(2));
+    expect(lineProblems(line('6/8', '8 8 qr 8 8'))).toEqual(quarterRest(3));
+    // 𝄾 𝄾 ♪, ♪ 𝄾 𝄾 and ♪ 𝄾 ♪ are right.
     expect(lineProblems(line('6/8', '8r 8r 8 qd'))).toEqual([]);
-    expect(lineProblems(line('6/8', 'qr 8 qd'))).toEqual([]);
-    expect(lineProblems(line('6/8', '8 qr qd'))).toEqual(['measure 1, value 2 (a rest): starts off its own value']);
-    expect(lineProblems(line('6/8', '8 8 qr 8 8'))).toEqual(['measure 1, value 3 (a rest): crosses the group at 1.5 quarters']);
+    expect(lineProblems(line('6/8', '8 8r 8r qd'))).toEqual([]);
+    expect(lineProblems(line('6/8', '8 8r 8 qd'))).toEqual([]);
   });
 
   it('takes no dotted rests in simple time', () => {

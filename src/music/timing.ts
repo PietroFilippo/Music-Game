@@ -1,5 +1,5 @@
 import type { Language } from '../types';
-import { GUITAR_WRITTEN_OFFSET, soundingMidi, vexKeyToMidi, type FretPosition } from './guitar';
+import { GUITAR_WRITTEN_OFFSET, soundingMidi, vexKeyToMidi, writtenVexKey, type FretPosition } from './guitar';
 
 // When each note and rest of a line of music starts and how long it lasts,
 // for Module 5's rhythm topics (rests, eighths, dots and ties, meters). Time
@@ -171,6 +171,13 @@ export function attackCount(line: RhythmLine): number {
   return events.filter((event, i) => !isRest(event) && !(i > 0 && tiedFrom(events[i - 1]))).length;
 }
 
+/** The written pitch of a note as a VexFlow key, e.g. 'b/4': its pitch, or the staff note of its place on the neck. */
+export function writtenKey(event: NoteEvent): string {
+  if (event.pitch) return event.pitch.toLowerCase();
+  if (event.position) return writtenVexKey(event.position);
+  throw new Error('A note needs a position or a pitch');
+}
+
 /** The sounding pitch of a note (the guitar sounds an octave below the written note). */
 export function noteMidi(event: NoteEvent): number {
   if (event.position) return soundingMidi(event.position);
@@ -188,8 +195,9 @@ const quartersText = (ticks: number) => {
  * Rests are written so the beats stay visible: a measure of silence is one
  * whole rest; no other rest crosses the middle of a 4/4 measure (or the
  * group of its meter) or starts off its own value; simple meters take no
- * dotted rests; and in 4/4 two quarter rests on beats 1–2 or 3–4 are one
- * half rest. (A silent beat written in several rests is checked per beat.)
+ * dotted rests; compound meters take no quarter rest inside a beat; and in
+ * 4/4 two quarter rests on beats 1–2 or 3–4 are one half rest. (A silent beat
+ * written in several rests is checked per beat.)
  */
 function restProblem(measure: Measure, meter: Meter, i: number, onsets: number[]): string {
   const info = METERS[meter];
@@ -199,6 +207,9 @@ function restProblem(measure: Measure, meter: Meter, i: number, onsets: number[]
   if (event.duration === 'w' && !event.dot) return `${where}: a whole rest fills a whole measure on its own`;
   if (measure.every(isRest) && measureTicks(measure, meter) === info.measure) return `${where}: a measure of silence is one whole rest`;
   if (event.dot && !info.compound) return `${where}: simple time takes no dotted rests`;
+  // Compound time writes silence inside a dotted-quarter beat in eighth rests, never a quarter rest
+  // (the usual convention: e.g. OpenLearn, Introduction to music theory, 4.2 Grouping rests).
+  if (info.compound && event.duration === 'q' && !event.dot) return `${where}: compound time writes silence inside a beat in eighth rests`;
   const onset = onsets[i];
   const length = eventTicks(event);
   const groupStart = Math.floor(onset / info.group) * info.group;
@@ -240,6 +251,8 @@ export function lineProblems(line: RhythmLine): string[] {
     if (!fillsMeter(measure, line.meter, { pickup })) {
       problems.push(`measure ${m + 1}: ${quartersText(measureTicks(measure, line.meter))} in ${line.meter}`);
     }
+    // A pickup is the notes that lead in: it starts with a note, so it is never silence.
+    if (pickup && measure.length > 0 && isRest(measure[0])) problems.push('measure 1: a pickup starts with a note');
     const onsets = placed.filter(p => p.measure === m).map(p => p.onsetTicks);
     measure.forEach((_, i) => {
       const problem = restProblem(measure, line.meter, i, onsets);
@@ -247,11 +260,12 @@ export function lineProblems(line: RhythmLine): string[] {
     });
     problems.push(...silentBeatProblems(measure, line.meter, onsets, m));
   });
-  // A tie joins two notes of the same sounding pitch, wherever each is played on the neck.
+  // A tie joins two notes of the same written pitch, wherever each is played on the neck
+  // (B4 on the open 2nd string and on the 3rd string, fret 4); F♯ tied to G♭ is not a tie.
   placed.forEach(({ event, measure, index }, i) => {
     if (!tiedFrom(event)) return;
     const next = placed[i + 1]?.event;
-    if (!next || isRest(next) || noteMidi(next) !== noteMidi(event as NoteEvent)) {
+    if (!next || isRest(next) || writtenKey(next) !== writtenKey(event as NoteEvent)) {
       problems.push(`measure ${measure + 1}, note ${index + 1}: a tie needs a next note of the same pitch`);
     }
   });
@@ -336,17 +350,31 @@ export function countLine(line: RhythmLine, language: Language): string {
 /**
  * A written count line as screen readers should say it, since they skip
  * parentheses: "1 (2) 3 4 | 1" becomes "1, 2 silent, 3, 4, bar line, 1"
- * ("1, 2 em silêncio, 3, 4, barra de compasso, 1").
+ * ("1, 2 em silêncio, 3, 4, barra de compasso, 1"). In Portuguese the
+ * offbeat is said "e do 2", as the explanations write it, since a bare "e"
+ * reads as the word "and".
  */
 export function spokenCounts(text: string, language: Language): string {
   const pt = language === 'pt';
+  let count = '';
   return text.trim().split(/\s+/).map(token => {
     if (token === '|') return pt ? 'barra de compasso' : 'bar line';
     const silent = token.startsWith('(');
-    const syllable = token.replace(/[()]/g, '');
-    const said = syllable === '&' ? 'and' : syllable;
+    const syllable = token.replace(/[()\u201c\u201d]/g, '');
+    let said = syllable;
+    if (/^\d+$/.test(syllable)) count = syllable;
+    else said = pt ? `e do ${count}` : 'and';
     return silent ? `${said} ${pt ? 'em silêncio' : 'silent'}` : said;
   }).join(', ');
+}
+
+/**
+ * A written count line for prose: in Portuguese the offbeat syllable is quoted,
+ * "1 “e” 2 (“e”)", so it does not read as the word "e" (and).
+ */
+export function proseCounts(text: string, language: Language): string {
+  if (language !== 'pt') return text;
+  return text.split(' ').map(token => token.replace(/^(\(?)e(\)?)$/, '$1“e”$2')).join(' ');
 }
 
 /** A note placed in time for playback: its sounding pitch, start and length. */
