@@ -4,7 +4,7 @@ import { playNotes } from '../audio/sound';
 import { SettingsProvider } from '../SettingsContext';
 import { Reference } from './Reference';
 
-vi.mock('../audio/sound', () => ({ playNotes: vi.fn(), playEffect: vi.fn() }));
+vi.mock('../audio/sound', () => ({ playNotes: vi.fn(), playEffect: vi.fn(), stopPlayback: vi.fn() }));
 // VexFlow cannot measure text in jsdom.
 vi.mock('../components/Staff', () => ({ Staff: () => <div>Staff diagram</div> }));
 vi.mock('../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));

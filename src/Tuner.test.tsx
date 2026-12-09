@@ -5,7 +5,7 @@ import type { useMicrophonePitch } from './hooks/useMicrophonePitch';
 import { SettingsProvider } from './SettingsContext';
 import { Tuner } from './Tuner';
 
-vi.mock('./audio/sound', () => ({ playNotes: vi.fn(), playEffect: vi.fn() }));
+vi.mock('./audio/sound', () => ({ playNotes: vi.fn(), playEffect: vi.fn(), stopPlayback: vi.fn() }));
 // The real hook runs; a test can replace what it reports to show a reading.
 const heard = vi.hoisted(() => ({ value: null as null | Partial<ReturnType<typeof useMicrophonePitch>> }));
 vi.mock('./hooks/useMicrophonePitch', async importOriginal => {

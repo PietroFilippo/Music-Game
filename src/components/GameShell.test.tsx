@@ -16,7 +16,7 @@ vi.mock('./Staff', () => ({ Staff: () => <div>Staff diagram</div> }));
 vi.mock('./GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
 vi.mock('./StaffDiagram', () => ({ StaffDiagram: () => <div>Staff diagram</div> }));
 vi.mock('./MeasureNotation', () => ({ MeasureNotation: () => <div>Measure notation</div> }));
-vi.mock('../audio/sound', () => ({ playNotes: () => {}, playEffect: () => {} }));
+vi.mock('../audio/sound', () => ({ playNotes: () => {}, playEffect: () => {}, stopPlayback: () => {} }));
 
 const proto = Element.prototype as Partial<Element>;
 afterEach(() => {
