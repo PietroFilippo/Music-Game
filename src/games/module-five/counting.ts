@@ -117,51 +117,43 @@ const tiedFrom = (placed: PlacedEvent[], i: number) => i > 0 && !isRest(placed[i
 const isEighthNote = (e: RhythmEvent) => !isRest(e) && e.duration === '8' && !e.dot;
 
 /**
- * A rhythm in words, value by value, for a drawn choice's name: "semínima,
- * duas colcheias unidas por barra, mínima"; "quarter note, two beamed eighth
- * notes, half note". Eighths beamed in one beat are named together, a tie as
- * "tied to", and measures are separated by "bar line".
+ * A rhythm in words, value by value, for a drawn choice's name: "Semínima,
+ * duas colcheias unidas por barra, mínima"; "Quarter note, two beamed eighth
+ * notes, half note". Every written value is named once, in order: eighths
+ * beamed in one beat together, a tie on the value it starts from ("half note
+ * tied to the next note"; in a beamed pair "the second tied to the next
+ * note", or "the first tied to the second"), and "bar line" between measures.
+ * Where a part needs a comma of its own, parts are separated by semicolons.
  */
 export function rhythmInWords(line: RhythmLine, language: Language): string {
   const pt = language === 'pt';
   const placed = placeEvents(line);
   const beat = METERS[line.meter].beat;
+  const tied = (i: number) => !isRest(placed[i].event) && !!(placed[i].event as NoteEvent).tie && !!placed[i + 1];
+  // Where a tie goes: the next note, after the bar line when it crosses one.
+  const toNext = (i: number) => {
+    const over = placed[i + 1].measure !== placed[i].measure;
+    return pt ? `ligada à nota seguinte${over ? ', depois da barra' : ''}` : `tied to the next note${over ? ', over the bar line' : ''}`;
+  };
   const parts: string[] = [];
   for (let i = 0; i < placed.length; i++) {
     const p = placed[i];
     if (i > 0 && p.measure !== placed[i - 1].measure) parts.push(pt ? 'barra de compasso' : 'bar line');
-    // Eighth notes in one beat share a beam (an eighth rest breaks it).
-    let run = 1;
-    while (isEighthNote(p.event) && placed[i + run] && isEighthNote(placed[i + run].event) && placed[i + run].measure === p.measure
-      && Math.floor(placed[i + run].onsetTicks / beat) === Math.floor(p.onsetTicks / beat)) run++;
-    let words: string;
-    if (run > 1) {
-      const count = pt ? (run === 2 ? 'duas' : String(run)) : (run === 2 ? 'two' : String(run));
-      words = pt ? `${count} colcheias unidas por barra` : `${count} beamed eighth notes`;
-      i += run - 1;
-    } else {
-      words = valueName(p.event, language);
-    }
-    const last = placed[i];
-    if (!isRest(last.event) && last.event.tie && placed[i + 1]) {
-      const next = placed[i + 1].event;
-      const name = valueName(next, language);
-      // Every value's name is feminine in Portuguese; in English "an eighth", "a quarter".
-      const article = pt ? 'uma' : (/^[aeiou]/.test(name) ? 'an' : 'a');
-      parts.push(`${words} ${pt ? 'ligada a' : 'tied to'} ${article} ${name}${placed[i + 1].measure !== last.measure ? (pt ? ' depois da barra' : ' over the bar line') : ''}`);
+    // Eighth notes in one beat share a beam (an eighth rest breaks it): at most two in these meters' beats.
+    const pair = isEighthNote(p.event) && placed[i + 1] && isEighthNote(placed[i + 1].event) && placed[i + 1].measure === p.measure
+      && Math.floor(placed[i + 1].onsetTicks / beat) === Math.floor(p.onsetTicks / beat);
+    if (pair) {
+      const ties = [
+        tied(i) ? (pt ? 'a primeira ligada à segunda' : 'the first tied to the second') : '',
+        tied(i + 1) ? (pt ? `a segunda ${toNext(i + 1)}` : `the second ${toNext(i + 1)}`) : '',
+      ].filter(Boolean);
+      parts.push([pt ? 'duas colcheias unidas por barra' : 'two beamed eighth notes', ...ties].join(', '));
       i++;
-      // A note tied again from there keeps the chain going: "…tied to a quarter note, tied to…".
-      while (!isRest(placed[i].event) && (placed[i].event as NoteEvent).tie && placed[i + 1]) {
-        const more = placed[i + 1].event;
-        const moreName = valueName(more, language);
-        parts[parts.length - 1] += `, ${pt ? 'ligada a uma' : `tied to ${/^[aeiou]/.test(moreName) ? 'an' : 'a'}`} ${moreName}`;
-        i++;
-      }
       continue;
     }
-    parts.push(words);
+    parts.push(tied(i) ? `${valueName(p.event, language)} ${toNext(i)}` : valueName(p.event, language));
   }
-  return capitalize(parts.join(', '));
+  return capitalize(parts.join(parts.some(part => part.includes(',')) ? '; ' : ', '));
 }
 
 /**

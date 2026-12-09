@@ -70,7 +70,7 @@ export const EIGHTH_COUNT_LINES: readonly LineItem[] = [
   { rhythm: '8r 8 q h', pitches: ['g/4', 'a/4', 'b/4'] },
   { rhythm: 'q 8 8r h', pitches: ['d/4', 'f/4', 'a/4'] },
   { rhythm: '8 8 8 8 q qr', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'g/4'] },
-  { rhythm: 'h 8 8 8 8', pitches: ['c/5', 'b/4', 'a/4', 'g/4', 'f/4'] },
+  { rhythm: 'h 8 8 8r 8', pitches: ['c/5', 'b/4', 'a/4', 'g/4'] },
   { rhythm: 'qr 8 8 8r 8 q', pitches: ['b/3', 'c/4', 'd/4', 'e/4'] },
   { rhythm: '8 8r 8 8r h', pitches: ['g/4', 'g/4', 'e/4'] },
   { rhythm: 'q 8r 8 q 8r 8', pitches: ['a/4', 'c/5', 'b/4', 'g/4'] },
@@ -144,20 +144,29 @@ export const EIGHTH_MISREADINGS: Misreading[] = [
   values => (values.some(v => v.duration === '8') ? [values.map(v => (v.duration === '8' ? { ...v, ticks: Q } : v))] : []),
   // A rest read as a note.
   values => values.flatMap((v, i) => (v.rest ? [values.map((w, k) => (k === i ? { ...w, rest: false } : w))] : [])),
-  // An eighth note read as a rest.
-  values => values.flatMap((v, i) => (!v.rest && v.duration === '8' ? [values.map((w, k) => (k === i ? { ...w, rest: true } : w))] : [])),
+  // A flagged eighth (no other eighth note in its beat) read as a rest, or a tied note heard as silence: a note
+  // beamed to another never looks like a rest, so that misreading is not offered.
+  values => {
+    const starts = startsOf(values);
+    const beat = (i: number) => Math.floor(starts[i] / Q);
+    const flagged = (i: number) => values[i].duration === '8' && !values[i].dot
+      && !values.some((w, k) => k !== i && !w.rest && w.duration === '8' && beat(k) === beat(i));
+    const tiedTo = (i: number) => i > 0 && values[i - 1].tie;
+    return values.flatMap((v, i) => (!v.rest && (flagged(i) || tiedTo(i)) ? [values.map((w, k) => (k === i ? { ...w, rest: true } : w))] : []));
+  },
   // The rest and the note of a beat's eighth pair in each other's place: "1 (e)" read as "(1) e".
   values => values.flatMap((v, i) => (v.duration === '8' && values[i + 1]?.duration === '8' && v.rest !== values[i + 1].rest
     && startsOf(values)[i] % Q === 0 ? [swap(values, i)] : [])),
-  // A beat's eighth pair read on the beat before or after: the "e" after the wrong number.
+  // A beat's eighth pair read before or after its neighbor (a value of whole beats): the "e" after the wrong number.
   values => {
     const starts = startsOf(values);
+    const wholeBeats = (v: Read | undefined) => !!v && v.ticks >= Q && v.ticks % Q === 0;
     return values.flatMap((v, i) => {
       if (v.duration !== '8' || values[i + 1]?.duration !== '8' || starts[i] % Q !== 0) return [];
       const pair = values.slice(i, i + 2);
       const out: Read[][] = [];
-      if (values[i - 1]?.ticks === Q) out.push([...values.slice(0, i - 1), ...pair, values[i - 1], ...values.slice(i + 2)]);
-      if (values[i + 2]?.ticks === Q) out.push([...values.slice(0, i), values[i + 2], ...pair, ...values.slice(i + 3)]);
+      if (wholeBeats(values[i - 1])) out.push([...values.slice(0, i - 1), ...pair, values[i - 1], ...values.slice(i + 2)]);
+      if (wholeBeats(values[i + 2])) out.push([...values.slice(0, i), values[i + 2], ...pair, ...values.slice(i + 3)]);
       return out;
     });
   },
@@ -189,14 +198,12 @@ export function eighthQuestions(c: Copy): Question[][] {
       : atCount(target.onsetTicks, lang);
     return {
       id: `on-${rhythmId(item.rhythm)}-${item.ring}`,
-      prompt: text('Em que contagem do compasso dela começa a nota circulada?', 'On which count of its measure does the ringed note start?'),
+      prompt: text('Em que contagem do seu compasso começa a nota circulada?', 'On which count of its measure does the ringed note start?'),
       answer: {
         kind: 'choice', visual: questionDrawing(line, lang, { highlight: ring }),
         choices: positionChoices(start, lang), correct: positionValue(target.onsetTicks),
       },
-      ...explainWithCounts(line, lang,
-        `${text('Divida cada tempo em dois, “1 e 2 e…”, e conte as pausas também.', 'Split each beat in two, “1 & 2 &…”, and count the rests too.')} ${walkLine(line, lang)}`,
-        text(`A nota circulada começa ${where}.`, `The ringed note starts ${where}.`)),
+      ...explainWithCounts(line, lang, walkLine(line, lang), text(`A nota circulada começa ${where}.`, `The ringed note starts ${where}.`)),
       feedbackVisual: countedDrawing(line, lang, ring),
       sound: countingSound(line),
       timeScale: 1.5,
@@ -214,10 +221,7 @@ export function eighthQuestions(c: Copy): Question[][] {
         'Which count matches the music? Every beat is written, in parentheses when silent, and the “&” only where something starts.',
       ),
       answer: { kind: 'choice', visual: questionDrawing(line, lang), choices: shuffle(choices), correct },
-      ...explainWithCounts(line, lang, `${text(
-        'Cada tempo tem um número; o “e” entra só onde uma nota ou pausa começa na metade do tempo.',
-        'Every beat gets its number; the “&” is written only where a note or rest starts halfway through a beat.',
-      )} ${walkLine(line, lang)}`),
+      ...explainWithCounts(line, lang, walkLine(line, lang)),
       feedbackVisual: countedDrawing(line, lang),
       sound: countingSound(line),
       timeScale: line.measures.length > 1 ? 2.5 : 2,

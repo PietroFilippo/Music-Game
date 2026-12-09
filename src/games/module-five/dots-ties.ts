@@ -168,10 +168,7 @@ export function dotTieQuestions(c: Copy): Question[][] {
       id: `picks-${rhythmId(item.rhythm)}`,
       prompt: text('Quantas vezes você palheta para tocar esta linha?', 'How many times do you pick to play this line?'),
       answer: { kind: 'choice', visual: questionDrawing(line, lang), choices, correct: String(answer) },
-      ...explainWithCounts(line, lang, `${text(
-        'Palhete cada nota que começa um som; a nota ligada à anterior continua o mesmo som e não é palhetada de novo. O ponto só aumenta a nota: não é outra palhetada.',
-        'Pick every note that starts a sound; a note tied from the one before carries on the same sound and is not picked again. A dot only lengthens its note: it is not another pick.',
-      )} ${walkLine(line, lang)} ${sum}`),
+      ...explainWithCounts(line, lang, `${walkLine(line, lang)} ${sum}`),
       feedbackVisual: countedDrawing(line, lang),
       sound: countingSound(line),
       timeScale: 1.5,
@@ -195,17 +192,12 @@ export function dotTieQuestions(c: Copy): Question[][] {
       : atCount(target.onsetTicks, lang);
     return {
       id: `on-${rhythmId(item.rhythm)}-${item.ring}`,
-      prompt: text('Em que contagem do compasso dela começa a nota circulada?', 'On which count of its measure does the ringed note start?'),
+      prompt: text('Em que contagem do seu compasso começa a nota circulada?', 'On which count of its measure does the ringed note start?'),
       answer: {
         kind: 'choice', visual: questionDrawing(line, lang, { highlight: ring }),
         choices: positionChoices(windows[i], lang), correct: positionValue(target.onsetTicks),
       },
-      ...explainWithCounts(line, lang,
-        `${text(
-          'Conte em colcheias, “1 e 2 e…”: o ponto soma metade do valor, e a nota ligada soma o seu valor ao som anterior.',
-          'Count in eighths, “1 & 2 &…”: a dot adds half the value, and a tied note adds its value to the sound before it.',
-        )} ${walkLine(line, lang)}`,
-        text(`A nota circulada começa ${where}.`, `The ringed note starts ${where}.`)),
+      ...explainWithCounts(line, lang, walkLine(line, lang), text(`A nota circulada começa ${where}.`, `The ringed note starts ${where}.`)),
       feedbackVisual: countedDrawing(line, lang, ring),
       sound: countingSound(line),
       timeScale: 1.5,
@@ -223,10 +215,7 @@ export function dotTieQuestions(c: Copy): Question[][] {
         'Which count matches the music? Every beat is written, in parentheses when silent, and the “&” only where something starts.',
       ),
       answer: { kind: 'choice', visual: questionDrawing(line, lang), choices: shuffle(choices), correct },
-      ...explainWithCounts(line, lang, `${text(
-        'Uma nota pontuada ou ligada continua soando nos tempos seguintes, que se escrevem mesmo assim; o “e” entra só onde uma nota ou pausa começa.',
-        'A dotted or tied note keeps sounding through the next beats, which are written all the same; the “&” goes only where a note or rest starts.',
-      )} ${walkLine(line, lang)}`),
+      ...explainWithCounts(line, lang, walkLine(line, lang)),
       feedbackVisual: countedDrawing(line, lang),
       sound: countingSound(line),
       timeScale: line.measures.length > 1 ? 2.5 : 2,
@@ -236,10 +225,11 @@ export function dotTieQuestions(c: Copy): Question[][] {
   const heard = DOT_HEAR_ITEMS.map(item => hearQuestion(c, item, {
     prompt: text('Ouça o ritmo e escolha como ele é escrito.', 'Listen to the rhythm and pick how it is written.'),
     lead: text('Você ouviu:', 'You heard:'),
-    after: text(
-      'Uma nota pontuada e a mesma nota ligada soam iguais; aqui só uma delas é oferecida.',
-      'A dotted note and the same length written with a tie sound alike; only one of them is offered here.',
-    ),
+    // Where the right rhythm is dotted or tied, its twin written the other way sounds the same and is never offered.
+    after: /[d~]/.test(item.rhythms[0]) ? text(
+      'Uma nota pontuada e a mesma duração escrita com ligadura soam iguais; aqui só uma das duas escritas é oferecida.',
+      'A dotted note and the same length written with a tie sound alike; only one of the two is offered here.',
+    ) : undefined,
   }));
 
   return [picks, starts, counted, heard];

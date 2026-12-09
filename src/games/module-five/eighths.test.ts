@@ -306,11 +306,22 @@ describe('counting eighths: choose the count', () => {
     expect(Math.max(...misses)).toBeGreaterThanOrEqual(3);
   });
 
+  it('never puts a silent count where the drawing has nothing a learner could take for silence', () => {
+    // Silence comes from a rest, a flagged eighth (read as a rest) or a held note: beamed eighths and quarters never look silent.
+    for (const q of questions) {
+      const ts = tokens(rhythmOf(q));
+      const flagged = ts.some((t, i) => t.value === '8' && !t.rest && ![ts[i - 1], ts[i + 1]]
+        .some(n => n && n.value === '8' && !n.rest && n.measure === t.measure && Math.floor(n.onset) === Math.floor(t.onset)));
+      if (ts.some(t => t.rest) || flagged) continue;
+      for (const c of choiceOf(q).choices) expect(c.label, q.id).not.toContain('(');
+    }
+  });
+
   it('builds wrong lines from real misreadings of the line', () => {
     const q = questions.find(q => q.id === 'count-q.8.8r.h')!;
-    // The rest read as a note; an eighth read as a rest; the rest on the beat; the eighths as quarters; a rest a quarter
-    // long; one beat per value; and two of these on different values.
-    const singles = ['1 2 & 3 4', '1 (2) (&) 3 4', '1 (2) & 3 4', '1 2 3 (4)', '1 2 (&) (3) & 4', '1 2 (3) 4'];
+    // The rest read as a note; the flagged eighth read as a rest; the rest on the beat; the eighths as quarters; a rest a
+    // quarter long; the pair a beat early or after the half note; one beat per value; and two of these on different values.
+    const singles = ['1 2 & 3 4', '1 (2) (&) 3 4', '1 (2) & 3 4', '1 2 3 (4)', '1 2 (&) (3) & 4', '1 (&) 2 3 4', '1 2 3 4 (&)', '1 2 (3) 4'];
     for (const c of choiceOf(q).choices.filter(c => c.value !== choiceOf(q).correct)) {
       const known = singles.includes(c.label) || singles.some(a => singles.some(b => a !== b && distance(a, c.label) + distance(b, c.label) === distance(a, b)));
       expect(known, c.label).toBe(true);
@@ -360,6 +371,23 @@ describe('counting eighths: listen and pick the notation', () => {
     expect(rhythmInWords(onePitchLine('q 8 8 h', 'g/4'), 'en')).toBe('Quarter note, two beamed eighth notes, half note');
     expect(rhythmInWords(onePitchLine('q 8 8 h', 'g/4'), 'pt')).toBe('Semínima, duas colcheias unidas por barra, mínima');
     expect(rhythmInWords(onePitchLine('8r 8 q h', 'g/4'), 'en')).toBe('Eighth rest, eighth note, quarter note, half note');
+  });
+
+  it('names ties and dots on the value they belong to, every written value once', () => {
+    const words = (rhythm: string, language: 'en' | 'pt') => rhythmInWords(onePitchLine(rhythm, 'g/4'), language);
+    expect(words('qd 8 h', 'en')).toBe('Dotted quarter note, eighth note, half note');
+    expect(words('qd 8 h', 'pt')).toBe('Semínima pontuada, colcheia, mínima');
+    expect(words('h~ 8 8 q', 'en')).toBe('Half note tied to the next note, two beamed eighth notes, quarter note');
+    expect(words('h~ 8 8 q', 'pt')).toBe('Mínima ligada à nota seguinte, duas colcheias unidas por barra, semínima');
+    // A tie from the second eighth of a pair to the first of the next pair.
+    expect(words('8 8~ 8 8 h', 'en')).toBe('Two beamed eighth notes, the second tied to the next note; two beamed eighth notes; half note');
+    expect(words('8 8~ 8 8 h', 'pt')).toBe('Duas colcheias unidas por barra, a segunda ligada à nota seguinte; duas colcheias unidas por barra; mínima');
+    // A tie inside a pair, and one over the bar line.
+    expect(words('8~ 8 q h', 'en')).toBe('Two beamed eighth notes, the first tied to the second; quarter note; half note');
+    expect(words('8~ 8 q h', 'pt')).toBe('Duas colcheias unidas por barra, a primeira ligada à segunda; semínima; mínima');
+    expect(words('hd q~ | q h q', 'en')).toBe('Dotted half note; quarter note tied to the next note, over the bar line; bar line; quarter note; half note; quarter note');
+    expect(words('hd q~ | q h q', 'pt')).toBe('Mínima pontuada; semínima ligada à nota seguinte, depois da barra; barra de compasso; semínima; mínima; semínima');
+    expect(words('q h~ q', 'en')).toBe('Quarter note, half note tied to the next note, quarter note');
   });
 
   it('lets no feature of the drawings pick the right one', () => {

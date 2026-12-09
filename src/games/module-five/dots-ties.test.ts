@@ -320,7 +320,8 @@ describe('dots and ties: listen and pick the notation', () => {
       expect(answer.visual.rhythm).toEqual(lineSound(onePitchLine(item.rhythms[0], item.pitch), { tempo: 80, clicks: true }));
       expect(answer.correct).toBe(item.rhythms[0].replace(/ /g, '.'));
       expect(new Set(answer.choices.map(c => c.label)).size).toBe(4);
-      expect(q.explanation).toContain('only one of them is offered here');
+      // Only where the right rhythm is dotted or tied does a twin written the other way exist to leave out.
+      expect(q.explanation.includes('only one of the two is offered here'), q.id).toBe(/[d~]/.test(item.rhythms[0]));
     });
     // The right one is dotted, tied or plain.
     expect(tally(DOT_HEAR_ITEMS.map(i => kind(i.rhythms[0])))).toEqual({ dotted: 4, tied: 4, plain: 5 });
