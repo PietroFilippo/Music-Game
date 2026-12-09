@@ -2,7 +2,7 @@ import { beatsText, valueName } from '../../music/rhythm';
 import { describeLine } from '../../music/staff-place';
 import { shuffle } from '../../music/theory';
 import {
-  buildLine, countLine, DURATION_TICKS, isRest, lineSound, METERS, placeEvents, rhythmId, spokenCounts, TICKS_PER_QUARTER,
+  buildLine, countLine, DURATION_TICKS, isRest, lineSound, METERS, placeEvents, proseCounts, rhythmId, spokenCounts, TICKS_PER_QUARTER,
   toQuarters, type Duration, type PlacedEvent, type RhythmLine,
 } from '../../music/timing';
 import type { Language } from '../../types';
@@ -36,17 +36,19 @@ interface Item {
  * rest always follows an eighth note on a beat, so the next note starts on a
  * beat. Beat 1 is only ever the first note of a second measure, so second
  * measures also open with rests, and their first note falls on any beat:
- * neither the number of measures nor the ring's place gives the answer.
+ * neither the number of measures nor the ring's place gives the answer, and
+ * a half value or an eighth pair before the ring keeps counting each symbol
+ * as one beat from working.
  */
 export const BEAT_LINES: readonly Item[] = [
-  { rhythm: 'qr q q q', pitches: ['e/4', 'f/4', 'g/4'], ring: 2 },
+  { rhythm: '8 8r h q', pitches: ['e/4', 'f/4', 'g/4'], ring: 3 },
   { rhythm: 'qr h q', pitches: ['g/4', 'e/4'], ring: 2 },
   { rhythm: '8 8r q h', pitches: ['d/4', 'e/4', 'f/4'], ring: 3 },
   { rhythm: 'hr q q', pitches: ['a/3', 'b/3'], ring: 2 },
-  { rhythm: 'q qr h', pitches: ['g/3', 'b/3'], ring: 3 },
+  { rhythm: 'hr h', pitches: ['b/3'], ring: 2 },
   { rhythm: 'qr 8 8r h', pitches: ['d/4', 'g/4'], ring: 4 },
   { rhythm: 'h qr q', pitches: ['c/4', 'e/4'], ring: 3 },
-  { rhythm: 'q qr qr q', pitches: ['a/4', 'f/4'], ring: 4 },
+  { rhythm: 'hr qr q', pitches: ['f/4'], ring: 3 },
   { rhythm: 'q 8 8r qr q', pitches: ['e/4', 'g/4', 'c/5'], ring: 5 },
   { rhythm: 'q q hr | q qr h', pitches: ['c/4', 'd/4', 'e/4', 'g/4'], ring: 4 },
   { rhythm: 'h hr | h qr q', pitches: ['g/4', 'e/4', 'c/4'], ring: 3 },
@@ -56,13 +58,13 @@ export const BEAT_LINES: readonly Item[] = [
   { rhythm: 'q h qr | h h', pitches: ['c/5', 'b/4', 'a/4', 'g/4'], ring: 4 },
   { rhythm: 'h h | hr q q', pitches: ['c/4', 'e/4', 'g/4', 'f/4'], ring: 4 },
   { rhythm: 'h h | hr q q', pitches: ['c/4', 'e/4', 'g/4', 'f/4'], ring: 5 },
-  { rhythm: 'q q h | qr q h', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'g/4'], ring: 5 },
+  { rhythm: 'w | 8 8r q h', pitches: ['e/4', 'f/4', 'g/4', 'a/4'], ring: 4 },
   { rhythm: 'w | hr qr q', pitches: ['g/4', 'd/4'], ring: 4 },
-  { rhythm: 'h hr | qr h q', pitches: ['a/3', 'c/4', 'b/3'], ring: 4 },
+  { rhythm: 'h hr | 8 8r h q', pitches: ['a/3', 'c/4', 'b/3', 'c/4'], ring: 5 },
   { rhythm: 'q q q q | hr h', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'b/4'], ring: 6 },
   { rhythm: 'w | qr q hr', pitches: ['e/5', 'c/5'], ring: 3 },
   { rhythm: 'w | h qr q', pitches: ['c/5', 'a/4', 'f/4'], ring: 4 },
-  { rhythm: 'h h | qr q h', pitches: ['d/4', 'f/4', 'a/4', 'f/4'], ring: 5 },
+  { rhythm: 'h h | 8 8r qr h', pitches: ['d/4', 'f/4', 'a/4', 'f/4'], ring: 6 },
 ];
 
 /** "Choose the count": whole beats only, at least one rest. */
@@ -85,7 +87,7 @@ export const COUNT_LINES: readonly Item[] = [
 
 /**
  * "Which rest completes the measure?": the boxed value (`ring`, the last one
- * by default) is a rest. A measure with nothing else in it takes a whole rest;
+ * by default) is a rest, sometimes an eighth rest before an eighth note. A measure with nothing else in it takes a whole rest;
  * a whole rest is never the answer elsewhere, and two-measure lines box a
  * value of every kind, in either measure.
  */
@@ -110,9 +112,9 @@ export const COMPLETE_LINES: readonly Item[] = [
   { rhythm: 'q q h | qr q q qr', pitches: ['c/4', 'd/4', 'e/4', 'g/4', 'e/4'] },
   { rhythm: 'q q q 8 8r', pitches: ['c/4', 'd/4', 'e/4', 'f/4'] },
   { rhythm: 'h q 8 8r', pitches: ['g/4', 'a/4', 'b/4'] },
-  { rhythm: 'hr q 8 8r', pitches: ['d/5', 'b/4'] },
+  { rhythm: 'h q 8r 8', pitches: ['d/5', 'b/4', 'g/4'], ring: 3 },
   { rhythm: 'w | q q q 8 8r', pitches: ['g/4', 'e/4', 'f/4', 'g/4', 'c/5'] },
-  { rhythm: 'h h | h q 8 8r', pitches: ['e/4', 'g/4', 'a/4', 'f/4', 'e/4'] },
+  { rhythm: 'h h | q 8r 8 h', pitches: ['e/4', 'g/4', 'a/4', 'f/4', 'e/4'], ring: 4 },
   { rhythm: 'q q h | q h 8 8r', pitches: ['a/3', 'b/3', 'c/4', 'e/4', 'd/4', 'c/4'] },
 ];
 
@@ -133,7 +135,7 @@ export const NAME_LINES: readonly Item[] = [
   { rhythm: 'q 8 8r h', pitches: ['g/3', 'a/3', 'b/3'], ring: 3 },
   { rhythm: 'h 8 8r q', pitches: ['d/4', 'f/4', 'a/4'], ring: 3 },
   { rhythm: 'q q 8 8r q', pitches: ['c/4', 'e/4', 'g/4', 'c/5'], ring: 4 },
-  { rhythm: '8 8r 8 8r h', pitches: ['e/4', 'g/4', 'e/4'], ring: 4 },
+  { rhythm: 'q 8r 8 h', pitches: ['e/4', 'g/4', 'e/4'], ring: 2 },
 ];
 
 /** The rests, longest first: the choices of "which rest". */
@@ -182,7 +184,17 @@ export function restQuestions(c: Copy): Question[][] {
     if (parts.length === 1) return `${capitalize(parts[0])}.`;
     return `${parts.map((part, m) => `${m === 0 ? text('Compasso', 'Measure') : text('compasso', 'measure')} ${m + 1}: ${part}`).join('; ')}.`;
   };
-  const counted = (line: RhythmLine) => text(`Contagem: ${countLine(line, 'pt')}.`, `Counted: ${countLine(line, 'en')}.`);
+  // Count lines in prose: the Portuguese "e" quoted, so it does not read as the word "e";
+  // spoken, with the silent beats named, as screen readers skip parentheses.
+  const counted = (line: RhythmLine, spoken = false) => {
+    const counts = countLine(line, language);
+    return `${text('Contagem', 'Counted')}: ${spoken ? spokenCounts(counts, language) : proseCounts(counts, language)}.`;
+  };
+  /** An explanation and its spoken form, built from the same parts. */
+  const explained = (build: (counted: (line: RhythmLine) => string) => string) => ({
+    explanation: build(line => counted(line)),
+    explanationSpoken: build(line => counted(line, true)),
+  });
 
   // The question shows the line with room kept for the counts; the feedback draws it again with them.
   const question = (line: RhythmLine, marks: { highlight?: number; placeholder?: number }): QuestionVisual => ({
@@ -207,11 +219,11 @@ export function restQuestions(c: Copy): Question[][] {
       : text(`no tempo ${beatNumber}`, `on beat ${beatNumber}`);
     return {
       id: `beat-${rhythmId(item.rhythm)}-${ring + 1}`,
-      prompt: text('Em qual tempo do compasso começa a nota circulada?', 'On which beat of its measure does the ringed note start?'),
+      prompt: text('Em qual tempo do seu compasso começa a nota circulada?', 'On which beat of its measure does the ringed note start?'),
       answer: {
         kind: 'choice', visual: question(line, { highlight: ring }), choices: beatChoices, correct: String(beatNumber),
       },
-      explanation: `${text('Conte todos os tempos, também os das pausas.', 'Count every beat, the rests’ beats too.')} ${walk(line)} ${counted(line)} ${text(`A nota circulada começa ${where}.`, `The ringed note starts ${where}.`)}`,
+      ...explained(count => `${text('Conte todos os tempos, inclusive os das pausas.', 'Count every beat, the rests’ beats too.')} ${walk(line)} ${count(line)} ${text(`A nota circulada começa ${where}.`, `The ringed note starts ${where}.`)}`),
       feedbackVisual: withCounts(line, ring),
       sound: listen(line),
       timeScale: 1.5,
@@ -220,19 +232,20 @@ export function restQuestions(c: Copy): Question[][] {
 
   const count = COUNT_LINES.map((item, i): Question => {
     const line = restLine(item.rhythm, item.pitches);
-    const { choices, correct } = countChoices(line, language, { decoy: i % 2 === 0 });
+    const { choices, correct } = countChoices(line, language, { shape: COUNT_SHAPES[i % COUNT_SHAPES.length] });
     return {
       id: `count-${rhythmId(item.rhythm)}`,
       prompt: text('Qual contagem corresponde à partitura? Os tempos em silêncio ficam entre parênteses.',
         'Which count matches the music? Silent beats are in parentheses.'),
       answer: { kind: 'choice', visual: question(line, {}), choices, correct },
-      explanation: `${text(
+      ...explained(count => `${text(
         'A pausa é contada como uma nota: diga os tempos dela em silêncio, que aqui ficam entre parênteses.',
         'A rest is counted like a note: say its beats silently, which here go in parentheses.',
-      )} ${walk(line)} ${counted(line)}`,
+      )} ${walk(line)} ${count(line)}`),
       feedbackVisual: withCounts(line),
       sound: listen(line),
-      timeScale: 2,
+      // Comparing four lines of two measures takes longer still: 10 s even on hard.
+      timeScale: line.measures.length > 1 ? 2.5 : 2,
     };
   });
 
@@ -258,14 +271,14 @@ export function restQuestions(c: Copy): Question[][] {
         `Measure ${box.measure + 1} has no notes. A whole measure of silence is written with a single whole rest, hanging from the 4th line, in any time signature.`,
       )
       : text(
-        `No compasso ${box.measure + 1}, antes do “?”: ${values}${sum}. O compasso 4/4 tem 4 tempos, então ${leftBeats <= 1 ? 'falta' : 'faltam'} ${beatsText(leftBeats, 'pt')}: a ${name(answer)}.`,
-        `In measure ${box.measure + 1}, before the “?”: ${values}${sum}. A 4/4 measure holds 4 beats, so ${beatsText(leftBeats, 'en')} ${leftBeats <= 1 ? 'is' : 'are'} left: the ${name(answer)}.`,
+        `No compasso ${box.measure + 1}, além do “?”: ${values}${sum}. O compasso 4/4 tem 4 tempos, então ${leftBeats <= 1 ? 'falta' : 'faltam'} ${beatsText(leftBeats, 'pt')}: a ${name(answer)}.`,
+        `In measure ${box.measure + 1}, besides the “?”: ${values}${sum}. A 4/4 measure holds 4 beats, so ${beatsText(leftBeats, 'en')} ${leftBeats <= 1 ? 'is' : 'are'} left: the ${name(answer)}.`,
       );
     return {
       id: `complete-${rhythmId(item.rhythm)}`,
       prompt: text('Qual pausa vai no lugar do “?” para completar o compasso?', 'Which rest goes in place of the “?” to complete the measure?'),
       answer: { kind: 'choice', visual: question(line, { placeholder: box.flat }), choices: restChoices, correct: answer },
-      explanation: `${why} ${counted(line)}`,
+      ...explained(count => `${why} ${count(line)}`),
       feedbackVisual: withCounts(line, box.flat),
       sound: listen(line),
       timeScale: 1.5,
@@ -301,7 +314,7 @@ export function restQuestions(c: Copy): Question[][] {
       id: `rest-${rhythmId(item.rhythm)}-${ring + 1}`,
       prompt: text('Qual é a pausa circulada?', 'Which rest is ringed?'),
       answer: { kind: 'choice', visual: question(line, { highlight: ring }), choices: restChoices, correct: duration },
-      explanation: `${looks[duration]} ${duration === 'w' ? '' : `${where} `}${counted(line)}`,
+      ...explained(count => `${looks[duration]} ${duration === 'w' ? '' : `${where} `}${count(line)}`),
       feedbackVisual: withCounts(line, ring),
       sound: listen(line),
     };
@@ -317,15 +330,29 @@ export const countDistance = (a: string, b: string) => {
 };
 
 /**
- * The count line of a line of whole beats, with three plausible miscounts:
- * a rest counted as a note, a half rest counted as one beat, a quarter rest
- * counted as two, the silence a beat late or early, a note read as a rest.
- * Each choice is spoken with its silent beats named, as screen readers skip
- * parentheses. With `decoy`, two of the wrong lines are a second mistake on
- * top of the first, so the right line is not simply the one closest to all
- * the others. Lines of whole beats in quarter-note meters only, for now.
+ * How a count question's wrong lines are chosen, so that no simple rule (the
+ * most or the fewest silent beats, the line farthest from or closest to the
+ * others) finds the right one:
+ * - `square`: a miscount with fewer silent beats, one with more, and the two
+ *   together. Every line is then as far from the others as the right one, and
+ *   the right one has neither the most nor the fewest silent beats.
+ * - `quieter` / `louder`: miscounts with more / fewer silent beats.
+ * - `decoy-quieter` / `decoy-louder`: a miscount with more / fewer silent
+ *   beats, and that miscount with a second one that turns back toward the
+ *   right line. The decoy sits in the middle of the choices.
  */
-export function countChoices(line: RhythmLine, language: Language, { decoy = false } = {}): { choices: Choice[]; correct: string } {
+export type CountShape = 'square' | 'quieter' | 'louder' | 'decoy-quieter' | 'decoy-louder';
+export const COUNT_SHAPES: readonly CountShape[] = ['square', 'quieter', 'decoy-quieter', 'louder', 'square', 'decoy-louder'];
+
+/**
+ * The count line of a line of whole beats, with three wrong lines built from
+ * plausible miscounts: a rest counted as a note, a half rest counted as one
+ * beat, a quarter rest counted as two, the silence a beat late or early, a
+ * note read as a rest, and two of these together. Each choice carries its
+ * spoken form, as screen readers skip parentheses. Lines of whole beats in
+ * quarter-note meters only, for now.
+ */
+export function countChoices(line: RhythmLine, language: Language, { shape = 'square' }: { shape?: CountShape } = {}): { choices: Choice[]; correct: string } {
   const info = METERS[line.meter];
   const placed = placeEvents(line);
   if (info.count !== Q || line.pickup || placed.some(p => p.onsetTicks % Q !== 0 || p.lengthTicks % Q !== 0)) {
@@ -342,7 +369,7 @@ export function countChoices(line: RhythmLine, language: Language, { decoy = fal
   const rests = placed.filter(p => isRest(p.event));
   const notes = placed.filter(p => !isRest(p.event));
   const misreads: boolean[][] = [
-    ...rests.slice(0, 1).map(r => set(silent, beatsOf(r), false)),
+    ...rests.map(r => set(silent, beatsOf(r), false)),
     ...rests.filter(r => r.lengthTicks === 2 * Q).map(r => [...silent.slice(0, r.startTicks / Q + 1), ...silent.slice(r.startTicks / Q + 2), false]),
     ...rests.filter(r => r.lengthTicks === Q).map(r => [...silent.slice(0, r.startTicks / Q + 1), true, ...silent.slice(r.startTicks / Q + 1)].slice(0, total)),
     ...rests.filter(r => r.lengthTicks < info.measure).flatMap(r => [1, -1].flatMap(shift => {
@@ -351,21 +378,41 @@ export function countChoices(line: RhythmLine, language: Language, { decoy = fal
       if (moved.some(b => Math.floor(b / per) !== measure)) return [];
       return [set(silent, beatsOf(r), false).map((x, b) => (moved.includes(b) ? true : x))];
     })),
-    ...rests.slice(1).map(r => set(silent, beatsOf(r), false)),
     ...notes.map(n => set(silent, beatsOf(n), true)),
   ];
   const correct = format(silent);
-  const singles = [...new Set(misreads.map(format))].filter(s => s !== correct);
-  let wrong = singles.slice(0, 3);
-  if (decoy && singles.length > 0) {
-    // A first miscount, then that miscount with one more beat flipped: the decoy sits in the middle of the choices.
-    const first = misreads.find(m => format(m) === singles[0])!;
-    const seconds = first.map((_, b) => format(first.map((x, k) => (k === b ? !x : x))))
-      .filter(s => s !== correct && s !== singles[0] && countDistance(s, correct) === countDistance(singles[0], correct) + 1);
-    if (seconds.length >= 2) wrong = [singles[0], seconds[0], seconds[seconds.length - 1]];
+  // Two miscounts together: each one's changed beats, where they do not overlap.
+  const changed = (m: boolean[]) => m.map((x, b) => x !== silent[b]);
+  const together = (a: boolean[], b: boolean[]) => {
+    const [x, y] = [changed(a), changed(b)];
+    if (x.some((c, i) => c && y[i])) return null;
+    return silent.map((s, i) => (x[i] || y[i] ? !s : s));
+  };
+  const unique = (lines: boolean[][]) => [...new Map(lines.map(l => [format(l), l])).values()].filter(l => format(l) !== correct);
+  const present = (lines: (boolean[] | null)[]) => lines.filter((l): l is boolean[] => l !== null);
+  const singles = unique(misreads);
+  const pairs = unique(present(singles.flatMap((a, i) => singles.slice(i + 1).map(b => together(a, b)))));
+  const all = [...singles, ...pairs];
+  // Silent beats compared with the right line's: positive is quieter.
+  const lean = (l: boolean[]) => l.filter(Boolean).length - silent.filter(Boolean).length;
+  let preferred: boolean[][];
+  if (shape === 'square') {
+    const square = singles.filter(a => lean(a) < 0)
+      .flatMap(a => singles.filter(b => lean(b) > 0).map(b => [a, b, together(a, b)] as const))
+      .find(([, , both]) => both !== null);
+    preferred = square ? present([...square]) : [];
+  } else if (shape === 'quieter' || shape === 'louder') {
+    preferred = all.filter(l => (shape === 'quieter' ? lean(l) > 0 : lean(l) < 0));
+  } else {
+    const way = shape === 'decoy-quieter' ? 1 : -1;
+    const first = singles.find(l => lean(l) * way > 0) ?? singles[0];
+    // The second miscount turns back toward the right line, so the decoy is not the extreme.
+    const seconds = unique(present(singles.map(s => together(first, s)))).sort((a, b) => Math.abs(lean(a)) - Math.abs(lean(b)));
+    preferred = [first, ...seconds];
   }
+  const wrong = unique([...preferred, ...all]).slice(0, 3);
   return {
-    choices: shuffle([correct, ...wrong]).map(value => ({ value, label: value, ariaLabel: spokenCounts(value, language) })),
+    choices: shuffle([correct, ...wrong.map(format)]).map(value => ({ value, label: value, spoken: spokenCounts(value, language) })),
     correct,
   };
 }

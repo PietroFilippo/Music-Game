@@ -17,6 +17,9 @@ export interface RoundReview {
   correct: string;
   /** The player's answer; absent when time ran out. */
   given?: string;
+  /** The answers as screen readers should say them, when the written form reads wrongly ("1 (2) 3 4"). */
+  spokenCorrect?: string;
+  spokenGiven?: string;
 }
 
 export interface ReviewedRound extends RoundReview {

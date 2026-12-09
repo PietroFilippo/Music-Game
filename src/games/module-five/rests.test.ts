@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { soundingMidi } from '../../music/guitar';
-import { lineProblems, type RhythmLine } from '../../music/timing';
+import { lineProblems, spokenCounts, type RhythmLine } from '../../music/timing';
 import type { FretboardQuestion, QuestionVisual } from '../fretboard/model';
 import { createQuestionDeck, createQuestionGroups, createQuestionPool } from './questions';
-import { BEAT_LINES, COMPLETE_LINES, COUNT_LINES, countChoices, countDistance, NAME_LINES, restLine, restSubject } from './rests';
+import { BEAT_LINES, COMPLETE_LINES, COUNT_LINES, COUNT_SHAPES, countChoices, countDistance, NAME_LINES, restLine, restSubject } from './rests';
 
 // Every answer is recomputed here from the rhythm text alone, without the
 // timing model: a value's beats in 4/4, added up measure by measure.
@@ -69,17 +69,22 @@ describe('rests: every line', () => {
     }
   });
 
-  it('uses an eighth rest only after an eighth note on the beat, so the next note starts on a beat', () => {
+  it('pairs each eighth rest with an eighth note in one beat, so the next note starts on a beat', () => {
+    const shapes = new Set<string>();
     for (const q of pool) {
       const ts = tokens(rhythmOf(q));
       ts.forEach((t, i) => {
         if (t.value === '8' && t.rest) {
-          expect(ts[i - 1], q.id).toMatchObject({ value: '8', rest: false });
-          expect(Number.isInteger(ts[i - 1].onset), q.id).toBe(true);
+          // After an eighth note on the beat, or before one on its "and".
+          const partner = Number.isInteger(t.onset) ? ts[i + 1] : ts[i - 1];
+          expect(partner, q.id).toMatchObject({ value: '8', rest: false, measure: t.measure });
+          expect(Number.isInteger(Math.min(t.onset, partner.onset)), q.id).toBe(true);
+          shapes.add(Number.isInteger(t.onset) ? 'rest first' : 'note first');
         }
       });
       for (const t of ts.filter(t => !t.rest && t.value !== '8')) expect(Number.isInteger(t.onset), q.id).toBe(true);
     }
+    expect(shapes).toEqual(new Set(['rest first', 'note first']));
   });
 
   it('shows the line with room for the counts, then again with the counts, and plays it in rhythm after a count-in', () => {
@@ -164,6 +169,19 @@ describe('rests: on which beat the ringed note starts', () => {
     expect(new Set(opensWithRests.map(q => choiceOf(q).correct))).toEqual(new Set(['2', '3', '4']));
     expect(questions.some(q => q.id === 'beat-h.h_hr.q.q-5' && choiceOf(q).correct === '4')).toBe(true);
   });
+
+  it('cannot be answered by counting every note and rest as one beat', () => {
+    // The ringed value's place in its measure, as if every symbol lasted a beat.
+    const symbolCount = (q: FretboardQuestion) => {
+      const ts = tokens(rhythmOf(q));
+      const ring = ts[Number(q.id.split('-').pop()) - 1];
+      return String(ts.filter(t => t.measure === ring.measure).indexOf(ring) + 1);
+    };
+    const right = questions.filter(q => symbolCount(q) === choiceOf(q).correct);
+    expect(right.length / questions.length).toBeLessThanOrEqual(0.4);
+    // Beat 4 always needs a half value or an eighth pair read.
+    expect(right.every(q => choiceOf(q).correct !== '4')).toBe(true);
+  });
 });
 
 describe('rests: choose the count', () => {
@@ -185,34 +203,70 @@ describe('rests: choose the count', () => {
       expect(answer.choices, q.id).toHaveLength(4);
       expect(answer.choices.filter(c => c.value === right), q.id).toHaveLength(1);
       expect(new Set(answer.choices.map(c => c.label)).size).toBe(4);
-      expect(new Set(answer.choices.map(c => c.ariaLabel)).size).toBe(4);
+      expect(new Set(answer.choices.map(c => c.spoken)).size).toBe(4);
       const measures = rhythmOf(q).split('|').length;
       for (const c of answer.choices) {
         expect(c.label).toBe(c.value);
         expect(c.value, q.id).toMatch(new RegExp(`^${Array(measures).fill('\\(?1\\)? \\(?2\\)? \\(?3\\)? \\(?4\\)?').join(' \\| ')}$`));
         // "1 (2) 3 4" is said "1, 2 silent, 3, 4".
         const silent = [...c.value.matchAll(/\((\d)\)/g)].length;
-        expect((c.ariaLabel!.match(/silent/g) ?? []).length, c.ariaLabel).toBe(silent);
-        expect(c.ariaLabel).not.toMatch(/[()]/);
+        expect((c.spoken!.match(/silent/g) ?? []).length, c.spoken).toBe(silent);
+        expect(c.spoken).not.toMatch(/[()]/);
       }
       expect(q.explanation).toContain(`Counted: ${right}.`);
+      expect(q.explanationSpoken).toContain(`Counted: ${spokenCounts(right, 'en')}.`);
       expect(tokens(rhythmOf(q)).every(t => t.beats >= 1)).toBe(true);
     }
     const pt = createQuestionPool('pausas', 'pt', 'letter').find(q => q.id === 'count-q.qr.h')!;
-    expect(choiceOf(pt).choices.find(c => c.value === '1 (2) 3 4')!.ariaLabel).toBe('1, 2 em silêncio, 3, 4');
+    expect(choiceOf(pt).choices.find(c => c.value === '1 (2) 3 4')!.spoken).toBe('1, 2 em silêncio, 3, 4');
   });
 
-  it('does not let the right count be found as the one closest to all the others', () => {
-    // The choice with the smallest total distance to the other three.
-    const medoid = (values: string[]) => {
-      const totals = values.map(v => values.reduce((sum, w) => sum + countDistance(v, w), 0));
-      const best = Math.min(...totals);
-      return totals.filter(t => t === best).length === 1 ? values[totals.indexOf(best)] : null;
-    };
-    const found = questions.filter(q => medoid(choiceOf(q).choices.map(c => c.value)) === choiceOf(q).correct);
-    expect(found.length / questions.length).toBeLessThanOrEqual(0.6);
-    // Some wrong lines are two mistakes away.
+  it('lets no simple rule find the right count', () => {
+    // How often a rule that scores each choice finds the right one; ties share the credit.
+    const success = (score: (value: string, values: string[]) => number) => questions.reduce((sum, q) => {
+      const { choices, correct } = choiceOf(q);
+      const values = choices.map(c => c.value);
+      const scores = values.map(v => score(v, values));
+      const winners = values.filter((_, i) => scores[i] === Math.max(...scores));
+      return sum + (winners.includes(correct) ? 1 / winners.length : 0);
+    }, 0) / questions.length;
+    const silentBeats = (v: string) => (v.match(/\(/g) ?? []).length;
+    const spread = (v: string, values: string[]) => values.reduce((sum, w) => sum + countDistance(v, w), 0);
+    const rules: [string, (v: string, values: string[]) => number][] = [
+      ['most silent beats', v => silentBeats(v)],
+      ['fewest silent beats', v => -silentBeats(v)],
+      ['farthest from the others', spread],
+      ['closest to the others', (v, values) => -spread(v, values)],
+    ];
+    for (const [name, rule] of rules) {
+      expect(success(rule), name).toBeLessThanOrEqual(0.4);
+      // Nor does avoiding it: each rule is sometimes right.
+      expect(success(rule), name).toBeGreaterThan(0);
+    }
+    // Wrong lines combine two miscounts as well as one.
     expect(questions.some(q => choiceOf(q).choices.some(c => countDistance(c.value, choiceOf(q).correct) >= 2))).toBe(true);
+  });
+
+  it('builds wrong lines from real miscounts of the line, alone or two together', () => {
+    const line = restLine('q qr h', ['e/4', 'g/4']);
+    // The rest read as a note; a beat late; a beat early; counted as two beats; each note read as a rest.
+    const misreads = ['1 2 3 4', '1 2 (3) 4', '(1) 2 3 4', '1 (2) (3) 4', '(1) (2) 3 4', '1 (2) (3) (4)'];
+    const correct = '1 (2) 3 4';
+    const flips = (v: string) => v.split(' ').map((t, i) => t !== correct.split(' ')[i]);
+    const combined = (v: string) => misreads.some(a => misreads.some(b => {
+      const [x, y, z] = [flips(a), flips(b), flips(v)];
+      return x.every((f, i) => !(f && y[i])) && z.every((f, i) => f === (x[i] || y[i]));
+    }));
+    for (const shape of COUNT_SHAPES) {
+      const choices = countChoices(line, 'en', { shape });
+      expect(choices.correct).toBe(correct);
+      for (const c of choices.choices.filter(c => c.value !== correct)) {
+        expect(misreads.includes(c.value) || combined(c.value), `${shape}: ${c.value}`).toBe(true);
+      }
+    }
+    // A square: a line with fewer silent beats, one with more, and both miscounts together.
+    const square = countChoices(line, 'en', { shape: 'square' }).choices.map(c => c.value);
+    expect(square.sort()).toEqual(['1 (2) (3) 4', '1 (2) 3 4', '1 2 (3) 4', '1 2 3 4']);
   });
 
   it('counts the same in both languages, with the convention in the prompt', () => {
@@ -265,9 +319,9 @@ describe('rests: which rest completes the measure', () => {
 
   it('adds up the beats before the box in the explanation', () => {
     expect(pool.find(q => q.id === 'complete-q.q.q.8.8r')!.explanation)
-      .toBe('In measure 1, before the “?”: 3 quarter notes (3 beats) + eighth note (half a beat) = 3½ beats. A 4/4 measure holds 4 beats, so half a beat is left: the eighth rest. Counted: 1 2 3 4 (&).');
+      .toBe('In measure 1, besides the “?”: 3 quarter notes (3 beats) + eighth note (half a beat) = 3½ beats. A 4/4 measure holds 4 beats, so half a beat is left: the eighth rest. Counted: 1 2 3 4 (&).');
     expect(createQuestionPool('pausas', 'pt', 'letter').find(q => q.id === 'complete-h.hr')!.explanation)
-      .toBe('No compasso 1, antes do “?”: mínima (2 tempos). O compasso 4/4 tem 4 tempos, então faltam 2 tempos: a pausa de mínima. Contagem: 1 2 (3) (4).');
+      .toBe('No compasso 1, além do “?”: mínima (2 tempos). O compasso 4/4 tem 4 tempos, então faltam 2 tempos: a pausa de mínima. Contagem: 1 2 (3) (4).');
     expect(pool.find(q => q.id === 'complete-wr_h.h')!.explanation).toMatch(/^Measure 1 has no notes\. A whole measure of silence is written with a single whole rest/);
   });
 });
@@ -311,6 +365,8 @@ describe('rests: decks', () => {
 
   it('gives more time to read a measure, most to compare count lines', () => {
     expect(Object.fromEntries(['beat', 'count', 'complete', 'rest'].map(p => [p, [...new Set(byPrefix(p).map(q => q.timeScale ?? 1))]])))
-      .toEqual({ beat: [1.5], count: [2], complete: [1.5], rest: [1] });
+      .toEqual({ beat: [1.5], count: [2, 2.5], complete: [1.5], rest: [1] });
+    // Two measures of count lines take longest.
+    expect(byPrefix('count').every(q => q.timeScale === (rhythmOf(q).includes('|') ? 2.5 : 2))).toBe(true);
   });
 });

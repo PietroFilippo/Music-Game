@@ -41,7 +41,7 @@ function answerCorrectly(question: FretboardQuestion) {
   const { answer } = question;
   if (answer.kind === 'choice') {
     const right = answer.choices.find(c => c.value === answer.correct)!;
-    fireEvent.click(screen.getByRole('button', { name: right.ariaLabel ?? right.label }));
+    fireEvent.click(screen.getByRole('button', { name: right.label }));
   } else {
     fireEvent.click(screen.getByRole('button', { name: cellName(answer.accepts[0]) }));
   }
@@ -151,9 +151,18 @@ describe('module 5 games', () => {
     expect(screen.getByRole('timer').getAttribute('aria-label')).toBe('30 seconds left');
     expect(screen.getByRole('img', { name: question.answer.visual.label }).textContent).toBe('Measure staff only, ringed undefined');
     expect(document.querySelectorAll('svg.fretboard')).toHaveLength(0);
-    // Screen readers hear each count line with its silent beats named.
-    for (const c of question.answer.choices) expect(screen.getByRole('button', { name: c.ariaLabel })).toBeDefined();
+    // Each count line keeps its written form as its name (voice control says what it sees);
+    // screen readers also hear it with its silent beats named.
+    for (const c of question.answer.choices) {
+      expect(screen.getByRole('button', { name: c.label, description: c.spoken })).toBeDefined();
+      expect(c.spoken).toMatch(/silent|^1, 2, 3, 4/);
+    }
     answerCorrectly(question);
+    // The explanation's count line is spoken too: written for the eye, said for the ear.
+    const explanation = document.querySelector('.feedback-explanation')!;
+    expect(explanation.querySelector('[aria-hidden="true"]')!.textContent).toBe(question.explanation);
+    expect(explanation.querySelector('.visually-hidden')!.textContent).toBe(question.explanationSpoken);
+    expect(question.explanationSpoken).not.toMatch(/\(\d\)/);
     // No neck after answering either, and the measure is drawn once: in the feedback, with its counts.
     expect(document.querySelectorAll('svg.fretboard')).toHaveLength(0);
     expect(screen.queryByText('Tab and staff')).toBeNull();
@@ -178,6 +187,19 @@ describe('module 5 games', () => {
     expect(stopPlayback).toHaveBeenCalled();
   });
 
+  it('says a missed count line aloud with its silent beats', () => {
+    const deck = startGame('pausas');
+    const question = playUntil(deck, q => q.id.startsWith('count-'));
+    if (question.answer.kind !== 'choice') throw new Error('expected a choice question');
+    const { answer } = question;
+    const right = answer.choices.find(c => c.value === answer.correct)!;
+    const wrong = answer.choices.find(c => c.value !== answer.correct)!;
+    fireEvent.click(screen.getByRole('button', { name: wrong.label }));
+    const line = document.querySelector('.feedback-answer')!;
+    expect(line.querySelector('[aria-hidden="true"]')!.textContent).toBe(`Answer: ${right.label}`);
+    expect(line.querySelector('.visually-hidden')!.textContent).toBe(`Answer: ${right.spoken}`);
+  });
+
   it('boxes the missing rest, then draws the rest ringed in the feedback', () => {
     const deck = startGame('pausas');
     const question = playUntil(deck, q => q.id.startsWith('complete-'));
@@ -187,7 +209,7 @@ describe('module 5 games', () => {
     expect(screen.getByRole('img', { name: answer.visual.label }).textContent).toBe(`Measure staff only, ringed undefined, box ${box}`);
     expect(answer.visual.label).toContain('a dashed box with a question mark');
     const wrong = answer.choices.find(c => c.value !== answer.correct)!;
-    fireEvent.click(screen.getByRole('button', { name: wrong.ariaLabel ?? wrong.label }));
+    fireEvent.click(screen.getByRole('button', { name: wrong.label }));
     expect(screen.getByRole('status').textContent).toContain('Let’s review');
     expect(screen.getByRole('status').textContent).toContain(answer.choices.find(c => c.value === answer.correct)!.label);
     expect(screen.getByRole('img', { name: question.feedbackVisual!.kind === 'rhythm' ? question.feedbackVisual!.label : '' }).textContent)
@@ -207,7 +229,7 @@ describe('module 5 games', () => {
       const second = deck[1];
       if (second.answer.kind !== 'choice') throw new Error('expected a choice question');
       const wrong = second.answer.choices.find(c => c.value !== (second.answer as { correct: string }).correct)!;
-      fireEvent.click(screen.getByRole('button', { name: wrong.ariaLabel ?? wrong.label }));
+      fireEvent.click(screen.getByRole('button', { name: wrong.label }));
       act(() => vi.advanceTimersByTime(5000));
       expect(screen.getByText('Round 2 of 10')).toBeDefined();
       expect(screen.getByRole('button', { name: 'Listen' })).toBeDefined();
@@ -273,7 +295,7 @@ describe('module 5 games', () => {
       if (question.answer.kind !== 'choice') throw new Error('expected a choice question');
       const { answer } = question;
       const wrong = answer.choices.find(c => c.value !== answer.correct)!;
-      fireEvent.click(screen.getByRole('button', { name: wrong.ariaLabel ?? wrong.label }));
+      fireEvent.click(screen.getByRole('button', { name: wrong.label }));
       continueQuiz();
     }
     fireEvent.click(screen.getByRole('button', { name: /^Review these/ }));

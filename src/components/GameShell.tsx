@@ -7,6 +7,7 @@ import type { QuizRound } from '../hooks/useQuizRound';
 import { useSettings } from '../SettingsContext';
 import { keyIsTaken } from './AnswerBank';
 import { Icon } from './Icon';
+import { Said } from './Said';
 import { useQuizNav } from './QuizNav';
 import { SettingsSheet } from './SettingsSheet';
 import { StageContext } from './Stage';
@@ -206,7 +207,12 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
           <Icon name={verdict === 'correct' ? 'check' : verdict === 'timeout' ? 'clock' : 'cross'} size={22} />
           {t(verdict === 'timeout' ? 'module.timeUp' : verdict === 'correct' ? 'module.correct' : 'module.review')}
         </div>
-        {verdict !== 'correct' && last && <p className="feedback-answer">{t('quiz.answerWas', { answer: last.correct })}</p>}
+        {verdict !== 'correct' && last && (
+          <p className="feedback-answer">
+            <Said text={t('quiz.answerWas', { answer: last.correct })}
+              spoken={last.spokenCorrect && t('quiz.answerWas', { answer: last.spokenCorrect })} />
+          </p>
+        )}
         {feedback}
       </div>
       <div className="continue-bar">
@@ -333,13 +339,13 @@ function Results({ quiz, review = false, reviewMisses, onPlayAgain, onExit }: Re
                       <span className="was">
                         <Icon name={r.given === undefined ? 'clock' : 'cross'} size={14} />
                         <span className="visually-hidden">{t('results.yourAnswer')}: </span>
-                        {r.given ?? t('results.timeout')}
+                        {r.given === undefined ? t('results.timeout') : <Said text={r.given} spoken={r.spokenGiven} />}
                       </span>
                       <span className="missed-arrow" aria-hidden="true">→</span>
                       <span className="is">
                         <Icon name="check" size={14} />
                         <span className="visually-hidden">{t('results.rightAnswer')}: </span>
-                        {r.correct}
+                        <Said text={r.correct} spoken={r.spokenCorrect} />
                       </span>
                     </span>
                   </span>

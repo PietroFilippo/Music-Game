@@ -43,8 +43,11 @@ export type QuestionVisual =
 export interface Choice {
   value: string;
   label: string;
-  /** What screen readers say instead of the label, when the label reads wrongly aloud (they skip the parentheses of "1 (2) 3 4"). */
-  ariaLabel?: string;
+  /**
+   * How screen readers should say the label when it reads wrongly aloud (they skip the parentheses of
+   * "1 (2) 3 4"): given as the button's description, after its visible label, which stays its name.
+   */
+  spoken?: string;
 }
 
 export type QuestionAnswer =
@@ -71,6 +74,8 @@ export interface FretboardQuestion {
   prompt: string;
   answer: QuestionAnswer;
   explanation: string;
+  /** The explanation as screen readers should say it, when it quotes a count line ("1, 2 silent, 3, 4"). */
+  explanationSpoken?: string;
   /** Fretboard shown after answering; rhythm questions have none. */
   reveal?: BoardView;
   /** Drawn after answering instead of the question's visual, e.g. the measure again with its counts. */

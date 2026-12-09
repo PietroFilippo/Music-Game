@@ -2,6 +2,7 @@ import { AnswerBank } from '../../components/AnswerBank';
 import { Fretboard, type FretMarker } from '../../components/Fretboard';
 import { GuitarTab } from '../../components/GuitarTab';
 import { HearButton } from '../../components/HearButton';
+import { Said } from '../../components/Said';
 import { MeasureNotation } from '../../components/MeasureNotation';
 import { lineLayout, STAFF_ONLY_HEIGHT } from '../../components/notation';
 import { PositionNotation } from '../../components/PositionNotation';
@@ -140,7 +141,7 @@ function FretboardFeedback({ question, quiz }: RoundProps) {
   const board = wide ? undefined : solutionBoard({ question, quiz });
   return (
     <>
-      <p className="feedback-explanation">{question.explanation}</p>
+      <p className="feedback-explanation"><Said text={question.explanation} spoken={question.explanationSpoken} /></p>
       {sound && <div className="feedback-listen"><HearButton notes={sound.notes} spacing={sound.spacing} rhythm={sound.rhythm} /></div>}
       {(visual || board || question.notation) && (
         <div className="feedback-visual">
@@ -183,7 +184,12 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
         ? answer.choices.find(c => c.value === value)?.label ?? value
         : where(parsePositionKey(value)));
       const correct = answer.kind === 'choice' ? label(answer.correct) : answer.accepts.map(where).join(' / ');
-      return { prompt: question.prompt, correct, given: picked === undefined ? undefined : label(picked) };
+      const spoken = (value: string | undefined) => (answer.kind === 'choice' && value !== undefined
+        ? answer.choices.find(c => c.value === value)?.spoken : undefined);
+      return {
+        prompt: question.prompt, correct, given: picked === undefined ? undefined : label(picked),
+        spokenCorrect: answer.kind === 'choice' ? spoken(answer.correct) : undefined, spokenGiven: spoken(picked),
+      };
     },
   };
 }
