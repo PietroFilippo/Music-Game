@@ -3,7 +3,7 @@ import { Fretboard, type FretMarker } from '../../components/Fretboard';
 import { GuitarTab } from '../../components/GuitarTab';
 import { HearButton } from '../../components/HearButton';
 import { Said } from '../../components/Said';
-import { MeasureNotation } from '../../components/MeasureNotation';
+import { MeasureNotation, RhythmChoice } from '../../components/MeasureNotation';
 import { lineLayout, STAFF_ONLY_HEIGHT } from '../../components/notation';
 import { PositionNotation } from '../../components/PositionNotation';
 import { BoardSlot, StageNotation, useStage } from '../../components/Stage';
@@ -25,7 +25,7 @@ const RHYTHM_SHARE = 0.85;
 // In the two-pane stage notation is drawn larger, keeping room for the neck
 // that is or will be shown under it.
 function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board?: BoardRoom }) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const { wide, width: pane } = useStage();
   switch (visual.kind) {
     case 'tab': return (
@@ -60,6 +60,13 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
         </StageNotation>
       );
     }
+    case 'listen': return (
+      // The rhythm to hear before answering: the meter and length in words, then Listen, which counts in first.
+      <div className="listen-panel">
+        <p className="listen-caption">{visual.label}</p>
+        <HearButton rhythm={visual.rhythm} label={t('quiz.listenRhythm')} />
+      </div>
+    );
     case 'text': return <div className="note-sequence question-text">{visual.text}</div>;
     case 'board': return <Fretboard frets={NECK_FRETS} {...visual.board} />;
   }
@@ -121,7 +128,10 @@ function FretboardVisual({ question, quiz }: RoundProps) {
   }
   // An answered round may draw its visual again with more on it, such as a measure with its counts:
   // in place in the stage; stacked, in the feedback, so the music is shown once and beside its explanation.
-  if (quiz.answered && question.feedbackVisual && !wide && !question.reveal) return null;
+  // Stacked, a rhythm to hear stays where it was, so the drawn choices under it do not move.
+  if (quiz.answered && question.feedbackVisual && !wide && !question.reveal) {
+    return answer.visual.kind === 'listen' ? <QuestionIllustration visual={answer.visual} /> : null;
+  }
   const shown = solved && question.feedbackVisual ? question.feedbackVisual : answer.visual;
   if (!question.reveal) return <QuestionIllustration visual={shown} />;
   return (
@@ -168,7 +178,8 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
         prompt: question.prompt,
         visual: <FretboardVisual question={question} quiz={quiz} />,
         answers: answer.kind === 'choice' ? (
-          <AnswerBank choices={answer.choices} correctValue={answer.correct} lastPick={quiz.picked}
+          <AnswerBank choices={answer.choices.map(c => (c.notation ? { ...c, figure: <RhythmChoice line={c.notation} /> } : c))}
+            correctValue={answer.correct} lastPick={quiz.picked}
             reveal={quiz.expired} disabled={quiz.answered} onPick={value => quiz.pick(value, value === answer.correct)} />
         ) : undefined,
         choices: answer.kind === 'choice' ? answer.choices.length : 0,

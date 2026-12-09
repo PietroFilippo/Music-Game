@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
-  Barline, Beam, Dot, Formatter, Fraction, Stave, StaveNote, StaveTie, TabNote, TabStave, Voice, type Tickable,
+  Barline, Beam, Curve, Dot, Formatter, Fraction, Stave, StaveNote, StaveTie, TabNote, TabStave, Voice, type Tickable,
 } from 'vexflow/bravura';
 import { useI18n } from '../hooks/useI18n';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -51,6 +51,8 @@ interface LineProps {
   available?: number;
   /** The drawing's width when the measures share one line. */
   width?: number;
+  /** Slurs, each from one note to another by their places in the line: a curve between different pitches. */
+  slurs?: [number, number][];
   notes?: never;
   ottava?: never;
 }
@@ -295,7 +297,7 @@ function useAvailableUnits(ref: RefObject<HTMLDivElement | null>, enabled: boole
   return units;
 }
 
-function LineNotation({ line, label, highlightIndex, tab = true, placeholder, counts = false, countRoom = false, width: requested, available: given }: LineProps) {
+function LineNotation({ line, label, highlightIndex, tab = true, placeholder, counts = false, countRoom = false, width: requested, available: given, slurs }: LineProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { lang } = useI18n();
   const measured = useAvailableUnits(ref, given === undefined);
@@ -307,6 +309,7 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
   const names = useStringNames().join('|');
   const content = JSON.stringify(line);
   const shape = JSON.stringify(layout);
+  const slurred = JSON.stringify(slurs ?? []);
   const palette = usePaletteVersion();
 
   useEffect(() => {
@@ -428,6 +431,10 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
       after.render_options.first_x_shift = afterClef[next.measure] + 2 - staves[next.measure].getTieStartX();
       after.setContext(ctx).draw();
     });
+    // Slurs join different pitches, on one line only (the lesson's tie-or-slur comparison).
+    for (const [from, to] of JSON.parse(slurred) as [number, number][]) {
+      new Curve(staffNotes[from], staffNotes[to], {}).setStyle({ fillStyle: INK.glyph, strokeStyle: INK.glyph }).setContext(ctx).draw();
+    }
 
     if (counts) {
       for (const mark of countMarks(data, lang)) {
@@ -455,9 +462,63 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
       }
     }
     fitDrawing(el, width, height);
-  }, [content, shape, width, height, highlightIndex, placeholder, counts, names, palette, lang]);
+  }, [content, shape, width, height, highlightIndex, placeholder, counts, names, palette, lang, slurred]);
 
   // Lines of several measures take a smaller scale where layouts give notation a large one (the lesson panel).
   const multi = line.measures.length > 1 ? ' vex-line-multi' : '';
   return <div className={`vex-stave vex-measure${multi}`} role="img" aria-label={label} ref={ref} />;
+}
+
+
+
+// A rhythm drawn small inside an answer button (Module 5's "listen and pick the notation").
+
+/** A drawn choice's size in drawing units: one measure, the staff without clef or time signature. */
+export const CHOICE_WIDTH = 300;
+export const CHOICE_HEIGHT = 84;
+// The staff's top line sits this far down, leaving room for stems up from E4 and down from C5.
+const CHOICE_STAFF_Y = -16;
+
+interface RhythmChoiceProps {
+  /** One measure; every note between E4 and C5, so all choices share one size. */
+  line: RhythmLine;
+}
+
+/**
+ * One measure on a staff without clef or time signature, for an answer button:
+ * the question states the meter, and every choice has the same size, so four
+ * of them line up and none moves when the round is answered. The ink follows
+ * the button's text color (see .answer-drawing), so a right or wrong answer's
+ * colored button keeps it readable. The button names it in words.
+ */
+export function RhythmChoice({ line }: RhythmChoiceProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const content = JSON.stringify(line);
+  const palette = usePaletteVersion();
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const data: RhythmLine = JSON.parse(content);
+    const info = METERS[data.meter];
+    const placed = placeEvents(data);
+    const ctx = startDrawing(el, CHOICE_WIDTH, CHOICE_HEIGHT);
+    const staff = new Stave(4, CHOICE_STAFF_Y, CHOICE_WIDTH - 8);
+    styleStave(staff).setNoteStartX(staff.getX() + 16).setContext(ctx).draw();
+    const wholeMeasure = isMeasureRest(data.measures[0]);
+    const notes = placed.map(p => staffTickable(p.event, { highlighted: false, hidden: false, wholeMeasure }));
+    const voice = new Voice({ num_beats: info.measure / (TICKS_PER_QUARTER / 4), beat_value: 16 }).setMode(Voice.Mode.SOFT).addTickables(notes);
+    const beams = Beam.generateBeams(notes, { groups: [new Fraction(info.beat / (TICKS_PER_QUARTER / 2), 8)] });
+    beams.forEach(beam => beam.setStyle({ fillStyle: INK.glyph, strokeStyle: INK.glyph }));
+    new Formatter().joinVoices([voice]).format([voice], staff.getNoteEndX() - staff.getNoteStartX() - 14);
+    voice.draw(ctx, staff);
+    beams.forEach(beam => beam.setContext(ctx).draw());
+    placed.forEach((p, i) => {
+      if (isRest(p.event) || !p.event.tie || !notes[i + 1]) return;
+      new StaveTie({ first_note: notes[i], last_note: notes[i + 1], first_indices: [0], last_indices: [0] }).setContext(ctx).draw();
+    });
+    fitDrawing(el, CHOICE_WIDTH, CHOICE_HEIGHT);
+    // The button sizes it: every choice as wide as the others.
+    el.querySelector('svg')?.style.setProperty('width', '100%');
+  }, [content, palette]);
+  return <div className="vex-stave vex-choice" ref={ref} />;
 }

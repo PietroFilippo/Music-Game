@@ -57,6 +57,8 @@ const pt: Dict = {
   'games.primeira-posicao': 'Primeira Posição',
   'games.notas-agudas': 'Notas Agudas, 8va e Clave de Sol Oitavada',
   'games.pausas': 'Pausas',
+  'games.colcheias': 'Contando Colcheias',
+  'games.ponto-ligadura': 'Ponto de Aumento e Ligadura',
   'lesson.listen': 'Ouvir',
   'window.controls': 'Controles da janela',
   'window.minimize': 'Minimizar',
@@ -331,6 +333,7 @@ const pt: Dict = {
   // Redesign: quiz and results
   'quiz.boardHint': 'Toque na posição no braço. As setas movem, Enter seleciona.',
   'quiz.keysHint': 'Pressione 1–{n} para responder.',
+  'quiz.listenRhythm': 'Ouvir o ritmo',
   'quiz.enterHint': 'Enter ↵',
   'quiz.autoHint': 'auto · {s} s',
   'results.lesson': 'Lição',
@@ -394,6 +397,8 @@ const en: Dict = {
   'games.primeira-posicao': 'First Position',
   'games.notas-agudas': 'High Notes, 8va and the Clef with an\u00a08',
   'games.pausas': 'Rests',
+  'games.colcheias': 'Counting Eighths',
+  'games.ponto-ligadura': 'Dots and Ties',
   'lesson.listen': 'Listen',
   'window.controls': 'Window controls',
   'window.minimize': 'Minimize',
@@ -668,6 +673,7 @@ const en: Dict = {
   // Redesign: quiz and results
   'quiz.boardHint': 'Tap the position on the neck. Arrow keys move, Enter selects.',
   'quiz.keysHint': 'Press 1–{n} to answer.',
+  'quiz.listenRhythm': 'Hear the rhythm',
   'quiz.enterHint': 'Enter ↵',
   'quiz.autoHint': 'auto · {s} s',
   'results.lesson': 'Lesson',
