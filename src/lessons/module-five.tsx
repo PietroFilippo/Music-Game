@@ -120,9 +120,9 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
   )} · ${{ w: '4', h: '2', q: '1', '8': '½', '16': '' }[duration]}`;
   const restChart = (
     <div className="rest-chart">
-      <StaffDiagram width={230} height={130} numberLines={[3, 4]}
+      <StaffDiagram width={230} height={150} numberLines={[3, 4]}
         notes={[{ vexKey: 'd/5', duration: 'wr', label: restLabel('w') }, { vexKey: 'b/4', duration: 'hr', label: restLabel('h') }]} />
-      <StaffDiagram width={230} height={130}
+      <StaffDiagram width={230} height={150}
         notes={[{ vexKey: 'b/4', duration: 'qr', label: restLabel('q') }, { vexKey: 'b/4', duration: '8r', label: restLabel('8') }]} />
     </div>
   );

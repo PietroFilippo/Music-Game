@@ -75,7 +75,9 @@ export function StaffDiagram({
       ctx.setFillStyle(n.highlight ? INK.highlight : INK.label);
       const note = staveNotes[i];
       const x = (note.getNoteHeadBeginX() + note.getNoteHeadEndX()) / 2;
-      ctx.fillText(n.label, x - ctx.measureText(n.label).width / 2, labelY);
+      // Centred under the notehead, but kept inside the drawing.
+      const labelWidth = ctx.measureText(n.label).width;
+      ctx.fillText(n.label, Math.min(width - labelWidth - 2, Math.max(2, x - labelWidth / 2)), labelY);
     });
     fitDrawing(el, width, height);
   }, [clef, content, JSON.stringify(numberLines), numberSpaces, width, height, palette]);
