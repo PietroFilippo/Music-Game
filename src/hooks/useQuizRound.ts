@@ -33,7 +33,7 @@ export interface QuizRound<V> {
   /** Seconds per round, or null when untimed. */
   seconds: number | null;
   timerFraction: number;
-  /** Manual advance mode: show a Continue button that calls `next`. */
+  /** The round waits for Continue: manual advance mode, or a miss on a question that holds its feedback. */
   needsContinue: boolean;
   /** Every answered round of the current play, in order. */
   reviews: ReviewedRound[];
@@ -54,6 +54,8 @@ interface Options<V> {
   review?: (picked: V | undefined) => RoundReview;
   /** A round's answer time as a share of the difficulty's, for questions with more to read; 1 by default. */
   timeScale?: (round: number) => number;
+  /** After a wrong answer or a timeout, wait for Continue even in automatic mode, so the feedback can be studied. */
+  holdAfterMiss?: (round: number) => boolean;
   onRestart?: () => void;
 }
 
@@ -117,11 +119,13 @@ export function useQuizRound<V>(gameId: GameId | null, rounds: number, options: 
   const nextRef = useRef(next);
   nextRef.current = next;
 
+  // A missed round may hold its feedback until Continue; a right answer advances as set.
+  const held = answered && !(answer?.correct ?? false) && !progress.done && !!options.holdAfterMiss?.(progress.round);
   useEffect(() => {
-    if (!answered || paused || settings.advanceMode !== 'auto') return;
+    if (!answered || paused || held || settings.advanceMode !== 'auto') return;
     const timeout = window.setTimeout(() => nextRef.current(), settings.autoAdvanceDelayMs);
     return () => window.clearTimeout(timeout);
-  }, [answered, paused, settings.advanceMode, settings.autoAdvanceDelayMs, progress.round]);
+  }, [answered, paused, held, settings.advanceMode, settings.autoAdvanceDelayMs, progress.round]);
 
   // Time spent paused does not count toward the recorded answer time.
   const pausedAt = useRef<number | null>(null);
@@ -174,7 +178,7 @@ export function useQuizRound<V>(gameId: GameId | null, rounds: number, options: 
     correct: answer?.correct ?? false,
     seconds,
     timerFraction: timer.fraction,
-    needsContinue: answered && settings.advanceMode === 'manual',
+    needsContinue: answered && (settings.advanceMode === 'manual' || held),
     reviews,
     paused,
     setPaused: pause,

@@ -24,7 +24,7 @@ export const MEASURE_TEMPO = 100;
 
 /** What Listen plays for a 4/4 measure: its sounding pitches, in rhythm. */
 export function measureSound(notes: MeasureNote[]): QuestionSound {
-  return lineSound({ meter: '4/4', measures: [notes] }, { tempo: MEASURE_TEMPO });
+  return { rhythm: lineSound({ meter: '4/4', measures: [notes] }, { tempo: MEASURE_TEMPO }) };
 }
 
 export function readingQuestions(c: Copy): ModuleTwoQuestion[][] {

@@ -15,7 +15,7 @@ vi.mock('../../components/MeasureNotation', () => ({ MeasureNotation: () => <div
 const playNotes = vi.fn();
 const playTimed = vi.fn();
 vi.mock('../../audio/sound', () => ({
-  playNotes: (...args: unknown[]) => playNotes(...args), playTimed: (...args: unknown[]) => playTimed(...args), playEffect: () => {},
+  playNotes: (...args: unknown[]) => playNotes(...args), playTimed: (...args: unknown[]) => playTimed(...args), playEffect: () => {}, stopPlayback: () => {},
 }));
 
 const cellName = (p: FretPosition) =>
@@ -219,9 +219,9 @@ describe('module 2 games', () => {
     playTimed.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
     expect(playNotes).not.toHaveBeenCalled();
-    // At 100 quarter notes a minute a beat lasts 0.6 s; no clicks.
-    const { notes, rhythm } = deck[index].sound!;
+    // At 100 quarter notes a minute a beat lasts 0.6 s; no clicks and no count-in.
+    const { rhythm } = deck[index].sound!;
     expect(playTimed).toHaveBeenCalledWith(
-      rhythm!.notes.map((t, i) => ({ midi: notes[i], start: t.start * 0.6, length: t.length * 0.6 })), []);
+      rhythm!.notes.map(n => ({ midi: n.midi, start: (n.start / 48) * 0.6, length: (n.length / 48) * 0.6 })), []);
   });
 });

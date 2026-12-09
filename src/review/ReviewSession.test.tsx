@@ -6,6 +6,7 @@ import { DeckQuiz } from '../games/DeckQuiz';
 import { fretboardRound } from '../games/fretboard/FretboardQuiz';
 import { readingRound } from '../games/module-one/ModuleOneGame';
 import { createQuestionPool } from '../games/module-two/questions';
+import { createQuestionPool as createModuleFivePool } from '../games/module-five/questions';
 import { t } from '../i18n';
 import type { FretPosition } from '../music/guitar';
 import { SettingsProvider } from '../SettingsContext';
@@ -17,7 +18,8 @@ import { buildReviewDeck } from './session';
 
 vi.mock('../components/Staff', () => ({ Staff: () => <div>Staff diagram</div> }));
 vi.mock('../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
-vi.mock('../audio/sound', () => ({ playNotes: () => {}, playEffect: () => {} }));
+vi.mock('../components/MeasureNotation', () => ({ MeasureNotation: ({ label }: { label: string }) => <div role="img" aria-label={label}>Measure</div> }));
+vi.mock('../audio/sound', () => ({ playNotes: () => {}, playEffect: () => {}, stopPlayback: () => {} }));
 
 const cellName = (p: FretPosition) => (p.fret === 0 ? `String ${p.string + 1}, open` : `String ${p.string + 1}, fret ${p.fret}`);
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -82,6 +84,17 @@ describe('Review weak spots', () => {
     click('Play again');
     expect(screen.getByText('Round 1 of 1')).toBeDefined();
     expect(screen.getByText(deck[1].question.prompt)).toBeDefined();
+  });
+
+  it('keeps a question’s extra reading time in a review', () => {
+    const count = createModuleFivePool('pausas', 'en', 'letter').find(q => q.id.startsWith('count-'))!;
+    recordAttempt('pausas', count.id, 'wrong', 900);
+    vi.spyOn(Math, 'random').mockReturnValue(0.37);
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter', advanceMode: 'manual', difficulty: 'easy' }));
+    render(<SettingsProvider><ReviewSession moduleId="reading" onExit={() => {}} /></SettingsProvider>);
+    expect(screen.getByText(count.prompt)).toBeDefined();
+    // Comparing count lines gets twice the easy 15 seconds.
+    expect(screen.getByRole('timer').getAttribute('aria-label')).toBe('30 seconds left');
   });
 
   it('reviews fretboard topics with their own renderer', () => {

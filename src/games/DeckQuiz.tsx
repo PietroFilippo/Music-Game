@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { stopPlayback } from '../audio/sound';
 import { GameShell, type QuestionView } from '../components/GameShell';
 import { Icon } from '../components/Icon';
 import { useI18n, type Translate } from '../hooks/useI18n';
@@ -21,6 +22,8 @@ export type RoundRenderers = {
 
 // More answer time for a question with more to read or a sound to hear.
 const timeScaleOf = (item: QuizItem | undefined) => (item?.family === 'fretboard' ? item.question.timeScale ?? 1 : 1);
+// A question whose feedback redraws its music (a measure with its counts) keeps that feedback after a miss until Continue.
+const holdsFeedback = (item: QuizItem | undefined) => item?.family === 'fretboard' && !!item.question.feedbackVisual;
 
 function roundView(item: QuizItem, renderers: RoundRenderers): DeckRound {
   const view = item.family === 'reading' ? renderers.reading?.(item) : renderers.fretboard?.(item);
@@ -92,7 +95,10 @@ function DeckSession({ title, items, scoreAs, renderers, showTopic, onExit, onPl
       return roundView(answering, renderers).describe(picked, t);
     },
     timeScale: round => timeScaleOf(items[round]),
+    holdAfterMiss: round => holdsFeedback(items[round]),
   });
+  // Whatever Listen is playing stops when the round changes or the quiz closes.
+  useEffect(() => () => stopPlayback(), [quiz.progress.round]);
   const item = quiz.answered && answeredOn ? answeredOn : items[quiz.progress.round];
   const round = roundView(item, renderers);
   // Small pools repeat within a deck; a question missed twice is replayed once.

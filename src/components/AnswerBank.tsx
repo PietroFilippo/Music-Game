@@ -5,6 +5,8 @@ import { useStage } from './Stage';
 interface Choice<V extends string | number> {
   value: V;
   label: string;
+  /** Read by screen readers instead of the label. */
+  ariaLabel?: string;
 }
 
 interface Props<V extends string | number> {
@@ -74,6 +76,7 @@ export function AnswerBank<V extends string | number>({
             className={`answer${isCorrect ? ' answer-ok' : isWrongPick ? ' answer-bad' : ''}`}
             disabled={disabled}
             aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
+            aria-label={c.ariaLabel}
             onClick={() => onPick(c.value)}
           >
             {isCorrect && <Icon name="check" size={18} />}

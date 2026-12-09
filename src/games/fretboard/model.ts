@@ -43,6 +43,8 @@ export type QuestionVisual =
 export interface Choice {
   value: string;
   label: string;
+  /** What screen readers say instead of the label, when the label reads wrongly aloud (they skip the parentheses of "1 (2) 3 4"). */
+  ariaLabel?: string;
 }
 
 export type QuestionAnswer =
@@ -54,14 +56,14 @@ export interface NotatedPosition extends FretPosition {
   flat?: boolean;
 }
 
-/** Sounding pitches (MIDI numbers) played by the feedback's Listen button. */
-export interface QuestionSound {
-  notes: number[];
-  /** Seconds between notes; near 0 strums them as a chord. */
-  spacing?: number;
-  /** Plays the notes in this rhythm (one timing per note, at its tempo) instead of evenly spaced. */
-  rhythm?: RhythmTiming;
-}
+/**
+ * What the feedback's Listen button plays: sounding pitches (MIDI numbers) one
+ * after another (`spacing` seconds apart; near 0 strums them as a chord), or a
+ * measure in its rhythm.
+ */
+export type QuestionSound =
+  | { notes: number[]; spacing?: number; rhythm?: undefined }
+  | { rhythm: RhythmTiming; notes?: undefined; spacing?: undefined };
 
 export interface FretboardQuestion {
   /** Stable across plays and languages, for answer history and review. */

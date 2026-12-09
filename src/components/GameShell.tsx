@@ -27,7 +27,8 @@ export interface QuestionView {
   choices: number;
 }
 
-type Quiz = Pick<QuizRound<unknown>, 'progress' | 'expired' | 'answered' | 'correct' | 'seconds' | 'timerFraction' | 'reviews' | 'setPaused' | 'next'>;
+type Quiz = Pick<QuizRound<unknown>, 'progress' | 'expired' | 'answered' | 'correct' | 'seconds' | 'timerFraction' | 'reviews' | 'setPaused' | 'next'>
+  & Partial<Pick<QuizRound<unknown>, 'needsContinue'>>;
 
 interface Props {
   title: string;
@@ -125,7 +126,8 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
   // A round must not time out or advance where it cannot be seen: behind the
   // settings sheet, in a background tab or with the desktop window in the tray.
   useEffect(() => setPaused(settingsOpen || hidden), [settingsOpen, hidden]);
-  const autoAdvance = settings.advanceMode === 'auto';
+  // A held round (a miss whose feedback is worth studying) waits for Continue as in manual mode.
+  const autoAdvance = settings.advanceMode === 'auto' && !(answered && quiz.needsContinue);
 
   // Enter or Space continues an answered round: in manual mode when focus has
   // left Continue, and in automatic mode to skip the wait.

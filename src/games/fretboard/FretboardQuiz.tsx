@@ -22,6 +22,7 @@ type BoardRoom = 'interactive' | 'plain';
 // that is or will be shown under it.
 function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board?: BoardRoom }) {
   const { lang } = useI18n();
+  const { wide } = useStage();
   switch (visual.kind) {
     case 'tab': return (
       <StageNotation width={220} height={140} max={520} board={board} share={board === 'interactive' ? 0.4 : 0.6}>
@@ -41,12 +42,15 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
       </StageNotation>
     );
     case 'rhythm': {
+      // Room for counts not yet drawn is kept only in the two-pane stage, where the drawing with the
+      // counts replaces this one in place; stacked, the feedback draws it below instead.
+      const countRoom = !!visual.countRoom && wide;
       // The stage scales the drawing from the size it is drawn at when the measures share one line.
-      const size = lineLayout(visual.line, { tab: visual.tab ?? true, counts: visual.counts || visual.countRoom });
+      const size = lineLayout(visual.line, { tab: visual.tab ?? true, counts: visual.counts || countRoom });
       return (
         <StageNotation width={size.width} height={size.height} max={900} board={board} share={0.85}>
           <MeasureNotation line={visual.line} label={visual.label} highlightIndex={visual.highlight} placeholder={visual.placeholder}
-            tab={visual.tab} counts={visual.counts} countRoom={visual.countRoom} />
+            tab={visual.tab} counts={visual.counts} countRoom={countRoom} />
         </StageNotation>
       );
     }
@@ -109,7 +113,9 @@ function FretboardVisual({ question, quiz }: RoundProps) {
   if (answer.visual.kind === 'board') {
     return solution ? <Fretboard frets={NECK_FRETS} {...solution} /> : <QuestionIllustration visual={answer.visual} />;
   }
-  // An answered round may draw its visual again with more on it, such as a measure with its counts.
+  // An answered round may draw its visual again with more on it, such as a measure with its counts:
+  // in place in the stage; stacked, in the feedback, so the music is shown once and beside its explanation.
+  if (quiz.answered && question.feedbackVisual && !wide && !question.reveal) return null;
   const shown = solved && question.feedbackVisual ? question.feedbackVisual : answer.visual;
   if (!question.reveal) return <QuestionIllustration visual={shown} />;
   return (

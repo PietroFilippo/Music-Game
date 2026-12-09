@@ -40,7 +40,7 @@ describe('module 4 banks', () => {
             expect(soundingMidi(source) - soundingMidi(m)).toBeGreaterThanOrEqual(1);
             expect(soundingMidi(source) - soundingMidi(m)).toBeLessThanOrEqual(2);
           });
-          expect(q.sound!.notes).toEqual([soundingMidi(source), soundingMidi(resolutions[0])]);
+          expect(q.sound!.notes!).toEqual([soundingMidi(source), soundingMidi(resolutions[0])]);
           continue;
         }
         for (const marker of q.reveal!.markers!) {
@@ -48,9 +48,9 @@ describe('module 4 banks', () => {
           const i = chordPitches.indexOf(pitchClassAt(marker));
           expect(marker.label).toBe(i === 0 ? 'R' : quality.tones[i].degree);
         }
-        expect(q.sound!.notes.length).toBeGreaterThanOrEqual(q.id.startsWith('seventh-') ? 2 : 4);
+        expect(q.sound!.notes!.length).toBeGreaterThanOrEqual(q.id.startsWith('seventh-') ? 2 : 4);
         expect(q.sound!.spacing).toBe(id === 'arpejos-tetrades' ? 0.3 : 0.03);
-        q.sound!.notes.forEach(m => {
+        q.sound!.notes!.forEach(m => {
           expect(Number.isFinite(m)).toBe(true);
           expect(chordPitches).toContain(m % 12);
           expect(q.reveal!.markers!.map(soundingMidi)).toContain(m);
@@ -154,14 +154,14 @@ describe('module 4 banks', () => {
   it('completes four-tone arpeggios in either direction and transposes every pitch', () => {
     for (const q of createQuestionPool('arpejos-tetrades', 'en', 'letter')) {
       expect(new Set(q.reveal!.markers!.map(pitchClassAt)).size).toBe(4);
-      expect(q.sound!.notes).toHaveLength(5);
+      expect(q.sound!.notes!).toHaveLength(5);
       const shape = [...q.reveal!.markers!].sort((a, b) => soundingMidi(a) - soundingMidi(b));
       expect(shape.every((p, i) => i === 0 || [0, 1].includes(shape[i - 1].string - p.string))).toBe(true);
       const frets = shape.map(p => p.fret);
       expect(Math.max(...frets) - Math.min(...frets)).toBeLessThanOrEqual(4);
       if (q.id.startsWith('next-') && q.answer.kind === 'board') {
         const index = Number(q.id.split('-').at(-1));
-        const sequence = q.sound!.notes;
+        const sequence = q.sound!.notes!;
         expect(sequence.every((m, i) => i === 0 || (q.id.includes('-up-') ? m > sequence[i - 1] : m < sequence[i - 1]))).toBe(true);
         expect(q.answer.accepts.every(p => soundingMidi(p) === sequence[index])).toBe(true);
         expect(q.answer.board.markers!.map(soundingMidi)).toEqual(sequence.slice(0, index));

@@ -300,11 +300,11 @@ describe('reading question bank', () => {
       expect(q.answer).toMatchObject({ visual: { kind: 'measure', notes } });
       const target = notes[notes.length > 2 ? 2 : 0];
       expect(q.answer).toMatchObject({ correct: String(DURATION_BEATS[target.duration]) });
-      expect(q.sound!.notes).toEqual(notes.map(n => soundingMidi(n.position)));
       // Listen plays the measure in its rhythm: each note starts where the ones before it end and lasts its value.
       const starts = notes.map((_, i) => notes.slice(0, i).reduce((total, n) => total + DURATION_BEATS[n.duration], 0));
       expect(q.sound!.rhythm).toEqual({
-        tempo: 100, length: 4, notes: notes.map((n, i) => ({ start: starts[i], length: DURATION_BEATS[n.duration] })),
+        tempo: 100, beat: 48, length: 4 * 48, countIn: 0, clicks: [],
+        notes: notes.map((n, i) => ({ midi: soundingMidi(n.position), start: starts[i] * 48, length: DURATION_BEATS[n.duration] * 48 })),
       });
       expect(q.sound!.spacing).toBeUndefined();
       expect(q.explanation).not.toMatch(/evenly|uniforme/);
