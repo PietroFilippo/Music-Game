@@ -100,3 +100,12 @@
 @media (max-width: 600px) {
   .note-sequence { font-size: 18px; gap: 8px; }
 }
+/* Alternate picking under a measure (Counting Eighths): the eight strokes, ↓ on the counts and ↑ on the "&",
+   the ones that play a note in full ink, the ones that pass over the string faint. */
+.stroke-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(28px, 44px)); justify-content: center; gap: 2px; font-family: var(--font-display); }
+.stroke-strip li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border-radius: 8px; }
+.stroke-count { font-size: var(--t-1); color: var(--muted); }
+.stroke-arrow { font-size: 22px; line-height: 1; }
+.stroke-on { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.stroke-on .stroke-count { color: var(--fg); }
+.stroke-off .stroke-arrow { color: var(--muted); opacity: 0.6; }

@@ -1,0 +1,424 @@
+import { beatsText, valueName } from '../../music/rhythm';
+import { describeLine } from '../../music/staff-place';
+import {
+  buildLine, countLine, countSyllable, eventTicks, isRest, lineSound, METERS, placeEvents, proseCounts, spokenCounts, TICKS_PER_QUARTER,
+  toQuarters, type Duration, type NoteEvent, type PlacedEvent, type RhythmEvent, type RhythmLine,
+} from '../../music/timing';
+import type { Language } from '../../types';
+import type { Choice, QuestionSound, QuestionVisual } from '../fretboard/model';
+import { firstPositionOf } from './common';
+
+// Shared by Module 5's eighths and dots-and-ties topics (docs/ROADMAP.md,
+// Module 5, topics 4 and 5): 4/4 lines of first-position notes, the count
+// positions of a measure, the rhythm in words, and count-line choices built
+// from real misreadings. Every answer comes from the timing model.
+
+const Q = TICKS_PER_QUARTER;
+/** Half a beat in 4/4, the grid of these topics: an eighth. */
+export const HALF = Q / 2;
+const MEASURE = METERS['4/4'].measure;
+
+/** A 4/4 line of first-position notes: a rhythm (see parseRhythm) and the pitch of each attack. */
+export const readingLine = (rhythm: string, pitches: readonly string[]): RhythmLine =>
+  buildLine('4/4', rhythm, pitches, key => ({ position: firstPositionOf(key)[0] }));
+
+/** Rhythms are heard at 80 quarter notes a minute, after a measure of clicks, with a click on every beat. */
+export const COUNTING_TEMPO = 80;
+export const countingSound = (line: RhythmLine): QuestionSound => ({ rhythm: lineSound(line, { tempo: COUNTING_TEMPO, clicks: true }) });
+
+// Count positions ------------------------------------------------------------
+
+/** A count position's choice value, the same in every language: "2" on beat 2, "2&" on its offbeat. */
+export const positionValue = (onsetTicks: number) => `${Math.floor(onsetTicks / Q) + 1}${onsetTicks % Q ? '&' : ''}`;
+
+/** Where an onset falls, as the counts write it with its beat: "2", or "2 e" / "2 &". */
+export function countAt(onsetTicks: number, language: Language): string {
+  const syllable = countSyllable(onsetTicks, '4/4', language);
+  if (syllable === null) throw new Error(`No count at ${onsetTicks} ticks`);
+  return onsetTicks % Q === 0 ? syllable : `${Math.floor(onsetTicks / Q) + 1} ${syllable}`;
+}
+
+/** The same said aloud: the Portuguese offbeat is "e do 2", as the explanations write it; in English "and of 2". */
+export function spokenCountAt(onsetTicks: number, language: Language): string {
+  const beat = Math.floor(onsetTicks / Q) + 1;
+  if (onsetTicks % Q === 0) return String(beat);
+  return language === 'pt' ? `e do ${beat}` : `and of ${beat}`;
+}
+
+/** In prose: "no 2", "no “e” do 2"; "on 2", "on the “&” of 2". */
+export function atCount(onsetTicks: number, language: Language): string {
+  const beat = Math.floor(onsetTicks / Q) + 1;
+  if (onsetTicks % Q === 0) return language === 'pt' ? `no ${beat}` : `on ${beat}`;
+  return language === 'pt' ? `no “e” do ${beat}` : `on the “&” of ${beat}`;
+}
+
+/** Four neighboring count positions from `startTicks`, an eighth apart, e.g. "2", "2 e", "3", "3 e". */
+export function positionChoices(startTicks: number, language: Language): Choice[] {
+  return [0, 1, 2, 3].map(i => {
+    const onset = startTicks + i * HALF;
+    const label = countAt(onset, language);
+    const spoken = spokenCountAt(onset, language);
+    return spoken === label ? { value: positionValue(onset), label } : { value: positionValue(onset), label, spoken };
+  });
+}
+
+/**
+ * The windows of four positions for a bank of onset questions (`answers` in
+ * ticks), as the tick each starts at. Each holds its answer and as many of
+ * that question's `misreadings` as fit, the first ones (the commonest) first,
+ * so a learner who misreads finds their answer among the buttons; among
+ * windows that show the same, the answer goes in the slot used least so far.
+ * The questions with fewest windows to choose from (an answer near the start
+ * or end of the measure) are placed first.
+ */
+export function assignWindows(answers: number[], misreadings: number[][]): number[] {
+  const used = [0, 0, 0, 0];
+  const starts = answers.map(a => Array.from({ length: 5 }, (_, i) => i * HALF).filter(s => s <= a && a <= s + 3 * HALF));
+  const order = answers.map((_, i) => i).sort((x, y) => starts[x].length - starts[y].length || x - y);
+  const chosen: number[] = [];
+  for (const i of order) {
+    const a = answers[i];
+    // The misreadings shown, the first ones (the commonest) weighing most; each counted once.
+    const inside = (s: number) => {
+      const seen = new Set<number>();
+      return misreadings[i].reduce((score, m, k) => {
+        if (m === a || m < s || m > s + 3 * HALF || seen.has(m)) return score;
+        seen.add(m);
+        return score + 2 ** (misreadings[i].length - k);
+      }, 0);
+    };
+    const best = [...starts[i]].sort((x, y) => inside(y) - inside(x) || used[(a - x) / HALF] - used[(a - y) / HALF] || x - y)[0];
+    used[(a - best) / HALF]++;
+    chosen[i] = best;
+  }
+  return chosen;
+}
+
+/**
+ * The same for questions answered by a number (how many times you pick):
+ * windows of four numbers from `lowest` up, holding the first misreading
+ * where it fits, the answer in the slot used least so far, and as many of the
+ * other `misreadings` as fit.
+ */
+export function assignNumberWindows(answers: number[], misreadings: number[][], lowest = 1): number[] {
+  const used = [0, 0, 0, 0];
+  const starts = answers.map(a => [a - 3, a - 2, a - 1, a].filter(s => s >= lowest));
+  const order = answers.map((_, i) => i).sort((x, y) => starts[x].length - starts[y].length || x - y);
+  const chosen: number[] = [];
+  for (const i of order) {
+    const a = answers[i];
+    const inside = (s: number) => new Set(misreadings[i].filter(m => m !== a && m >= s && m <= s + 3)).size;
+    // The first misreading, the commonest, is always offered where it fits.
+    const primary = misreadings[i][0];
+    const holds = (s: number) => primary === a || primary < s || primary > s + 3 ? 0 : 1;
+    const fits = starts[i].some(s => holds(s)) ? starts[i].filter(holds) : starts[i];
+    const best = [...fits].sort((x, y) => used[a - x] - used[a - y] || inside(y) - inside(x) || x - y)[0];
+    used[a - best]++;
+    chosen[i] = best;
+  }
+  return chosen;
+}
+
+// The rhythm in words ----------------------------------------------------------
+
+const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
+const tiedFrom = (placed: PlacedEvent[], i: number) => i > 0 && !isRest(placed[i - 1].event) && !!(placed[i - 1].event as NoteEvent).tie;
+const isEighthNote = (e: RhythmEvent) => !isRest(e) && e.duration === '8' && !e.dot;
+
+/**
+ * A rhythm in words, value by value, for a drawn choice's name: "Semínima,
+ * duas colcheias unidas por barra, mínima"; "Quarter note, two beamed eighth
+ * notes, half note". Every written value is named once, in order: eighths
+ * beamed in one beat together, a tie on the value it starts from ("half note
+ * tied to the next note"; in a beamed pair "the second tied to the next
+ * note", or "the first tied to the second"), and "bar line" between measures.
+ * Where a part needs a comma of its own, parts are separated by semicolons.
+ */
+export function rhythmInWords(line: RhythmLine, language: Language): string {
+  const pt = language === 'pt';
+  const placed = placeEvents(line);
+  const beat = METERS[line.meter].beat;
+  const tied = (i: number) => !isRest(placed[i].event) && !!(placed[i].event as NoteEvent).tie && !!placed[i + 1];
+  // Where a tie goes: the next note, after the bar line when it crosses one.
+  const toNext = (i: number) => {
+    const over = placed[i + 1].measure !== placed[i].measure;
+    return pt ? `ligada à nota seguinte${over ? ', depois da barra' : ''}` : `tied to the next note${over ? ', over the bar line' : ''}`;
+  };
+  const parts: string[] = [];
+  for (let i = 0; i < placed.length; i++) {
+    const p = placed[i];
+    if (i > 0 && p.measure !== placed[i - 1].measure) parts.push(pt ? 'barra de compasso' : 'bar line');
+    // Eighth notes in one beat share a beam (an eighth rest breaks it): at most two in these meters' beats.
+    const pair = isEighthNote(p.event) && placed[i + 1] && isEighthNote(placed[i + 1].event) && placed[i + 1].measure === p.measure
+      && Math.floor(placed[i + 1].onsetTicks / beat) === Math.floor(p.onsetTicks / beat);
+    if (pair) {
+      const ties = [
+        tied(i) ? (pt ? 'a primeira ligada à segunda' : 'the first tied to the second') : '',
+        tied(i + 1) ? (pt ? `a segunda ${toNext(i + 1)}` : `the second ${toNext(i + 1)}`) : '',
+      ].filter(Boolean);
+      parts.push([pt ? 'duas colcheias unidas por barra' : 'two beamed eighth notes', ...ties].join(', '));
+      i++;
+      continue;
+    }
+    parts.push(tied(i) ? `${valueName(p.event, language)} ${toNext(i)}` : valueName(p.event, language));
+  }
+  return capitalize(parts.join(parts.some(part => part.includes(',')) ? '; ' : ', '));
+}
+
+/**
+ * Each sound and silence of a line with where it falls, for explanations:
+ * "Semínima no 1; colcheia no 2; colcheia no “e” do 2; mínima no 3 (2
+ * tempos)." A note tied on is one sound, named with what it is tied to, and
+ * a length is given where it is held past a beat, dotted or tied; measures
+ * are walked one by one.
+ */
+export function walkLine(line: RhythmLine, language: Language, capital = true): string {
+  const pt = language === 'pt';
+  const placed = placeEvents(line);
+  const parts: string[][] = line.measures.map(() => []);
+  for (let i = 0; i < placed.length; i++) {
+    const p = placed[i];
+    if (tiedFrom(placed, i)) continue;
+    // A sound tied on lasts until its chain ends.
+    let end = i;
+    while (!isRest(placed[end].event) && (placed[end].event as NoteEvent).tie && placed[end + 1]) end++;
+    const length = placed.slice(i, end + 1).reduce((sum, e) => sum + e.lengthTicks, 0);
+    // "colcheia ligada a uma colcheia, no “e” do 1"; "eighth note tied to an eighth note, on the “&” of 1".
+    const tiedTo = (e: PlacedEvent) => {
+      const name = valueName(e.event, language);
+      return pt ? `ligada a uma ${name}` : `tied to ${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+    };
+    const name = end > i
+      ? `${[valueName(p.event, language), ...placed.slice(i + 1, end + 1).map(tiedTo)].join(' ')},`
+      : valueName(p.event, language);
+    // The length is said where it is worth reading: a value held past a beat, dotted or tied.
+    const worth = length > Q || end > i || !!p.event.dot;
+    const held = worth ? ` (${beatsText(toQuarters(length), language)}${placed[end].measure !== p.measure ? (pt ? ', atravessando a barra' : ', over the bar line') : ''})` : '';
+    parts[p.measure].push(`${name} ${atCount(p.onsetTicks, language)}${held}`);
+  }
+  const measures = parts.map(items => items.join('; '));
+  if (measures.length === 1) return `${capital ? capitalize(measures[0]) : measures[0]}.`;
+  // A measure held through by a tie from the one before starts nothing: it is left out.
+  return `${measures.map((text, m) => (text ? `${pt ? 'Compasso' : 'Measure'} ${m + 1}: ${text}` : '')).filter(Boolean).join('. ')}.`;
+}
+
+// Drawings ---------------------------------------------------------------------
+
+/** The question's line on the staff alone, with room kept for the counts the feedback draws. */
+export const questionDrawing = (line: RhythmLine, language: Language, marks: { highlight?: number } = {}): QuestionVisual => ({
+  kind: 'rhythm', line, tab: false, countRoom: true, ...marks, label: describeLine(line, language, marks),
+});
+
+/** The line again with its counts, said for screen readers (they skip parentheses). */
+export const countedDrawing = (line: RhythmLine, language: Language, highlight?: number): QuestionVisual => ({
+  kind: 'rhythm', line, tab: false, counts: true, highlight,
+  label: `${describeLine(line, language, { highlight })} ${language === 'pt' ? 'Contagem escrita embaixo' : 'Counts written below'}: ${spokenCounts(line, language)}.`,
+});
+
+/** "Contagem: 1 2 “e” 3 4." for the eye, and said with its silent counts named for screen readers. */
+export function countedText(line: RhythmLine, language: Language): { text: string; spoken: string } {
+  const head = language === 'pt' ? 'Contagem' : 'Counted';
+  return {
+    text: `${head}: ${proseCounts(countLine(line, language), language)}.`,
+    spoken: `${head}: ${spokenCounts(line, language)}.`,
+  };
+}
+
+/** An explanation and its spoken form, built from the same parts around the count line. */
+export function explainWithCounts(line: RhythmLine, language: Language, before: string, after = '') {
+  const counted = countedText(line, language);
+  const join = (count: string) => [before, count, after].filter(Boolean).join(' ');
+  return { explanation: join(counted.text), explanationSpoken: join(counted.spoken) };
+}
+
+// Count lines from misreadings -----------------------------------------------------
+
+/** A value as a misreading sees it: its length in ticks, whether it is silent, and which written value it is (`origin`). */
+export interface Read { ticks: number; rest: boolean; duration: Duration; dot: boolean; tie: boolean; origin: number }
+
+/** How a measure is read: each value with its length. */
+export const readMeasure = (measure: RhythmEvent[]): Read[] => measure.map((e, origin) => ({
+  ticks: eventTicks(e), rest: isRest(e), duration: e.duration, dot: !!e.dot, tie: !isRest(e) && !!e.tie, origin,
+}));
+
+/** A misreading: every way it reads the measure wrongly (none where it does not apply). Each value keeps its `origin`. */
+export type Misreading = (values: Read[]) => Read[][];
+
+/**
+ * The count slots of one 4/4 measure read as `values`: eight eighths, each
+ * 'N' (a beat, sounding or held), 'S' (a beat in a rest), 'e' (an offbeat
+ * where a note or tied note starts), 's' (an offbeat where a rest starts) or
+ * '' (an offbeat where nothing starts). A reading too long is cut at the
+ * barline; one too short holds its last value to the barline, as a player
+ * who misread would.
+ */
+export function countSlots(values: Read[]): string[] {
+  const slots: string[] = [];
+  let onset = 0;
+  const spans = values.map(v => {
+    const span = { onset, end: onset + v.ticks, rest: v.rest };
+    onset += v.ticks;
+    return span;
+  }).filter(s => s.onset < MEASURE);
+  if (spans.length) spans[spans.length - 1].end = MEASURE;
+  for (let tick = 0; tick < MEASURE; tick += HALF) {
+    const here = spans.find(s => s.onset <= tick && tick < s.end)!;
+    if (tick % Q === 0) slots.push(here.rest ? 'S' : 'N');
+    else slots.push(here.onset === tick ? (here.rest ? 's' : 'e') : '');
+  }
+  return slots;
+}
+
+/** A count line from slots, measure by measure, as the counts write it. */
+export function slotText(measures: string[][], language: Language): string {
+  const off = language === 'pt' ? 'e' : '&';
+  return measures.map(slots => slots.map((slot, i) => {
+    const text = i % 2 === 0 ? String(i / 2 + 1) : off;
+    if (slot === '') return null;
+    return slot === 'S' || slot === 's' ? `(${text})` : text;
+  }).filter((t): t is string => t !== null).join(' ')).join(' | ');
+}
+
+/** Silent counts and written offbeats of a reading: what the eye sees first in a count line. */
+export const silentCount = (slots: string[][]) => slots.flat().filter(s => s === 'S' || s === 's').length;
+export const offbeatCount = (slots: string[][]) => slots.flat().filter(s => s === 'e' || s === 's').length;
+/** Places where two readings differ. */
+export const slotDistance = (a: string[][], b: string[][]) => a.flat().reduce((n, s, i) => n + (s === b.flat()[i] ? 0 : 1), 0);
+
+/** Rules a learner might answer a count question by without reading it: each scores a choice, the best wins. */
+export type CountRule = (choice: string[][], all: string[][][], line: RhythmLine) => number;
+
+/**
+ * The simple rules count choices must not give away: the most or fewest
+ * silent counts, the longest or shortest line, the line farthest from or
+ * closest to the others, and the line nearest to reading every value as one
+ * beat (`oneEach`).
+ */
+export function countRules(oneEach: (line: RhythmLine) => string[][]): [string, CountRule][] {
+  const spread = (c: string[][], all: string[][][]) => all.reduce((n, o) => n + slotDistance(c, o), 0);
+  return [
+    ['most silent counts', c => silentCount(c)],
+    ['fewest silent counts', c => -silentCount(c)],
+    ['longest line', c => offbeatCount(c)],
+    ['shortest line', c => -offbeatCount(c)],
+    ['farthest from the others', (c, all) => spread(c, all)],
+    ['closest to the others', (c, all) => -spread(c, all)],
+    ['nearest to one beat per value', (c, _, line) => -slotDistance(c, oneEach(line))],
+  ];
+}
+
+/** How often a rule finds the right choice of one question: 1, 0, or a share when several choices tie. */
+export function ruleScore(rule: CountRule, choices: string[][][], correct: number, line: RhythmLine): number {
+  const scores = choices.map(c => rule(c, choices, line));
+  const best = Math.max(...scores);
+  const winners = scores.filter(s => s === best).length;
+  return scores[correct] === best ? 1 / winners : 0;
+}
+
+/** Every value read as one beat, the last one lasting to the barline: the commonest miscount. */
+export const oneBeatEach: Misreading = values => [values.map(v => ({ ...v, ticks: Q, dot: false }))];
+/** The count slots of a line with every value read as one beat. */
+export const oneEachSlots = (line: RhythmLine) => line.measures.map(measure => countSlots(oneBeatEach(readMeasure(measure))[0]));
+
+/** At most this many wrong lines are weighed per question: single misreadings first, then pairs. */
+const CANDIDATES = 16;
+
+/** One misread measure: how it is read, and which written values it reads wrongly or out of place. */
+interface Wrong { m: number; values: Read[]; touched: Set<number>; moved: boolean }
+
+const same = (a: Read, b: Read) => a.ticks === b.ticks && a.rest === b.rest && a.dot === b.dot;
+function wrongOf(m: number, original: Read[], values: Read[]): Wrong {
+  const moved = values.length !== original.length || values.some((v, i) => v.origin !== original[i]?.origin);
+  const touched = new Set<number>();
+  values.forEach((v, i) => {
+    if (!same(v, original[v.origin]) || v.origin !== original[i]?.origin) touched.add(v.origin);
+  });
+  return { m, values, touched, moved };
+}
+
+/**
+ * Two misreadings at once: in different measures, or in one measure on
+ * different values, at most one of them moving values around. The same
+ * value is never misread two ways.
+ */
+function together(original: Read[][], a: Wrong, b: Wrong): Read[][] | null {
+  if (a.m !== b.m) return original.map((values, m) => (m === a.m ? a.values : m === b.m ? b.values : values));
+  if (a.moved && b.moved) return null;
+  if ([...a.touched].some(o => b.touched.has(o))) return null;
+  const [base, other] = a.moved ? [a, b] : [b, a];
+  const values = base.values.map(v => (other.touched.has(v.origin) ? other.values.find(w => w.origin === v.origin)! : v));
+  return original.map((measure, m) => (m === a.m ? values : measure));
+}
+
+/**
+ * The count choices of a bank of lines: for each line its right count line
+ * and three wrong ones, each one or two real misreadings (`misreadings`; two
+ * only on different values). The one-beat-per-value miscount is always
+ * offered where it is wrong. The others are picked line by line so that, over
+ * the bank, each simple rule (see countRules) finds the right line about as
+ * often as the others, near a quarter of the time: a rule that scores too
+ * often on earlier lines is steered away from on the next. The choice is made
+ * on count slots, so it is the same in every language.
+ */
+export function countChoiceBank(lines: RhythmLine[], misreadings: Misreading[]): string[][][][] {
+  const rules = countRules(oneEachSlots);
+  const totals = rules.map(() => 0);
+  return lines.map((line, n) => {
+    const original = line.measures.map(readMeasure);
+    const slotsOf = (read: Read[][]) => read.map(countSlots);
+    const correct = slotsOf(original);
+    const key = (s: string[][]) => JSON.stringify(s);
+    const right = key(correct);
+    const oneEach = oneEachSlots(line);
+    const seen = new Set([right, key(oneEach)]);
+    const singles: { slots: string[][]; wrong: Wrong }[] = [];
+    original.forEach((values, m) => misreadings.forEach(r => r(values).forEach(read => {
+      const slots = slotsOf(original.map((v, k) => (k === m ? read : v)));
+      if (seen.has(key(slots))) return;
+      seen.add(key(slots));
+      singles.push({ slots, wrong: wrongOf(m, values, read) });
+    })));
+    const pairs: string[][][] = [];
+    singles.forEach((a, i) => singles.slice(i + 1).forEach(b => {
+      const read = together(original, a.wrong, b.wrong);
+      if (!read) return;
+      const slots = slotsOf(read);
+      if (seen.has(key(slots))) return;
+      seen.add(key(slots));
+      pairs.push(slots);
+    }));
+    const required = key(oneEach) !== right ? [oneEach] : [];
+    const pairKeys = new Set(pairs.map(key));
+    const free = [...singles.map(s => s.slots), ...pairs].slice(0, CANDIDATES);
+    const triples: string[][][][] = [];
+    const need = 3 - required.length;
+    const choose = (from: number, picked: string[][][]) => {
+      if (picked.length === need) { triples.push([...required, ...picked]); return; }
+      for (let i = from; i < free.length; i++) choose(i + 1, [...picked, free[i]]);
+    };
+    choose(0, []);
+    if (!triples.length) throw new Error(`Too few misreadings for ${countLine(line, 'en')}`);
+    // Steer every rule toward a quarter of the lines so far; prefer single misreadings, in order, on a tie.
+    const target = (n + 1) * 0.25;
+    const cost = (wrong: string[][][]) => {
+      const choices = [correct, ...wrong];
+      const twice = wrong.filter(w => pairKeys.has(key(w))).length;
+      return rules.reduce((sum, [, rule], r) => sum + (totals[r] + ruleScore(rule, choices, 0, line) - target) ** 2, 0) + twice * 0.001;
+    };
+    const best = triples.reduce((a, b) => (cost(b) < cost(a) - 1e-9 ? b : a));
+    const chosen = [correct, ...best];
+    rules.forEach(([, rule], r) => { totals[r] += ruleScore(rule, chosen, 0, line); });
+    return chosen;
+  });
+}
+
+/** Count-line choices from a bank entry (the right slots first): each labelled as written and spoken. */
+export function countLineChoices(slots: string[][][], language: Language): { choices: Choice[]; correct: string } {
+  const values = slots.map(s => slotText(s, language === 'pt' ? 'pt' : 'en'));
+  // The value is the English count line, the same in both languages.
+  const keys = slots.map(s => slotText(s, 'en'));
+  return {
+    choices: keys.map((value, i) => ({ value, label: values[i], spoken: spokenCounts(values[i], language) })),
+    correct: keys[0],
+  };
+}

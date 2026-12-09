@@ -1,5 +1,5 @@
 import { StrictMode } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { FretPosition } from '../../music/guitar';
 import { SettingsProvider } from '../../SettingsContext';
@@ -25,6 +25,8 @@ vi.mock('../../components/MeasureNotation', () => ({
   }) => <div role="img" aria-label={label}>
     {`Measure ${tab ? 'with tab' : 'staff only'}, ringed ${highlightIndex}${counts ? ', with counts' : ''}${placeholder === undefined ? '' : `, box ${placeholder}`}`}
   </div>,
+  RhythmChoice: ({ line }: { line: { measures: { duration: string; rest?: boolean }[][] } }) =>
+    <div className="choice-drawing">{`Drawn ${line.measures.flat().map(e => `${e.duration}${e.rest ? 'r' : ''}`).join(' ')}`}</div>,
 }));
 const playNotes = vi.fn();
 const playTimed = vi.fn();
@@ -285,6 +287,113 @@ describe('module 5 games', () => {
       expect(pane().querySelector('.board-slot')).toBeNull();
       expect(scale()).toBe(before);
     } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+  });
+
+  it('lets a listening question be heard before answering, and draws its four choices named in words', () => {
+    const deck = startGame('colcheias', 0.37, { difficulty: 'easy' });
+    const before = playUntil(deck, q => !q.id.startsWith('hear-'));
+    // Other questions offer Listen only once answered.
+    expect(screen.queryByRole('button', { name: /Listen/ })).toBeNull();
+    expect(before.answer.kind).toBe('choice');
+    const question = playUntil(deck.slice(deck.indexOf(before)), q => q.id.startsWith('hear-'));
+    if (question.answer.kind !== 'choice' || question.answer.visual.kind !== 'listen') throw new Error('expected a listening question');
+    const { answer } = question;
+    // Four drawings to compare: 1.5 times the easy 15 s; and time to hear it twice, 6 s each with the count-in.
+    expect(screen.getByRole('timer').getAttribute('aria-label')).toBe('35 seconds left');
+    playTimed.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
+    const [notes, clicks] = playTimed.mock.calls[0] as [{ start: number }[], { start: number }[]];
+    // A measure of clicks to count in, at 80 quarter notes a minute, then the rhythm.
+    expect(Math.min(...notes.map(n => n.start))).toBeGreaterThanOrEqual(4 * 0.75);
+    expect(clicks.slice(0, 4).map(c => c.start)).toEqual([0, 0.75, 1.5, 2.25]);
+    // Each choice is a drawing, hidden from screen readers, and the button is named by the rhythm in words.
+    const buttons = answer.choices.map(c => screen.getByRole('button', { name: c.label }));
+    for (const [i, button] of buttons.entries()) {
+      expect(button.querySelector('.answer-drawing')!.getAttribute('aria-hidden')).toBe('true');
+      expect(button.textContent).toContain('Drawn');
+      expect(button.textContent).not.toContain(answer.choices[i].label);
+      expect(button.getAttribute('aria-keyshortcuts')).toBe(String(i + 1));
+    }
+    // The number keys still answer.
+    fireEvent.keyDown(window, { key: String(answer.choices.findIndex(c => c.value === answer.correct) + 1) });
+    expect(screen.getByRole('status').textContent).toContain('Correct!');
+    // Stacked, the Listen panel stays where it was, so the drawings do not move; the feedback draws the rhythm with its
+    // counts and has its own Listen, of the same name, above the explanation.
+    const listens = screen.getAllByRole('button', { name: 'Listen' });
+    expect(listens).toHaveLength(2);
+    expect(listens[0].closest('.listen-panel')).not.toBeNull();
+    const feedbackBody = document.querySelector('.feedback-body')!;
+    expect(feedbackBody.querySelector('.feedback-listen')!.compareDocumentPosition(feedbackBody.querySelector('.feedback-explanation')!))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // The green drawing shows the answer: no "Answer:" line repeats it.
+    expect(document.querySelector('.feedback-answer')).toBeNull();
+    const feedback = question.feedbackVisual!;
+    if (feedback.kind !== 'rhythm') throw new Error('expected a rhythm feedback');
+    expect(screen.getByRole('img', { name: feedback.label }).textContent).toBe('Measure staff only, ringed undefined, with counts');
+    expect(buttons.every(b => b.isConnected && b.querySelector('.answer-drawing'))).toBe(true);
+    expect(buttons.find((_, i) => answer.choices[i].value === answer.correct)!.className).toContain('answer-ok');
+  });
+
+  it('in two panes, puts Listen in the visual pane before answering and the counted rhythm there after', () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query === TWO_PANE, media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const deck = startGame('colcheias');
+      const question = playUntil(deck, q => q.id.startsWith('hear-'));
+      const pane = () => document.querySelector('.stage .vis')!;
+      expect(within(pane() as HTMLElement).getByRole('button', { name: 'Listen' })).toBeDefined();
+      // The drawn choices sit in the column, one per row, with their number keys.
+      expect(document.querySelector('.stage .col .answers.answers-col.answers-drawn')!.querySelectorAll('.answer-figure')).toHaveLength(4);
+      answerCorrectly(question);
+      // The counted rhythm takes the panel's place, with Listen under it; the feedback has Listen too.
+      expect(pane().textContent).toContain('with counts');
+      expect(pane().querySelector('.listen-panel')).toBeNull();
+      expect(within(pane().querySelector('.listen-again') as HTMLElement).getByRole('button', { name: 'Listen' })).toBeDefined();
+      expect(within(document.querySelector('.feedback-body') as HTMLElement).getByRole('button', { name: 'Listen' })).toBeDefined();
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+  });
+
+  it('in two panes, scrolls the feedback clear of the pinned Continue bar, never past the verdict', () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query === TWO_PANE, media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    // A 1280 × 800 window: the feedback section starts at 420 px, its body ends at 900, the bar is pinned at 720.
+    const boxes: Record<string, { top: number; bottom: number }> = {
+      'feedback-body': { top: 470, bottom: 900 }, 'continue-bar': { top: 720, bottom: 800 }, feedback: { top: 420, bottom: 900 },
+    };
+    const original = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function rect(this: Element) {
+      const box = Object.entries(boxes).find(([name]) => this.classList.contains(name))?.[1] ?? { top: 0, bottom: 0 };
+      return { ...box, left: 0, right: 0, width: 0, height: box.bottom - box.top, x: 0, y: box.top, toJSON: () => box } as DOMRect;
+    };
+    const scrollBy = vi.fn();
+    window.scrollBy = scrollBy as unknown as typeof window.scrollBy;
+    try {
+      // Rests too: every rhythm round's feedback is reachable, Listen first.
+      for (const id of ['pausas', 'ponto-ligadura'] as const) {
+        scrollBy.mockClear();
+        const deck = startGame(id);
+        answerCorrectly(deck[0]);
+        // What the bar hides (900 − 720) and 12 px of air.
+        expect(scrollBy).toHaveBeenCalledWith({ top: 192, behavior: 'smooth' });
+        const body = document.querySelector('.feedback-body')!;
+        expect(body.querySelector('.feedback-listen')!.compareDocumentPosition(body.querySelector('.feedback-explanation')!))
+          .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        cleanup();
+      }
+      // A feedback taller than the window: it scrolls only until the verdict meets the top bar (420 − 56 − 12).
+      boxes['feedback-body'].bottom = 1400;
+      scrollBy.mockClear();
+      const deck = startGame('colcheias');
+      answerCorrectly(deck[0]);
+      expect(scrollBy).toHaveBeenCalledWith({ top: 352, behavior: 'smooth' });
+    } finally {
+      Element.prototype.getBoundingClientRect = original;
       delete (window as { matchMedia?: unknown }).matchMedia;
     }
   });

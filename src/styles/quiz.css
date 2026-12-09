@@ -64,6 +64,32 @@ p.key-hint, span.key-hint { display: none; }
 .answer-bad { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
 .answer-ok .kbd, .answer-bad .kbd { color: var(--on-accent); border-color: color-mix(in srgb, var(--on-accent) 35%, transparent); background: transparent; }
 .answer:disabled:not(.answer-ok):not(.answer-bad) { opacity: 0.55; }
+/* A drawn choice (a rhythm): the drawing fills the button, up to a size that
+   still reads as one measure, in the button's text color; the check or cross
+   sits in a left margin kept for it, so nothing moves when the round is answered. */
+.answers-drawn { gap: 10px; }
+.answer-figure { position: relative; min-height: 0; padding: 6px 12px 6px 36px; }
+.answer-figure > .ic { position: absolute; left: 10px; top: 50%; margin-top: -9px; }
+.answer-drawing {
+  flex: 1; min-width: 0; display: flex; justify-content: center;
+  --fg: currentColor; --staff-line: color-mix(in srgb, currentColor 45%, transparent);
+}
+.answer-drawing .vex-choice { width: 100%; max-width: 420px; }
+.answer-drawing .vex-choice svg { width: 100%; max-width: none; height: auto; }
+.answers-col .answer-figure .answer-drawing { justify-content: flex-start; }
+/* On a right or wrong answer's colored button the staff lines keep 3 : 1 against it. */
+.answer-ok .answer-drawing, .answer-bad .answer-drawing { --staff-line: color-mix(in srgb, currentColor 60%, transparent); }
+/* Short windows: smaller drawings, so the column keeps room for the feedback. */
+@media (max-height: 800px) {
+  .stage .answer-drawing .vex-choice { max-width: 250px; }
+}
+/* A rhythm to hear before answering: what is heard, then Listen, which counts in first. */
+.listen-panel { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: var(--s3) var(--s4); }
+.listen-caption { color: var(--muted); }
+.listen-panel .hear-button { min-height: 52px; padding: 12px 28px; font-size: 17px; font-weight: 600; background: var(--elevated); }
+.stage .vis .listen-panel .hear-button { min-height: 64px; padding: 16px 40px; font-size: 20px; }
+/* After a listening round, Listen again under the rhythm drawn with its counts. */
+.listen-again { display: flex; justify-content: center; }
 
 /* The stage, from 1000 px: the visual in the wide left pane, the prompt, the
    answers and then the feedback in the right column. */

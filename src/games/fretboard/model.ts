@@ -37,17 +37,25 @@ export type QuestionVisual =
    * `countRoom` keeps their room empty, so the feedback's drawing with counts replaces it in place.
    */
   | { kind: 'rhythm'; line: RhythmLine; label: string; highlight?: number; placeholder?: number; tab?: boolean; counts?: boolean; countRoom?: boolean }
+  /**
+   * A rhythm to hear before answering: a Listen button in the question area that counts in and plays it.
+   * `label` says what is heard (the meter and length), never the rhythm itself.
+   */
+  | { kind: 'listen'; rhythm: RhythmTiming; label: string }
   | { kind: 'text'; text: string };
 
-/** A multiple-choice answer, shown as its label. Later topics may draw a choice instead (e.g. as notation). */
+/** A multiple-choice answer, shown as its label, or drawn as notation. */
 export interface Choice {
   value: string;
+  /** The visible text; for a drawn choice, its accessible name instead, the rhythm in words. */
   label: string;
   /**
    * How screen readers should say the label when it reads wrongly aloud (they skip the parentheses of
    * "1 (2) 3 4"): given as the button's description, after its visible label, which stays its name.
    */
   spoken?: string;
+  /** A rhythm drawn in the button in place of the label (staff only, no clef): the picture is the choice. */
+  notation?: RhythmLine;
 }
 
 export type QuestionAnswer =
@@ -86,6 +94,8 @@ export interface FretboardQuestion {
   sound?: QuestionSound;
   /** Answer time as a share of the difficulty's (15, 8 or 4 s): more for a question with more to read. Defaults to 1. */
   timeScale?: number;
+  /** Seconds added at every difficulty: a question heard before it is answered gets time to hear it twice. */
+  extraSeconds?: number;
 }
 
 export type ModuleTwoQuestion = FretboardQuestion;

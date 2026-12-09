@@ -24,6 +24,7 @@ import { describeLine, describeRest, describeStaffNote } from '../music/staff-pl
 import { countLine, proseCounts, spokenCounts, type Duration, type RhythmLine } from '../music/timing';
 import { useSettings } from '../SettingsContext';
 import type { LessonProps } from './index';
+import { CountingLesson, type CountingLessonId } from './module-five-counting';
 
 // Two staves side by side, even on phones.
 const PAIR = { width: 160, height: 140 };
@@ -31,7 +32,16 @@ const PAIR = { width: 160, height: 140 };
 // Sounding pitches of written notes: the guitar sounds an octave below the staff.
 const sounding = (keys: string[]) => keys.map(key => vexKeyToMidi(key) - GUITAR_WRITTEN_OFFSET);
 
-export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id: ModuleFiveId }) {
+export function ModuleFiveLesson(props: LessonProps & { id: ModuleFiveId }) {
+  const { id } = props;
+  // The counting topics (eighths, dots and ties) have their own file.
+  return isCounting(id) ? <CountingLesson {...props} id={id} /> : <ReadingLesson {...props} id={id as Exclude<ModuleFiveId, CountingLessonId>} />;
+}
+
+const COUNTING: readonly string[] = ['colcheias', 'ponto-ligadura'] satisfies CountingLessonId[];
+const isCounting = (id: ModuleFiveId): id is ModuleFiveId & CountingLessonId => COUNTING.includes(id);
+
+function ReadingLesson({ id, onExit, onPractice }: LessonProps & { id: Exclude<ModuleFiveId, CountingLessonId> }) {
   const { t, lang } = useI18n();
   const { settings } = useSettings();
   const text = <T,>(pt: T, en: T): T => (lang === 'pt' ? pt : en);
@@ -153,7 +163,7 @@ export function ModuleFiveLesson({ id, onExit, onPractice }: LessonProps & { id:
   const exercise = restLine('q qr h | 8 8r q hr', ['c/4', 'e/4', 'g/4', 'e/4']);
   const exerciseKeys = ['c/4', 'e/4', 'g/4', 'e/4'];
 
-  const lessons: Record<ModuleFiveId, LessonStep[]> = {
+  const lessons: Record<Exclude<ModuleFiveId, CountingLessonId>, LessonStep[]> = {
     'notas-graves': [
       step('Por que linhas suplementares', 'Why ledger lines',
         `A pauta tem só cinco linhas, mas a guitarra desce mais. ${n('e/3')} (${firstPlace('e/3')}) e ${n('a/3')} (${firstPlace('a/3')}) precisam de linhas suplementares: linhas curtas, um pouco mais largas que a cabeça da nota, que continuam a pauta para baixo, com linhas e espaços alternados como dentro dela. ${n('a/3')} fica na 2ª linha suplementar; ${n('e/3')}, no espaço abaixo da 3ª. ${n('d/4')} (${firstPlace('d/4')}) fica logo abaixo da pauta, sem nenhuma linha suplementar.`,

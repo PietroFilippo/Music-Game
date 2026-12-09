@@ -6,7 +6,7 @@ import { writtenVexKey } from '../music/guitar';
 import type { MeasureNote } from '../music/measure';
 import { buildLine, countLine, countMarks, placeEvents, type Meter, type RhythmLine } from '../music/timing';
 import { SettingsProvider } from '../SettingsContext';
-import { MeasureNotation } from './MeasureNotation';
+import { CHOICE_HEIGHT, CHOICE_WIDTH, MeasureNotation, RhythmChoice } from './MeasureNotation';
 import {
   drawHalo, drawLoco, drawNotes, drawOttava, drawStrings, fitDrawing, hideTabLines, INK, inkNote, lineLayout, STAFF_ONLY_HEIGHT,
   startDrawing, STRING_NAMES_WIDTH, styleStave, TAB_FONT,
@@ -478,5 +478,48 @@ describe('the layout of a line of measures', () => {
     expect(lineLayout(withTab, { counts: true }).height).toBe(310);
     expect(lineLayout(withTab, { counts: false }).height).toBe(310);
     expect(lineLayout(rhythm('4/4', 'w', B(1)), { tab: false, counts: true }).height).toBe(STAFF_ONLY_HEIGHT + 30);
+  });
+});
+
+describe('a rhythm drawn in an answer button', () => {
+  const choice = (text: string) => render(<RhythmChoice line={rhythm('4/4', text, B(text.split(' ').filter(t => !t.includes('r')).length))} />).container;
+
+  it('draws one measure on a staff without clef or time signature, every choice the same size', () => {
+    for (const text of ['q 8 8 h', '8 8 8 8 8 8 8 8', 'hr q q', 'w']) {
+      const c = choice(text);
+      const svg = svgOf(c);
+      expect(svg.getAttribute('viewBox')).toBe(`0 0 ${CHOICE_WIDTH} ${CHOICE_HEIGHT}`);
+      // The button sizes it, so all four are as wide as each other.
+      expect(svg.style.width).toBe('100%');
+      expect(c.querySelectorAll('.vf-stave')).toHaveLength(1);
+      expect(c.querySelectorAll('.vf-clef, .vf-timesignature')).toHaveLength(0);
+      // Nothing is named here: the button is.
+      expect(c.querySelector('[role="img"]')).toBeNull();
+    }
+  });
+
+  it('beams eighths per beat, draws dots and ties, and keeps stems inside the drawing', () => {
+    expect(choice('8 8 8 8 q q').querySelectorAll('.vf-beam')).toHaveLength(2);
+    expect(choice('8r 8 q h').querySelectorAll('.vf-beam')).toHaveLength(0);
+    const dotted = render(<RhythmChoice line={rhythm('4/4', 'qd 8 h~ 8 8', B(4))} />).container;
+    expect([...dotted.querySelectorAll('svg path')].filter(p => /A/.test(p.getAttribute('d')!))).toHaveLength(1);
+    expect(dotted.querySelectorAll('.vf-stavetie')).toHaveLength(1);
+    // A4 is the highest note with stems up and B4 the lowest with stems down: the two reach furthest out.
+    for (const key of ['e/4', 'a/4', 'b/4', 'c/5']) {
+      const c = render(<RhythmChoice line={rhythm('4/4', '8 8 q h', Array<string>(4).fill(key))} />).container;
+      const ysAll = [...c.querySelectorAll('.vf-stem path, .vf-beam path, .vf-notehead path')].flatMap(ys);
+      expect(Math.min(...ysAll)).toBeGreaterThan(0);
+      expect(Math.max(...ysAll)).toBeLessThan(CHOICE_HEIGHT);
+    }
+  });
+});
+
+describe('a slur in a line', () => {
+  it('draws a curve between two different notes, besides any tie', () => {
+    const line = rhythm('4/4', 'h h', ['g/4', 'a/4']);
+    const plain = render(<MeasureNotation line={line} label="line" tab={false} width={240} />).container;
+    const slurred = render(<MeasureNotation line={line} label="line" tab={false} width={240} slurs={[[0, 1]]} />).container;
+    expect(paths(slurred)).toBeGreaterThan(paths(plain));
+    expect(slurred.querySelectorAll('.vf-stavetie')).toHaveLength(0);
   });
 });

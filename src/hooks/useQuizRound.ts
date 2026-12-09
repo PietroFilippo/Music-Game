@@ -20,6 +20,8 @@ export interface RoundReview {
   /** The answers as screen readers should say them, when the written form reads wrongly ("1 (2) 3 4"). */
   spokenCorrect?: string;
   spokenGiven?: string;
+  /** The answer is shown in the choices themselves (a drawn rhythm marked right), so the feedback does not repeat it. */
+  answerShown?: boolean;
 }
 
 export interface ReviewedRound extends RoundReview {
@@ -57,6 +59,8 @@ interface Options<V> {
   review?: (picked: V | undefined) => RoundReview;
   /** A round's answer time as a share of the difficulty's, for questions with more to read; 1 by default. */
   timeScale?: (round: number) => number;
+  /** Seconds added to a timed round, whatever the difficulty, e.g. to hear a rhythm twice; 0 by default. */
+  extraSeconds?: (round: number) => number;
   /** After a wrong answer or a timeout, wait for Continue even in automatic mode, so the feedback can be studied. */
   holdAfterMiss?: (round: number) => boolean;
   onRestart?: () => void;
@@ -82,7 +86,8 @@ export function useQuizRound<V>(gameId: GameId | null, rounds: number, options: 
   const answered = answer !== null || expired;
   const base = DIFFICULTY_SECONDS[settings.difficulty];
   const scale = progress.done ? 1 : options.timeScale?.(progress.round) ?? 1;
-  const seconds = base === null ? null : Math.round(base * scale);
+  const extra = progress.done ? 0 : options.extraSeconds?.(progress.round) ?? 0;
+  const seconds = base === null ? null : Math.round(base * scale + extra);
   const sound = (effect: SoundEffect) => {
     if (settings.sound) playEffect(effect);
   };
