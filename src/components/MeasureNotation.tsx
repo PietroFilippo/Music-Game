@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   Barline, Beam, Dot, Formatter, Fraction, Stave, StaveNote, StaveTie, TabNote, TabStave, Voice, type Tickable,
 } from 'vexflow/bravura';
@@ -7,12 +7,13 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { writtenVexKey } from '../music/guitar';
 import type { MeasureNote } from '../music/measure';
 import {
-  countMarks, isMeasureRest, isRest, METERS, placeEvents, type NoteEvent, type RhythmEvent, type RhythmLine,
+  countMarks, isMeasureRest, isRest, markText, METERS, placeEvents, TICKS_PER_QUARTER, type NoteEvent, type RhythmEvent,
+  type RhythmLine,
 } from '../music/timing';
 import {
   CLEF_ROOM, contentWidth, drawHalo, drawLoco, drawOttava, drawStrings, fitDrawing, hideTabLines, INK, inkNote, lineLayout,
   READOUT_FONT, SIGNATURE_ROOM, STAFF_AND_TAB_HEIGHT, STAFF_ONLY_HEIGHT, startDrawing, STRING_NAMES_WIDTH, styleStave, TAB_FONT,
-  type DrawingContext,
+  TIED_IN_ROOM, type DrawingContext, type LineLayout,
 } from './notation';
 import { useStringNames } from './useStringNames';
 import { usePaletteVersion } from '../theme/useTheme';
@@ -129,33 +130,31 @@ function SingleMeasure({ notes, label, highlightIndex, tab: withTab = true, otta
   return <div className="vex-stave vex-measure" role="img" aria-label={label} ref={ref} />;
 }
 
-// ---------------------------------------------------------------------------
-// Lines of measures (Module 5's rhythm topics).
 
-// The staff of each line starts this far down its band, as in the single measure.
-const STAFF_Y = 25;
-const TAB_Y = 180;
-// Room after the clef for a tie coming from the line before.
-const TIED_IN_ROOM = 26;
+
+// Lines of measures (Module 5's rhythm topics).
 
 const durationCode = (event: RhythmEvent) => `${event.duration}${event.dot ? 'd' : ''}`;
 // A whole rest hangs from the 4th line; the others sit on or around the middle line.
 const restKey = (event: RhythmEvent) => (event.duration === 'w' ? 'd/5' : 'b/4');
 const noteKey = (event: NoteEvent) => (event.position ? writtenVexKey(event.position) : event.pitch!);
 
+/**
+ * A value hidden behind the "?" box is drawn as an invisible quarter rest, so
+ * neither its beam nor the room it takes gives the missing value away. A whole
+ * measure of silence stays a centered whole rest: the box sits in the middle.
+ */
+const PLACEHOLDER: RhythmEvent = { duration: 'q', rest: true };
+const hiddenAs = (event: RhythmEvent, wholeMeasure: boolean) => (wholeMeasure ? event : PLACEHOLDER);
+
 function staffTickable(event: RhythmEvent, { highlighted, hidden, wholeMeasure }: { highlighted: boolean; hidden: boolean; wholeMeasure: boolean }): StaveNote {
+  const shown = hidden ? hiddenAs(event, wholeMeasure) : event;
   const color = hidden ? 'transparent' : highlighted ? INK.highlight : INK.glyph;
-  const note = isRest(event)
-    ? new StaveNote({ clef: 'treble', keys: [restKey(event)], duration: `${durationCode(event)}r` })
-    : inkNote('treble', noteKey(event), highlighted, durationCode(event));
-  if (hidden) {
-    // A placeholder keeps the event's room and beat; a box is drawn over it instead.
-    note.setStyle({ fillStyle: color, strokeStyle: color });
-    note.setLedgerLineStyle({ fillStyle: color, strokeStyle: color });
-  } else if (isRest(event)) {
-    note.setStyle({ fillStyle: color, strokeStyle: color });
-  }
-  if (event.dot) {
+  const note = isRest(shown)
+    ? new StaveNote({ clef: 'treble', keys: [restKey(shown)], duration: `${durationCode(shown)}r` })
+    : inkNote('treble', noteKey(shown), highlighted, durationCode(shown));
+  if (hidden || isRest(shown)) note.setStyle({ fillStyle: color, strokeStyle: color });
+  if (shown.dot) {
     Dot.buildAndAttach([note], { all: true });
     Dot.getDots(note).forEach(dot => dot.setStyle({ fillStyle: color, strokeStyle: color }));
   }
@@ -163,22 +162,38 @@ function staffTickable(event: RhythmEvent, { highlighted, hidden, wholeMeasure }
   return note;
 }
 
-function tabTickable(event: RhythmEvent, { highlighted, tiedOver }: { highlighted: boolean; tiedOver: boolean }): Tickable {
-  if (isRest(event) || !event.position) {
+function tabTickable(event: RhythmEvent, { highlighted, tiedOver, hidden, wholeMeasure }: {
+  highlighted: boolean; tiedOver: boolean; hidden: boolean; wholeMeasure: boolean;
+}): Tickable {
+  const shown = hidden ? hiddenAs(event, wholeMeasure) : event;
+  if (isRest(shown) || !shown.position) {
     // Rests take their time in the tab without a sign of their own; the staff shows them.
-    const rest = new StaveNote({ clef: 'treble', keys: ['b/4'], duration: `${durationCode(event)}r` });
+    const rest = new StaveNote({ clef: 'treble', keys: ['b/4'], duration: `${durationCode(shown)}r` });
     rest.setStyle({ fillStyle: 'transparent', strokeStyle: 'transparent' });
     return rest;
   }
-  const { position } = event;
+  const { position } = shown;
   // A note tied over is not picked again: tab writes its number in parentheses.
   const fret = tiedOver ? `(${position.fret})` : String(position.fret);
-  const note = new TabNote({ positions: [{ str: position.string + 1, fret }], duration: durationCode(event) }, event.duration !== 'w');
+  const note = new TabNote({ positions: [{ str: position.string + 1, fret }], duration: durationCode(shown) }, shown.duration !== 'w');
   note.render_options.font = TAB_FONT;
   const color = highlighted ? INK.highlight : INK.glyph;
   note.setStyle({ fillStyle: color, strokeStyle: color });
-  if (event.dot) Dot.buildAndAttach([note], { all: true });
   return note;
+}
+
+/** The dot of a dotted value in the tab, just after its number (VexFlow draws none on a tab note). */
+function drawTabDot(ctx: DrawingContext, note: TabNote, color: string) {
+  const [position] = note.getPositions();
+  ctx.save();
+  ctx.setFont(TAB_FONT);
+  const center = note.getAbsoluteX() + note.getGlyphProps().getWidth() / 2;
+  const x = center + ctx.measureText(String(position.fret)).width / 2 + 4;
+  ctx.setFillStyle(color);
+  ctx.beginPath();
+  ctx.arc(x, note.getYs()[0], 2, 0, Math.PI * 2, false);
+  ctx.fill();
+  ctx.restore();
 }
 
 const centerX = (note: StaveNote) => (note.getNoteHeadBeginX() + note.getNoteHeadEndX()) / 2;
@@ -198,7 +213,7 @@ function drawRestHalo(ctx: DrawingContext, rest: StaveNote) {
   ctx.restore();
 }
 
-/** A dashed box over the staff with a question mark: the value to work out. */
+/** A dashed box over the staff with a question mark: the value to work out. Its size never depends on the value. */
 function drawPlaceholder(ctx: DrawingContext, stave: Stave, note: StaveNote) {
   const x = centerX(note);
   const top = stave.getYForLine(0) - 8;
@@ -233,51 +248,92 @@ function drawPlaceholder(ctx: DrawingContext, stave: Stave, note: StaveNote) {
   ctx.restore();
 }
 
+/**
+ * The drawing units the container offers, so a line wraps where it would
+ * otherwise shrink too far: the width of the nearest block around the drawing
+ * (a lesson figure is shrink-wrapped, so its parent), divided by the CSS
+ * scale the layout applies to notation. Undefined until measured, and where
+ * ResizeObserver is missing (tests).
+ */
+function useAvailableUnits(ref: RefObject<HTMLDivElement | null>): number | undefined {
+  const [units, setUnits] = useState<number>();
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let box = el.parentElement;
+    while (box && box.tagName === 'FIGURE') box = box.parentElement;
+    if (!box) return;
+    const container = box;
+    let frame = 0;
+    const measure = () => {
+      const style = getComputedStyle(container);
+      const inner = container.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+      const scale = parseFloat(getComputedStyle(el).getPropertyValue('--notation-scale')) || 1;
+      if (inner > 0) setUnits(Math.floor(inner / scale));
+    };
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    observer.observe(container);
+    measure();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [ref]);
+  return units;
+}
+
 function LineNotation({ line, label, highlightIndex, tab = true, placeholder, counts = false, countRoom = false, width: requested }: LineProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { lang } = useI18n();
-  const narrow = useMediaQuery('(max-width: 480px)');
-  const layout = lineLayout(line, { narrow, tab, counts: counts || countRoom, width: requested });
+  const measured = useAvailableUnits(ref);
+  // Before the container is measured (and in tests), a phone gets its 320-unit lines.
+  const phone = useMediaQuery('(max-width: 480px)');
+  const available = measured ?? (phone ? 320 : undefined);
+  const layout = lineLayout(line, { available, tab, counts: counts || countRoom, width: requested });
   const { width, height } = layout;
   const names = useStringNames().join('|');
   const content = JSON.stringify(line);
+  const shape = JSON.stringify(layout);
   const palette = usePaletteVersion();
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const data: RhythmLine = JSON.parse(content);
+    const { systems, tab: withTab }: LineLayout = JSON.parse(shape);
     const info = METERS[data.meter];
-    const { systems, tab: withTab } = lineLayout(data, { narrow, tab, counts: counts || countRoom, width });
-    const band = height / systems.length;
     const placed = placeEvents(data);
     const ctx = startDrawing(el, width, height);
     const left = withTab ? STRING_NAMES_WIDTH : 10;
     const staffNotes: StaveNote[] = [];
-    const tabNotes: Tickable[] = [];
     const staves: Stave[] = [];
     // Where each measure's notes would start, after its clef and time signature.
     const afterClef: number[] = [];
     const lit = highlightIndex === undefined ? undefined : placed[highlightIndex]?.event;
-    const groups = [new Fraction(info.beat * 2, 8)];
+    // Eighths are beamed per main beat: a quarter, a dotted quarter in 6/8, a half in cut time.
+    const groups = [new Fraction(info.beat / (TICKS_PER_QUARTER / 2), 8)];
+    const tiedFromBefore = (flat: number) => flat > 0 && !isRest(placed[flat - 1].event) && !!(placed[flat - 1].event as NoteEvent).tie;
 
-    systems.forEach((measures, s) => {
-      const y = s * band;
+    systems.forEach(({ measures, staffY, tabY }) => {
       // Share the line's width among its measures in proportion to their natural widths.
       const natural = measures.map(m => contentWidth(data.measures[m], !!data.pickup && m === 0));
+      const opensTied = measures[0] > 0 && tiedFromBefore(placed.find(p => p.measure === measures[0])!.flat);
       const header = CLEF_ROOM + (measures[0] === 0 ? SIGNATURE_ROOM : 0);
       const room = width - left - 10 - header;
       const total = natural.reduce((a, b) => a + b, 0);
       if (withTab) {
         // The strings run under the whole line, named once at its start.
-        const strings = new TabStave(left, y + TAB_Y, width - left - 10);
+        const strings = new TabStave(left, tabY, width - left - 10);
         drawStrings(ctx, strings, names.split('|'), lit && !isRest(lit) ? lit.position?.string : undefined);
       }
       let x = left;
       measures.forEach((m, i) => {
         const w = (i === 0 ? header : 0) + room * (natural[i] / total);
-        const staff = new Stave(x, y + STAFF_Y, w);
-        const tabStave = withTab ? new TabStave(x, y + TAB_Y, w) : null;
+        const staff = new Stave(x, staffY, w);
+        const tabStave = withTab ? new TabStave(x, tabY, w) : null;
         if (i === 0) {
           staff.addClef('treble');
           tabStave?.addClef('tab');
@@ -290,11 +346,8 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
           tabStave?.addTimeSignature(info.signature);
         }
         // A line that opens with a note tied over from the line before leaves room for the end of the tie.
-        const opening = placed.find(p => p.measure === m);
-        const before = opening && placed[opening.flat - 1];
-        const tiedIn = i === 0 && !!before && !isRest(before.event) && !!before.event.tie;
         afterClef[m] = Math.max(staff.getNoteStartX(), tabStave?.getNoteStartX() ?? 0);
-        const start = afterClef[m] + (tiedIn ? TIED_IN_ROOM : 0);
+        const start = afterClef[m] + (i === 0 && opensTied ? TIED_IN_ROOM : 0);
         styleStave(staff).setNoteStartX(start).setContext(ctx).draw();
         if (tabStave) {
           styleStave(tabStave);
@@ -309,11 +362,11 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
           highlighted: p.flat === highlightIndex, hidden: p.flat === placeholder, wholeMeasure,
         }));
         const tabs = tabStave ? events.map(p => tabTickable(p.event, {
-          highlighted: p.flat === highlightIndex,
-          tiedOver: p.flat > 0 && !isRest(placed[p.flat - 1].event) && !!(placed[p.flat - 1].event as NoteEvent).tie,
+          highlighted: p.flat === highlightIndex, tiedOver: tiedFromBefore(p.flat), hidden: p.flat === placeholder, wholeMeasure,
         })) : [];
-        const voice = new Voice({ num_beats: info.quarters * 4, beat_value: 16 }).setMode(Voice.Mode.SOFT).addTickables(notes);
-        const tabVoice = tabStave ? new Voice({ num_beats: info.quarters * 4, beat_value: 16 }).setMode(Voice.Mode.SOFT).addTickables(tabs) : null;
+        const beats = { num_beats: info.measure / (TICKS_PER_QUARTER / 4), beat_value: 16 };
+        const voice = new Voice(beats).setMode(Voice.Mode.SOFT).addTickables(notes);
+        const tabVoice = tabStave ? new Voice(beats).setMode(Voice.Mode.SOFT).addTickables(tabs) : null;
         const beams = [
           ...Beam.generateBeams(notes, { groups }),
           ...(tabStave ? Beam.generateBeams(tabs as TabNote[], { stem_direction: 1, groups }) : []),
@@ -331,18 +384,25 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
           else drawHalo(ctx, notes[k]);
         });
         voice.draw(ctx, staff);
-        if (tabVoice && tabStave) tabVoice.draw(ctx, tabStave);
+        if (tabVoice && tabStave) {
+          tabVoice.draw(ctx, tabStave);
+          events.forEach((p, k) => {
+            const tabNote = tabs[k];
+            if (p.event.dot && p.flat !== placeholder && tabNote instanceof TabNote) {
+              drawTabDot(ctx, tabNote, p.flat === highlightIndex ? INK.highlight : INK.glyph);
+            }
+          });
+        }
         beams.forEach(beam => beam.setContext(ctx).draw());
         events.forEach((p, k) => { if (p.flat === placeholder) drawPlaceholder(ctx, staff, notes[k]); });
         staffNotes.push(...notes);
-        tabNotes.push(...tabs);
         x += w;
       });
     });
 
-    // Ties, also over the barline. Across two lines of a phone, the first half runs to the end of its line
-    // and the second starts just after the next line's clef, in the room left before the note.
-    const systemOf = (m: number) => systems.findIndex(measures => measures.includes(m));
+    // Ties, also over the barline. Across two lines, the first half runs to the end of its line
+    // and the second starts just after the next line clef, in the room left before the note.
+    const systemOf = (m: number) => systems.findIndex(system => system.measures.includes(m));
     placed.forEach((p, i) => {
       if (isRest(p.event) || !p.event.tie) return;
       const next = placed[i + 1];
@@ -359,8 +419,7 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
     });
 
     if (counts) {
-      const marks = countMarks(data, lang);
-      marks.forEach(mark => {
+      for (const mark of countMarks(data, lang)) {
         const staff = staves[mark.measure];
         const here = placed[mark.flat];
         const note = staffNotes[mark.flat];
@@ -369,23 +428,23 @@ function LineNotation({ line, label, highlightIndex, tab = true, placeholder, co
           // A whole-measure rest sits in the middle; its counts spread across the measure.
           const from = staff.getNoteStartX() + 12;
           const to = staff.getNoteEndX() - 12;
-          x = from + (to - from) * (mark.onset / info.quarters) + (to - from) / (2 * info.quarters);
+          x = from + (to - from) * ((mark.onsetTicks + info.count / 2) / info.measure);
         } else {
+          // A count inside a value sits between it and the next one, in proportion to time.
           const after = placed[mark.flat + 1];
           const nextX = after && after.measure === here.measure ? centerX(staffNotes[mark.flat + 1]) : staff.getNoteEndX() - 6;
-          x = centerX(note) + (nextX - centerX(note)) * ((mark.onset - here.onset) / here.length);
+          x = centerX(note) + (nextX - centerX(note)) * ((mark.onsetTicks - here.onsetTicks) / here.lengthTicks);
         }
-        const y = staff.getYForLine(4) + 63;
-        const text = mark.silent ? `(${mark.text})` : mark.text;
+        const text = markText(mark);
         ctx.save();
         ctx.setFont(READOUT_FONT, 14, mark.attack ? 700 : 500);
         ctx.setFillStyle(mark.silent ? INK.muted : mark.attack ? INK.glyph : INK.label);
-        ctx.fillText(text, x - ctx.measureText(text).width / 2, y);
+        ctx.fillText(text, x - ctx.measureText(text).width / 2, systems[systemOf(mark.measure)].countsY);
         ctx.restore();
-      });
+      }
     }
     fitDrawing(el, width, height);
-  }, [content, width, height, narrow, tab, highlightIndex, placeholder, counts, countRoom, names, palette, lang]);
+  }, [content, shape, width, height, highlightIndex, placeholder, counts, names, palette, lang]);
 
   return <div className="vex-stave vex-measure" role="img" aria-label={label} ref={ref} />;
 }

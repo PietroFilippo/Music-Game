@@ -4,11 +4,11 @@ import { Beam, Formatter, Stave, TabNote, TabStave, Voice } from 'vexflow/bravur
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { writtenVexKey } from '../music/guitar';
 import type { MeasureNote } from '../music/measure';
-import { buildLine, countLine, type Meter, type RhythmLine } from '../music/timing';
+import { buildLine, countLine, countMarks, placeEvents, type Meter, type RhythmLine } from '../music/timing';
 import { SettingsProvider } from '../SettingsContext';
 import { MeasureNotation } from './MeasureNotation';
 import {
-  drawHalo, drawLoco, drawNotes, drawOttava, drawStrings, fitDrawing, hideTabLines, INK, inkNote, STAFF_ONLY_HEIGHT,
+  drawHalo, drawLoco, drawNotes, drawOttava, drawStrings, fitDrawing, hideTabLines, INK, inkNote, lineLayout, STAFF_ONLY_HEIGHT,
   startDrawing, STRING_NAMES_WIDTH, styleStave, TAB_FONT,
 } from './notation';
 import { Staff } from './Staff';
@@ -265,15 +265,37 @@ describe('MeasureNotation draws lines of measures', () => {
 
   it('ties notes within a measure and over the barline, and splits a tie over two phone lines', () => {
     const line = rhythm('4/4', 'h q~ q~ | h h', ['e/4', 'g/4', 'a/4']);
-    expect(drawLine(line).querySelectorAll('.vf-stavetie')).toHaveLength(2);
+    const wide = drawLine(line);
+    expect(wide.querySelectorAll('.vf-stavetie')).toHaveLength(2);
+    // Each tie runs from its first note to the next: it starts after the first notehead begins and
+    // ends before the second one ends, the second tie crossing the barline.
+    const heads = [...wide.querySelectorAll('.vf-notehead')].map(h => {
+      const xs = xsOf(h);
+      return { left: Math.min(...xs), right: Math.max(...xs) };
+    });
+    const ends = [...wide.querySelectorAll('.vf-stavetie path')].map(p => {
+      const n = p.getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number);
+      return [n[0], n[4]];
+    });
+    [[1, 2], [2, 3]].forEach(([from, to], i) => {
+      const [x1, x2] = ends[i];
+      expect(x1).toBeGreaterThan(heads[from].left);
+      expect(x1).toBeLessThan(heads[to].left);
+      expect(x2).toBeGreaterThan(heads[from].right);
+      expect(x2).toBeLessThanOrEqual(heads[to].right);
+    });
+    const barline = Math.max(...xsOf(wide.querySelectorAll('.vf-stave')[0]));
+    expect(ends[1][0]).toBeLessThan(barline);
+    expect(ends[1][1]).toBeGreaterThan(barline);
     phone(true);
     const wrapped = drawLine(line);
     // The tie inside measure 1, then the tie over the barline as two halves, one on each line.
     const ties = [...wrapped.querySelectorAll('.vf-stavetie path')].map(p => start(p));
     expect(ties).toHaveLength(3);
-    expect(ties[2][1]).toBeGreaterThan(ties[1][1] + 100);
-    // The second half starts after the second line's clef, not on it.
+    expect(ties[2][1]).toBeGreaterThan(ties[1][1] + 50);
+    // The second half starts just after the second line's clef, and ends at its note.
     expect(ties[2][0]).toBeGreaterThan(Math.max(...xsOf(wrapped.querySelectorAll('.vf-clef')[1])));
+    expect(ties[2][0]).toBeLessThan(Math.min(...xsOf(wrapped.querySelectorAll('.vf-notehead')[3])));
   });
 
   it.each([['4/4', 2], ['3/4', 2], ['2/4', 2], ['6/8', 2], ['C', 1], ['¢', 1]] as const)('writes the %s time signature', (meter, glyphs) => {
@@ -301,6 +323,20 @@ describe('MeasureNotation draws lines of measures', () => {
     expect(texts(c)).toEqual(['1', '(2)', '3', '4', '1', '(&)', '2', '(3)', '(4)']);
     const xs = [...c.querySelectorAll('svg text')].map(t => Number(t.getAttribute('x')));
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
+    // Each count stands under its value, or between it and the next value when it falls inside one
+    // (the stub measures text at 7 units a character, so a count's middle is x + 3.5 × its length).
+    const centers = [...c.querySelectorAll('.vf-stavenote')].map(n => {
+      const nx = xsOf(n);
+      return (Math.min(...nx) + Math.max(...nx)) / 2;
+    });
+    const barlines = [...c.querySelectorAll('.vf-stave')].map(s => Math.max(...xsOf(s)));
+    const middles = [...c.querySelectorAll('svg text')].map(t => Number(t.getAttribute('x')) + 3.5 * t.textContent!.length);
+    countMarks(line, 'en').forEach((mark, i) => {
+      const next = placeEvents(line)[mark.flat + 1];
+      const limit = next && next.measure === mark.measure ? centers[mark.flat + 1] : barlines[mark.measure];
+      expect(middles[i], mark.text).toBeGreaterThanOrEqual(centers[mark.flat] - 2);
+      expect(middles[i], mark.text).toBeLessThan(limit);
+    });
     const y = Number(c.querySelector('svg text')!.getAttribute('y'));
     expect(y).toBeGreaterThan(Math.max(...staffLines(c)) + 40);
     // The counts take room below the staff; countRoom keeps it empty.
@@ -327,9 +363,13 @@ describe('MeasureNotation draws lines of measures', () => {
     expect(wide.querySelectorAll('.vf-clef')).toHaveLength(1);
     phone(true);
     const narrow = drawLine(line);
-    expect(svgOf(narrow).getAttribute('viewBox')).toBe(`0 0 320 ${2 * STAFF_ONLY_HEIGHT}`);
+    // Two lines, each only as tall as its content: the staves of one exercise sit close together.
+    const [, , vw, vh] = svgOf(narrow).getAttribute('viewBox')!.split(' ').map(Number);
+    expect(vw).toBe(320);
+    expect(vh).toBeLessThan(2 * STAFF_ONLY_HEIGHT * 0.7);
     const [n1, n2] = corners(narrow);
-    expect(n2[1]).toBeGreaterThan(n1[1]);
+    expect(n2[1] - n1[1]).toBeGreaterThan(40);
+    expect(n2[1] - n1[1]).toBeLessThan(110);
     expect(n2[0]).toBe(n1[0]);
     // Each line starts with a clef; only the first has the time signature.
     expect(narrow.querySelectorAll('.vf-clef')).toHaveLength(2);
@@ -355,6 +395,29 @@ describe('MeasureNotation draws lines of measures', () => {
     expect(boxed.querySelectorAll('.vf-stavenote')[2].getAttribute('fill')).toBe('var(--fg)');
   });
 
+  it('gives the box the same place and room whatever value it hides, and no beam', () => {
+    // The same visible notes, then a box hiding a half, a quarter or an eighth (the drawing does not check the meter).
+    const boxX = (text: string) => {
+      const c = drawLine(rhythm('4/4', text, B(2)), { placeholder: 2 });
+      const mark = [...c.querySelectorAll('svg text')].find(t => t.textContent === '?')!;
+      return Math.round(Number(mark.getAttribute('x')));
+    };
+    expect(new Set([boxX('q q hr'), boxX('q q qr'), boxX('q q 8r')]).size).toBe(1);
+    // A hidden eighth note would otherwise share a beam with the eighth before it.
+    expect(drawLine(rhythm('4/4', '8 8 h q', B(4)), { placeholder: 1 }).querySelectorAll('.vf-beam')).toHaveLength(0);
+    expect(drawLine(rhythm('4/4', '8 8 h q', B(4))).querySelectorAll('.vf-beam')).toHaveLength(1);
+  });
+
+  it('dots a dotted note in the tab too', () => {
+    const line = buildLine('4/4', 'hd q', ['x', 'y'], () => ({ position: { string: 1, fret: 3 } }));
+    const c = render(<MeasureNotation line={line} label="line" />).container;
+    const arcs = [...c.querySelectorAll('svg path')].filter(p => /A/.test(p.getAttribute('d')!)).map(p => start(p)[1]);
+    const staffBottom = Math.max(...staffLines(c));
+    // One dot after the half note on the staff, one after its number in the tab.
+    expect(arcs.filter(y => y <= staffBottom)).toHaveLength(1);
+    expect(arcs.filter(y => y > staffBottom + 60)).toHaveLength(1);
+  });
+
   it('draws rhythmic tab with parentheses for a note tied over, and no tab for pitch-only lines', () => {
     const line = buildLine('4/4', 'h~ q qr', ['x'], () => ({ position: { string: 1, fret: 3 } }));
     const c = render(<MeasureNotation line={line} label="line" />).container;
@@ -363,5 +426,41 @@ describe('MeasureNotation draws lines of measures', () => {
     const pitchOnly = render(<MeasureNotation line={rhythm('4/4', 'w', ['b/4'])} label="line" />).container;
     expect(pitchOnly.querySelectorAll('.vf-tabnote')).toHaveLength(0);
     expect(svgOf(pitchOnly).getAttribute('viewBox')).toBe(`0 0 500 ${STAFF_ONLY_HEIGHT}`);
+  });
+});
+
+describe('the layout of a line of measures', () => {
+  const four = rhythm('4/4', 'q q q q | h h | w | q q h', B(10));
+
+  it('wraps by the room the container gives, not by the window', () => {
+    const perLine = (available?: number) => lineLayout(four, { tab: false, available }).systems.map(s => s.measures.length);
+    expect(perLine()).toEqual([4]);
+    expect(perLine(1400)).toEqual([4]);
+    expect(perLine(700)).toEqual([2, 2]);
+    expect(perLine(460)).toEqual([1, 1, 1, 1]);
+    expect(perLine(320)).toEqual([1, 1, 1, 1]);
+    // A wrapped drawing is as wide as the room, but never narrower than a phone line.
+    expect(lineLayout(four, { tab: false, available: 700 }).width).toBe(700);
+    expect(lineLayout(four, { tab: false, available: 200 }).width).toBe(320);
+  });
+
+  it('makes each wrapped line as tall as its notes, and keeps room for counts only when they are drawn', () => {
+    const middle = lineLayout(rhythm('4/4', 'w | w', B(2)), { tab: false, available: 320 });
+    const low = lineLayout(rhythm('4/4', 'w | w', ['e/3', 'e/3']), { tab: false, available: 320 });
+    expect(low.systems[0].height).toBeGreaterThan(middle.systems[0].height);
+    expect(middle.systems[1].y).toBe(middle.systems[0].height);
+    const counted = lineLayout(rhythm('4/4', 'w | w', B(2)), { tab: false, available: 320, counts: true });
+    expect(counted.height).toBeGreaterThan(middle.height);
+    // The counts go under the lowest note.
+    for (const system of lineLayout(rhythm('4/4', 'w | w', ['e/3', 'e/3']), { tab: false, available: 320, counts: true }).systems) {
+      expect(system.countsY).toBeGreaterThan(system.staffY + 80 + 40);
+    }
+  });
+
+  it('adds no room under a tab for counts, which sit between staff and tab', () => {
+    const withTab = buildLine('4/4', 'w', ['x'], () => ({ position: { string: 1, fret: 3 } }));
+    expect(lineLayout(withTab, { counts: true }).height).toBe(310);
+    expect(lineLayout(withTab, { counts: false }).height).toBe(310);
+    expect(lineLayout(rhythm('4/4', 'w', B(1)), { tab: false, counts: true }).height).toBe(STAFF_ONLY_HEIGHT + 30);
   });
 });

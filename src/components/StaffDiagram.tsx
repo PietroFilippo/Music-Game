@@ -14,7 +14,8 @@ export interface DiagramNote {
 interface Props {
   clef?: 'treble' | 'alto' | 'bass' | 'none';
   notes?: DiagramNote[];
-  numberLines?: boolean;
+  /** Numbers the staff lines from the bottom: all five, or only the ones listed. */
+  numberLines?: boolean | number[];
   numberSpaces?: boolean;
   width?: number;
   height?: number;
@@ -55,7 +56,8 @@ export function StaffDiagram({
     ctx.setFont(READOUT_FONT, 8.5, 700);
     ctx.setFillStyle(INK.muted);
     if (numberLines) {
-      for (let n = 1; n <= 5; n++) ctx.fillText(String(n), staveX - 15, stave.getYForLine(5 - n) + 3.5);
+      const lines = Array.isArray(numberLines) ? numberLines : [1, 2, 3, 4, 5];
+      for (const n of lines) ctx.fillText(String(n), staveX - 15, stave.getYForLine(5 - n) + 3.5);
     }
     if (numberSpaces) {
       for (let n = 1; n <= 4; n++) {
@@ -76,7 +78,7 @@ export function StaffDiagram({
       ctx.fillText(n.label, x - ctx.measureText(n.label).width / 2, labelY);
     });
     fitDrawing(el, width, height);
-  }, [clef, content, numberLines, numberSpaces, width, height, palette]);
+  }, [clef, content, JSON.stringify(numberLines), numberSpaces, width, height, palette]);
 
   return <div className="vex-stave vex-diagram" ref={ref} />;
 }

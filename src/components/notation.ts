@@ -1,4 +1,6 @@
 import { Accidental, Formatter, Renderer, Stave, StaveNote, TabStave, Voice } from 'vexflow/bravura';
+import { writtenVexKey } from '../music/guitar';
+import { staffStep } from '../music/staff-place';
 import { isRest, type Measure, type RhythmLine } from '../music/timing';
 
 // Notation is drawn in the app's own colours instead of on a paper card
@@ -195,13 +197,28 @@ export function drawStrings(ctx: DrawingContext, stave: TabStave, names: readonl
 
 /** The height of a measure drawn with its tab. */
 export const STAFF_AND_TAB_HEIGHT = 310;
-/** Phones draw each measure of a line on its own line, this wide. */
-const PHONE_WIDTH = 320;
-/** The room the counts take under the staff. */
+/** The narrowest a line of measures is drawn; a phone's line is about this wide. */
+const MIN_LINE_WIDTH = 320;
+/** The room the counts take under the staff of a one-line drawing. */
 export const COUNT_ROOM = 30;
 /** Room for the clef, and for the time signature on the first line, at the start of a line. */
 export const CLEF_ROOM = 45;
 export const SIGNATURE_ROOM = 30;
+/** Room after the clef for a tie coming from the line before. */
+export const TIED_IN_ROOM = 26;
+/** A line of measures may be drawn down to this share of its natural width before it wraps. */
+const MIN_SHRINK = 0.85;
+// A one-line drawing puts its staff and tab where the single measure does.
+const STAFF_Y = 25;
+const TAB_Y = 180;
+// In a wrapped drawing each line is as tall as its content: the clef reaches about this far beyond the staff.
+const CLEF_ABOVE = 16;
+const CLEF_BELOW = 24;
+const LINE_PAD = 6;
+// Distances from a staff's y to its top and bottom lines, and between lines and steps.
+const TOP_LINE = 40;
+const STAFF_HEIGHT = 40;
+const STEM = 35;
 
 const hasTab = (line: RhythmLine, tab: boolean) => tab && line.measures.flat().every(e => isRest(e) || !!e.position);
 
@@ -211,28 +228,111 @@ export function contentWidth(measure: Measure, pickup: boolean) {
   return Math.min(420, 260 + 30 * Math.max(0, measure.length - 4));
 }
 
+/** One line of a drawing: its measures, where it sits, and where its staff, tab and counts go. */
+export interface LineSystem {
+  measures: number[];
+  /** The top of the line's band. */
+  y: number;
+  height: number;
+  /** The y of the line's staff (VexFlow's, a space above the top line) and of its tab. */
+  staffY: number;
+  tabY: number;
+  /** The baseline of the counts under the staff. */
+  countsY: number;
+}
+
 export interface LineLayout {
   width: number;
   height: number;
-  /** The measures on each line of the drawing. */
-  systems: number[][];
+  systems: LineSystem[];
   /** Whether tab is drawn: asked for, and every note has a place on the neck. */
   tab: boolean;
 }
 
+/** A measure that opens with a note tied over from the one before needs room after the clef for the tie's end. */
+const tiedIn = (line: RhythmLine, m: number) => {
+  const previous = line.measures[m - 1];
+  const last = previous?.[previous.length - 1];
+  return !!last && !isRest(last) && !!last.tie;
+};
+
+/** Steps from the staff's bottom line (E4 = 0) of every note, for how far a wrapped line reaches above and below. */
+function reach(line: RhythmLine, measures: number[]) {
+  let above = CLEF_ABOVE;
+  let below = CLEF_BELOW;
+  for (const m of measures) {
+    for (const event of line.measures[m]) {
+      if (isRest(event)) continue;
+      const key = event.position ? writtenVexKey(event.position) : event.pitch!;
+      const y = (8 - staffStep(key)) * 5; // from the top line down
+      const stemUp = staffStep(key) < 4;
+      const stem = event.duration === 'w' ? 0 : STEM + (event.duration === '8' || event.duration === '16' ? 4 : 0);
+      const top = Math.min(y - 7, stemUp ? y - stem : y);
+      const bottom = Math.max(y + 7, stemUp ? y : y + stem);
+      above = Math.max(above, -top);
+      below = Math.max(below, bottom - STAFF_HEIGHT);
+    }
+  }
+  return { above, below };
+}
+
 /**
- * The size of a line's drawing: one measure per line on phones, or all side
- * by side (one measure alone keeps the single measure's 500 units).
+ * Where a line of measures is drawn. All measures share one line when they
+ * fit in `available` units (drawn down to 85 %); otherwise they wrap, as many
+ * per line as fit, at least one. One line keeps the single measure's size
+ * (500 units for one measure); wrapped lines are as tall as their content, so
+ * the staves of one exercise stay close together. Counts add room under the
+ * staff (between staff and tab when there is tab).
  */
-export function lineLayout(line: RhythmLine, { narrow = false, tab = true, counts = false, width }: {
-  narrow?: boolean; tab?: boolean; counts?: boolean; width?: number;
+export function lineLayout(line: RhythmLine, { available, tab = true, counts = false, width }: {
+  available?: number; tab?: boolean; counts?: boolean; width?: number;
 } = {}): LineLayout {
   const withTab = hasTab(line, tab);
-  const band = (withTab ? STAFF_AND_TAB_HEIGHT : STAFF_ONLY_HEIGHT) + (counts ? COUNT_ROOM : 0);
-  const indices = line.measures.map((_, m) => m);
-  if (narrow) return { width: PHONE_WIDTH, height: band * indices.length, systems: indices.map(m => [m]), tab: withTab };
   const left = withTab ? STRING_NAMES_WIDTH : 10;
-  const natural = line.measures.length === 1 && !line.pickup ? 500
-    : left + CLEF_ROOM + SIGNATURE_ROOM + line.measures.reduce((sum, m, i) => sum + contentWidth(m, !!line.pickup && i === 0), 0) + 10;
-  return { width: width ?? natural, height: band, systems: [indices], tab: withTab };
+  const header = (m: number) => CLEF_ROOM + (m === 0 ? SIGNATURE_ROOM : 0) + (m > 0 && tiedIn(line, m) ? TIED_IN_ROOM : 0);
+  const content = (m: number) => contentWidth(line.measures[m], !!line.pickup && m === 0);
+  const natural = (measures: number[]) => left + header(measures[0]) + measures.reduce((sum, m) => sum + content(m), 0) + 10;
+  const all = line.measures.map((_, m) => m);
+  const oneLine = width !== undefined || available === undefined || natural(all) <= available / MIN_SHRINK;
+
+  let groups: number[][] = [all];
+  let drawingWidth: number;
+  if (oneLine) {
+    drawingWidth = width ?? (line.measures.length === 1 && !line.pickup ? 500 : natural(all));
+  } else {
+    groups = [];
+    for (const m of all) {
+      const last = groups[groups.length - 1];
+      if (last && natural([...last, m]) <= available! / MIN_SHRINK) last.push(m);
+      else groups.push([m]);
+    }
+    drawingWidth = Math.max(MIN_LINE_WIDTH, Math.min(available!, Math.max(...groups.map(natural)) / MIN_SHRINK));
+  }
+
+  const systems: LineSystem[] = [];
+  let y = 0;
+  for (const measures of groups) {
+    let height: number;
+    let staffY: number;
+    let countsY: number;
+    if (withTab) {
+      // The counts sit between the staff and the tab.
+      height = STAFF_AND_TAB_HEIGHT;
+      staffY = y + STAFF_Y;
+      countsY = staffY + TOP_LINE + STAFF_HEIGHT + 63;
+    } else if (groups.length === 1) {
+      height = STAFF_ONLY_HEIGHT + (counts ? COUNT_ROOM : 0);
+      staffY = y + STAFF_Y;
+      countsY = staffY + TOP_LINE + STAFF_HEIGHT + 63;
+    } else {
+      const { above, below } = reach(line, measures);
+      staffY = y + LINE_PAD + above - TOP_LINE;
+      const bottomLine = staffY + TOP_LINE + STAFF_HEIGHT;
+      countsY = bottomLine + Math.max(28, below + 16);
+      height = (counts ? countsY + 8 : bottomLine + below + LINE_PAD) - y;
+    }
+    systems.push({ measures, y, height, staffY, tabY: y + TAB_Y, countsY });
+    y += height;
+  }
+  return { width: drawingWidth, height: y, systems, tab: withTab };
 }
