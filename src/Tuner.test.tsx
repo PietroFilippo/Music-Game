@@ -1,11 +1,34 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { playNotes } from './audio/sound';
 import type { useMicrophonePitch } from './hooks/useMicrophonePitch';
 import { SettingsProvider } from './SettingsContext';
 import { Tuner } from './Tuner';
 
-vi.mock('./audio/sound', () => ({ playNotes: vi.fn(), playEffect: vi.fn(), stopPlayback: vi.fn() }));
+// The real sound module plays into a stand-in for Web Audio that records each
+// pluck's start and stop, so the test checks what is heard. The module makes
+// its context on the first sound, after this is installed.
+interface Pluck { started?: number; stopped?: number }
+const plucks: Pluck[] = [];
+const param = () => ({ setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
+class FakeContext {
+  currentTime = 1;
+  sampleRate = 8000;
+  state = 'running';
+  destination = {};
+  createBuffer(_channels: number, length: number) { return { length, getChannelData: () => new Float32Array(length) }; }
+  createGain() { return { gain: param(), connect: (target: unknown) => target }; }
+  createBufferSource() {
+    const pluck: Pluck = {};
+    plucks.push(pluck);
+    return {
+      buffer: null,
+      connect: (target: unknown) => target,
+      start(at: number) { pluck.started = at; },
+      stop(at: number) { pluck.stopped = at; },
+    };
+  }
+}
+(window as unknown as { AudioContext: unknown }).AudioContext = FakeContext;
 // The real hook runs; a test can replace what it reports to show a reading.
 const heard = vi.hoisted(() => ({ value: null as null | Partial<ReturnType<typeof useMicrophonePitch>> }));
 vi.mock('./hooks/useMicrophonePitch', async importOriginal => {
@@ -18,7 +41,7 @@ const renderTuner = () => render(<SettingsProvider><Tuner onBack={() => {}} /></
 describe('tuner', () => {
   beforeEach(() => {
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter' }));
-    vi.mocked(playNotes).mockClear();
+    plucks.length = 0;
   });
   afterEach(() => {
     heard.value = null;
@@ -30,8 +53,10 @@ describe('tuner', () => {
     renderTuner();
     fireEvent.click(screen.getByRole('button', { name: 'Hear string 6 (E)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Hear string 3 (G)' }));
-    // Reference tones ring on together: they do not stop one another as Listen playbacks do.
-    expect(vi.mocked(playNotes).mock.calls).toEqual([[[40], { exclusive: false }], [[55], { exclusive: false }]]);
+    // Reference tones ring on together: the second does not stop the first, as a new Listen would.
+    expect(plucks).toHaveLength(2);
+    expect(plucks.every(p => p.started !== undefined)).toBe(true);
+    expect(plucks.map(p => p.stopped)).toEqual([undefined, undefined]);
   });
 
   it('keeps the readout hidden with one line until a note is heard', () => {
