@@ -85,6 +85,31 @@ export function assignWindows(answers: number[], misreadings: number[][]): numbe
   return chosen;
 }
 
+/**
+ * The same for questions answered by a number (how many times you pick):
+ * windows of four numbers from `lowest` up, holding the first misreading
+ * where it fits, the answer in the slot used least so far, and as many of the
+ * other `misreadings` as fit.
+ */
+export function assignNumberWindows(answers: number[], misreadings: number[][], lowest = 1): number[] {
+  const used = [0, 0, 0, 0];
+  const starts = answers.map(a => [a - 3, a - 2, a - 1, a].filter(s => s >= lowest));
+  const order = answers.map((_, i) => i).sort((x, y) => starts[x].length - starts[y].length || x - y);
+  const chosen: number[] = [];
+  for (const i of order) {
+    const a = answers[i];
+    const inside = (s: number) => new Set(misreadings[i].filter(m => m !== a && m >= s && m <= s + 3)).size;
+    // The first misreading, the commonest, is always offered where it fits.
+    const primary = misreadings[i][0];
+    const holds = (s: number) => primary === a || primary < s || primary > s + 3 ? 0 : 1;
+    const fits = starts[i].some(s => holds(s)) ? starts[i].filter(holds) : starts[i];
+    const best = [...fits].sort((x, y) => used[a - x] - used[a - y] || inside(y) - inside(x) || x - y)[0];
+    used[a - best]++;
+    chosen[i] = best;
+  }
+  return chosen;
+}
+
 // The rhythm in words ----------------------------------------------------------
 
 const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -145,7 +170,7 @@ export function rhythmInWords(line: RhythmLine, language: Language): string {
  * note tied on is one sound, named with what it is tied to; measures are
  * walked one by one.
  */
-export function walkLine(line: RhythmLine, language: Language): string {
+export function walkLine(line: RhythmLine, language: Language, capital = true): string {
   const pt = language === 'pt';
   const placed = placeEvents(line);
   const parts: string[][] = line.measures.map(() => []);
@@ -163,7 +188,7 @@ export function walkLine(line: RhythmLine, language: Language): string {
     parts[p.measure].push(`${name} ${atCount(p.onsetTicks, language)}${held}`);
   }
   const measures = parts.map(items => items.join('; '));
-  if (measures.length === 1) return `${capitalize(measures[0])}.`;
+  if (measures.length === 1) return `${capital ? capitalize(measures[0]) : measures[0]}.`;
   return `${measures.map((text, m) => `${pt ? 'Compasso' : 'Measure'} ${m + 1}: ${text}`).join('. ')}.`;
 }
 

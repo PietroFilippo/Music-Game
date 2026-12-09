@@ -255,7 +255,7 @@ export function hearQuestion(c: Copy, item: HearItem, words: { prompt: string; l
       choices: shuffle(choices),
       correct: choices[0].value,
     },
-    ...explainWithCounts(right, language, `${words.lead} ${walkLine(right, language)}`, words.after),
+    ...explainWithCounts(right, language, `${words.lead} ${walkLine(right, language, false)}`, words.after),
     feedbackVisual: countedDrawing(right, language),
     sound: countingSound(right),
     // Hearing the measure takes two measures with the count-in; then four drawings to compare.
