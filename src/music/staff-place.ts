@@ -158,9 +158,9 @@ export function describeLine(line: RhythmLine, language: Language, { highlight, 
   const short = (e: RhythmEvent) => !isRest(e) && (e.duration === '8' || e.duration === '16');
   // An eighth shares a beam with a neighbor in the same beat.
   const beamed = (i: number) => {
-    const { event, measure, onset } = placed[i];
+    const { event, measure, onsetTicks } = placed[i];
     const beat = (o: number) => Math.floor(o / METERS[line.meter].beat);
-    return short(event) && [placed[i - 1], placed[i + 1]].some(p => p && p.measure === measure && short(p.event) && beat(p.onset) === beat(onset));
+    return short(event) && [placed[i - 1], placed[i + 1]].some(p => p && p.measure === measure && short(p.event) && beat(p.onsetTicks) === beat(onsetTicks));
   };
   const item = (i: number) => {
     if (i === placeholder) return `${i + 1}) ${pt ? 'um quadro tracejado com um ponto de interrogação' : 'a dashed box with a question mark'}`;

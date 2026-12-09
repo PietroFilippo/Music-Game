@@ -1,29 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import {
-  attackCount, buildLine, countLine, countMarks, countSyllable, eventQuarters, fillsMeter, isMainBeat, lineProblems,
-  lineSound, measureQuarters, METERS, parseRhythm, placeEvents, playbackSchedule, rhythmId, timingInSeconds,
-  type Meter, type RhythmLine,
+  attackCount, buildLine, countLine, countMarks, countSyllable, DURATION_TICKS, eventQuarters, eventTicks, fillsMeter, isMainBeat,
+  lineProblems, lineSound, measureQuarters, METERS, parseRhythm, placeEvents, playbackSchedule, rhythmId, spokenCounts,
+  TICKS_PER_QUARTER, timingInSeconds, type Meter, type RhythmLine,
 } from './timing';
+
+const Q = TICKS_PER_QUARTER;
+/** Quarter notes as ticks, for readable expectations. */
+const t = (quarters: number) => quarters * Q;
 
 // Rhythm-only lines: every note on B4 unless a test needs pitches.
 const line = (meter: Meter, rhythm: string, options: { pickup?: boolean; pitches?: string[] } = {}): RhythmLine => {
-  const attacks = parseRhythm(rhythm).flat().filter((t, i, all) => !t.rest && !(i > 0 && all[i - 1].tie && !all[i - 1].rest)).length;
-  return buildLine(meter, rhythm, options.pitches ?? Array(attacks).fill('b/4'), undefined, { pickup: options.pickup });
+  const attacks = parseRhythm(rhythm).flat().filter((token, i, all) => !token.rest && !(i > 0 && all[i - 1].tie)).length;
+  return buildLine(meter, rhythm, options.pitches ?? Array<string>(attacks).fill('b/4'), undefined, { pickup: options.pickup });
 };
 const onsets = (l: RhythmLine) => placeEvents(l).map(p => p.onset);
 
 describe('values and measures', () => {
-  it('measures values in quarter notes, a dot adding half', () => {
-    expect(['w', 'h', 'q', '8', '16'].map(d => eventQuarters({ duration: d as 'w' }))).toEqual([4, 2, 1, 0.5, 0.25]);
-    expect(eventQuarters({ duration: 'h', dot: true })).toBe(3);
+  it('counts time in whole ticks, 48 to a quarter note, a dot adding half', () => {
+    expect((['w', 'h', 'q', '8', '16'] as const).map(d => DURATION_TICKS[d])).toEqual([192, 96, 48, 24, 12]);
+    expect(eventTicks({ duration: 'h', dot: true })).toBe(144);
+    expect(eventTicks({ duration: '8', dot: true })).toBe(36);
+    expect(eventTicks({ duration: '16', dot: true })).toBe(18);
     expect(eventQuarters({ duration: 'q', dot: true, rest: true })).toBe(1.5);
-    expect(eventQuarters({ duration: '8', dot: true })).toBe(0.75);
+    // Sixteenths add up exactly, as later topics will need.
+    expect(fillsMeter(line('4/4', Array(16).fill('16').join(' ')).measures[0], '4/4')).toBe(true);
+    expect(fillsMeter(line('2/4', '8d 16 8d 16').measures[0], '2/4')).toBe(true);
   });
 
-  it('knows each meter: its length, what is counted, its beat and its rest groups', () => {
-    expect(Object.fromEntries(Object.entries(METERS).map(([id, m]) => [id, [m.signature, m.quarters, m.count, m.beat, m.group]]))).toEqual({
-      '4/4': ['4/4', 4, 1, 1, 2], C: ['C', 4, 1, 1, 2], '3/4': ['3/4', 3, 1, 1, 3],
-      '2/4': ['2/4', 2, 1, 1, 2], '6/8': ['6/8', 3, 0.5, 1.5, 1.5], '¢': ['C|', 4, 2, 2, 2],
+  it('knows each meter in ticks: its length, what is counted, its beat and its rest groups', () => {
+    expect(Object.fromEntries(Object.entries(METERS).map(([id, m]) => [id, [m.signature, m.measure, m.count, m.beat, m.group, m.compound]]))).toEqual({
+      '4/4': ['4/4', t(4), t(1), t(1), t(2), false], C: ['C', t(4), t(1), t(1), t(2), false], '3/4': ['3/4', t(3), t(1), t(1), t(3), false],
+      '2/4': ['2/4', t(2), t(1), t(1), t(2), false], '6/8': ['6/8', t(3), t(0.5), t(1.5), t(1.5), true], '¢': ['C|', t(4), t(2), t(2), t(2), false],
     });
   });
 
@@ -45,18 +53,17 @@ describe('values and measures', () => {
       expect(measureQuarters(rest, meter), meter).toBe(METERS[meter].quarters);
       expect(fillsMeter(rest, meter), meter).toBe(true);
       expect(lineProblems(line(meter, 'wr')), meter).toEqual([]);
-      expect(placeEvents(line(meter, 'wr'))[0].length, meter).toBe(METERS[meter].quarters);
+      expect(placeEvents(line(meter, 'wr'))[0].lengthTicks, meter).toBe(METERS[meter].measure);
     }
-    // Not as a pickup, and not beside other values.
     expect(fillsMeter(line('4/4', 'wr').measures[0], '4/4', { pickup: true })).toBe(false);
   });
 });
 
 describe('onsets', () => {
-  it('places each event in quarters, eighths and counts of the meter', () => {
+  it('places each event in ticks, with quarters, eighths and counts as views', () => {
     const l = line('4/4', 'q qr 8 8r q');
-    expect(placeEvents(l).map(p => [p.onset, p.eighths, p.beat, p.length])).toEqual([
-      [0, 0, 1, 1], [1, 2, 2, 1], [2, 4, 3, 0.5], [2.5, 5, 3.5, 0.5], [3, 6, 4, 1],
+    expect(placeEvents(l).map(p => [p.onsetTicks, p.onset, p.eighths, p.beat, p.lengthTicks])).toEqual([
+      [0, 0, 0, 1, 48], [48, 1, 2, 2, 48], [96, 2, 4, 3, 24], [120, 2.5, 5, 3.5, 24], [144, 3, 6, 4, 48],
     ]);
     // 6/8 counts eighths: a dotted quarter, then eighths on counts 4, 5 and 6.
     expect(placeEvents(line('6/8', 'qd 8 8 8')).map(p => p.beat)).toEqual([1, 4, 5, 6]);
@@ -94,25 +101,34 @@ describe('attacks and ties', () => {
     expect(l.measures.flat().map(e => (e.rest ? 'rest' : `${e.pitch}${e.tie ? '~' : ''}`))).toEqual(['e/4', 'g/4~', 'g/4', 'a/4~', 'a/4']);
     expect(lineProblems(l)).toEqual([]);
   });
+
+  it('ties notes by the pitch they sound, wherever each is played', () => {
+    // B4 on the open 2nd string tied to B4 on the 3rd string, fret 4: the same pitch.
+    const l = buildLine('4/4', 'h h~ | w', ['a', 'b'], key => ({ position: key === 'a' ? { string: 1, fret: 0 } : { string: 1, fret: 0 } }));
+    (l.measures[1][0] as { position: { string: number; fret: number } }).position = { string: 2, fret: 4 };
+    expect(lineProblems(l)).toEqual([]);
+    (l.measures[1][0] as { position: { string: number; fret: number } }).position = { string: 2, fret: 3 };
+    expect(lineProblems(l)).toEqual(['measure 1, note 2: a tie needs a next note of the same pitch']);
+  });
 });
 
 describe('counting', () => {
-  it('names the syllable at an onset, by meter and language', () => {
-    expect([0, 0.5, 1, 1.5, 3.5].map(o => countSyllable(o, '4/4', 'pt'))).toEqual(['1', 'e', '2', 'e', 'e']);
-    expect([0, 0.5, 3].map(o => countSyllable(o, '4/4', 'en'))).toEqual(['1', '&', '4']);
-    expect([0, 0.5, 1, 1.5, 2, 2.5].map(o => countSyllable(o, '6/8', 'en'))).toEqual(['1', '2', '3', '4', '5', '6']);
-    expect(countSyllable(0.25, '6/8', 'pt')).toBe('e');
-    expect([0, 1, 2, 3].map(o => countSyllable(o, '¢', 'en'))).toEqual(['1', '&', '2', '&']);
-    expect([0, 2].map(o => countSyllable(o, 'C', 'en'))).toEqual(['1', '3']);
-    // Sixteenths have no syllable yet.
-    expect(countSyllable(0.25, '4/4', 'en')).toBeNull();
-    expect(countSyllable(0.5, '¢', 'en')).toBeNull();
+  it('names the syllable at an onset in ticks, by meter and language', () => {
+    expect([0, 0.5, 1, 1.5, 3.5].map(q => countSyllable(t(q), '4/4', 'pt'))).toEqual(['1', 'e', '2', 'e', 'e']);
+    expect([0, 0.5, 3].map(q => countSyllable(t(q), '4/4', 'en'))).toEqual(['1', '&', '4']);
+    expect([0, 0.5, 1, 1.5, 2, 2.5].map(q => countSyllable(t(q), '6/8', 'en'))).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(countSyllable(t(0.25), '6/8', 'pt')).toBe('e');
+    expect([0, 1, 2, 3].map(q => countSyllable(t(q), '¢', 'en'))).toEqual(['1', '&', '2', '&']);
+    expect([0, 2].map(q => countSyllable(t(q), 'C', 'en'))).toEqual(['1', '3']);
+    // Sixteenths, and eighths in ¢, have no syllable yet.
+    expect(countSyllable(t(0.25), '4/4', 'en')).toBeNull();
+    expect(countSyllable(t(0.5), '¢', 'en')).toBeNull();
   });
 
-  it('feels 6/8 in two, on counts 1 and 4', () => {
-    expect([0, 0.5, 1, 1.5, 2, 2.5].filter(o => isMainBeat(o, '6/8'))).toEqual([0, 1.5]);
-    expect([0, 1, 2, 3].filter(o => isMainBeat(o, '¢'))).toEqual([0, 2]);
-    expect([0, 1, 2, 3].filter(o => isMainBeat(o, '4/4'))).toEqual([0, 1, 2, 3]);
+  it('feels 6/8 in two, on counts 1 and 4, and ¢ in two', () => {
+    expect([0, 0.5, 1, 1.5, 2, 2.5].filter(q => isMainBeat(t(q), '6/8'))).toEqual([0, 1.5]);
+    expect([0, 1, 2, 3].filter(q => isMainBeat(t(q), '¢'))).toEqual([0, 2]);
+    expect([0, 1, 2, 3].filter(q => isMainBeat(t(q), '4/4'))).toEqual([0, 1, 2, 3]);
   });
 
   it('counts every beat, silent ones in parentheses', () => {
@@ -130,11 +146,19 @@ describe('counting', () => {
     expect(countLine(line('4/4', 'q | h h', { pickup: true }), 'en')).toBe('4 | 1 2 3 4');
   });
 
+  it('says count lines aloud with the silent beats named, as screen readers skip parentheses', () => {
+    expect(spokenCounts('1 (2) 3 4', 'en')).toBe('1, 2 silent, 3, 4');
+    expect(spokenCounts('1 2 (3) 4', 'pt')).toBe('1, 2, 3 em silêncio, 4');
+    expect(spokenCounts('1 (&) 2 | (1) 2', 'en')).toBe('1, and silent, 2, bar line, 1 silent, 2');
+    expect(spokenCounts('1 (e) 2 | 1', 'pt')).toBe('1, e em silêncio, 2, barra de compasso, 1');
+    expect(spokenCounts('1 2 3 4', 'en')).not.toBe(spokenCounts('1 2 (3) 4', 'en'));
+  });
+
   it('marks which counts are picked, held or silent', () => {
     const marks = countMarks(line('4/4', 'h q~ q | qr q h'), 'en');
-    expect(marks.map(m => [m.text, m.attack, m.silent, m.flat, m.start])).toEqual([
-      ['1', true, false, 0, 0], ['2', false, false, 0, 1], ['3', true, false, 1, 2], ['4', false, false, 2, 3],
-      ['1', false, true, 3, 4], ['2', true, false, 4, 5], ['3', true, false, 5, 6], ['4', false, false, 5, 7],
+    expect(marks.map(m => [m.text, m.attack, m.silent, m.flat, m.startTicks])).toEqual([
+      ['1', true, false, 0, t(0)], ['2', false, false, 0, t(1)], ['3', true, false, 1, t(2)], ['4', false, false, 2, t(3)],
+      ['1', false, true, 3, t(4)], ['2', true, false, 4, t(5)], ['3', true, false, 5, t(6)], ['4', false, false, 5, t(7)],
     ]);
   });
 });
@@ -148,14 +172,41 @@ describe('writing rests so the beats stay visible', () => {
     expect(lineProblems(line('C', 'q hr q'))).toHaveLength(1);
   });
 
-  it('asks for one rest where two equal rests make one', () => {
+  it('asks for one rest where two quarter rests fill half a 4/4 measure, or eighth rests a whole beat', () => {
     expect(lineProblems(line('4/4', 'qr qr h'))).toEqual(['measure 1, value 1 (a rest): with the next rest, one rest of 2 quarters']);
     expect(lineProblems(line('4/4', 'h qr qr'))).toHaveLength(1);
-    expect(lineProblems(line('4/4', 'q 8r 8r h'))).toEqual(['measure 1, value 2 (a rest): with the next rest, one rest of 1 quarter']);
-    expect(lineProblems(line('3/4', 'qr qr q'))).toHaveLength(1);
-    expect(lineProblems(line('6/8', '8r 8r 8 qd'))).toHaveLength(1);
+    expect(lineProblems(line('4/4', 'q 8r 8r h'))).toEqual(['measure 1, beat 2: a silent beat is one rest of 1 quarter']);
+    expect(lineProblems(line('¢', 'qr qr h'))).toEqual(['measure 1, beat 1: a silent beat is one rest of 2 quarters']);
     // Beats 2 and 3 cannot share a half rest, so two quarter rests are right.
     expect(lineProblems(line('4/4', 'q qr qr q'))).toEqual([]);
+  });
+
+  it('keeps one quarter rest per beat in 3/4, and accepts a half rest on beats 1–2', () => {
+    expect(lineProblems(line('3/4', 'qr qr q'))).toEqual([]);
+    expect(lineProblems(line('3/4', 'hr q'))).toEqual([]);
+    expect(lineProblems(line('3/4', 'q qr qr'))).toEqual([]);
+    // A half rest on beats 2–3 hides beat 2's start.
+    expect(lineProblems(line('3/4', 'q hr'))).toEqual(['measure 1, value 2 (a rest): starts off its own value']);
+    expect(lineProblems(line('3/4', '8r 8r q q'))).toEqual(['measure 1, beat 1: a silent beat is one rest of 1 quarter']);
+  });
+
+  it('writes a silent dotted-quarter beat of 6/8 as one dotted quarter rest', () => {
+    expect(lineProblems(line('6/8', 'qd qdr'))).toEqual([]);
+    expect(lineProblems(line('6/8', 'qd 8r 8r 8r'))).toEqual(['measure 1, beat 2: a silent beat is one rest of 1.5 quarters']);
+    expect(lineProblems(line('6/8', 'qd qr 8r'))).toEqual(['measure 1, beat 2: a silent beat is one rest of 1.5 quarters']);
+    expect(lineProblems(line('6/8', 'qr 8r qd'))).toEqual(['measure 1, beat 1: a silent beat is one rest of 1.5 quarters']);
+    // Part of a beat may still be silent in eighths or a quarter.
+    expect(lineProblems(line('6/8', '8r 8r 8 qd'))).toEqual([]);
+    expect(lineProblems(line('6/8', 'qr 8 qd'))).toEqual([]);
+    expect(lineProblems(line('6/8', '8 qr qd'))).toEqual(['measure 1, value 2 (a rest): starts off its own value']);
+    expect(lineProblems(line('6/8', '8 8 qr 8 8'))).toEqual(['measure 1, value 3 (a rest): crosses the group at 1.5 quarters']);
+  });
+
+  it('takes no dotted rests in simple time', () => {
+    expect(lineProblems(line('3/4', 'q qdr 8'))).toEqual(['measure 1, value 2 (a rest): simple time takes no dotted rests']);
+    expect(lineProblems(line('3/4', 'qdr 8 q'))).toEqual(['measure 1, value 1 (a rest): simple time takes no dotted rests']);
+    expect(lineProblems(line('4/4', 'h qdr 8'))).toEqual(['measure 1, value 2 (a rest): simple time takes no dotted rests']);
+    expect(lineProblems(line('6/8', '8 8 8 qdr'))).toEqual([]);
   });
 
   it('writes a measure of silence as one whole rest, and a whole rest only alone', () => {
@@ -166,14 +217,8 @@ describe('writing rests so the beats stay visible', () => {
     ]);
   });
 
-  it('keeps rests on their own values and in 6/8 inside each dotted quarter', () => {
+  it('keeps rests on their own values', () => {
     expect(lineProblems(line('4/4', '8 qr 8 h'))).toEqual(['measure 1, value 2 (a rest): starts off its own value']);
-    expect(lineProblems(line('6/8', '8 qr qd'))).toEqual(['measure 1, value 2 (a rest): starts off its own value']);
-    expect(lineProblems(line('6/8', 'qd qdr'))).toEqual([]);
-    expect(lineProblems(line('6/8', '8 8 qr 8 8'))).toEqual(['measure 1, value 3 (a rest): crosses the group at 1.5 quarters']);
-    // In 3/4 a half rest belongs on beats 1–2; beats 2–3 take two quarter rests.
-    expect(lineProblems(line('3/4', 'q hr'))).toEqual(['measure 1, value 2 (a rest): starts off its own value']);
-    expect(lineProblems(line('3/4', 'q qr qr'))).toEqual([]);
   });
 
   it('reports measures that do not fill the meter and ties without a matching note', () => {
@@ -190,18 +235,19 @@ describe('writing rests so the beats stay visible', () => {
 describe('playback', () => {
   it('plays one pitch per attack, merges ties and keeps rests silent', () => {
     const l = line('4/4', 'q qr h~ | q hr q', { pitches: ['e/4', 'g/4', 'b/4'] });
-    const { notes, rhythm } = lineSound(l, { tempo: 60 });
     // Written E4, G4 and B4 sound an octave lower: E3, G3 and B3.
-    expect(notes).toEqual([52, 55, 59]);
-    expect(rhythm).toEqual({ tempo: 60, length: 8, notes: [{ start: 0, length: 1 }, { start: 2, length: 3 }, { start: 7, length: 1 }] });
+    expect(lineSound(l, { tempo: 60 })).toEqual({
+      tempo: 60, beat: Q, length: t(8), countIn: 0, clicks: [],
+      notes: [{ midi: 52, start: 0, length: t(1) }, { midi: 55, start: t(2), length: t(3) }, { midi: 59, start: t(7), length: t(1) }],
+    });
   });
 
   it('takes the sounding pitch from a neck position', () => {
     const l = buildLine('4/4', 'h h', ['x', 'y'], pitch => ({ position: { string: pitch === 'x' ? 5 : 0, fret: 0 } }));
-    expect(lineSound(l).notes).toEqual([40, 64]);
+    expect(lineSound(l).notes.map(n => n.midi)).toEqual([40, 64]);
   });
 
-  it('turns quarters into seconds at the tempo', () => {
+  it('turns ticks into seconds at the tempo of the main beat', () => {
     const l = line('4/4', 'h~ q qr | 8 8 qr h', { pitches: ['e/4', 'f/4', 'g/4', 'a/4'] });
     expect(playbackSchedule(l, 120)).toEqual({
       notes: [
@@ -210,18 +256,32 @@ describe('playback', () => {
       ],
       clicks: [], duration: 4,
     });
-    const slow = playbackSchedule(line('4/4', 'q q q q'), 60);
-    expect(slow.notes.map(n => [n.start, n.length])).toEqual([[0, 1], [1, 1], [2, 1], [3, 1]]);
+    // In 6/8 the tempo counts dotted quarters: at 60 a dotted quarter lasts a second, an eighth a third of one.
+    const sixEight = playbackSchedule(line('6/8', '8 8 8 qd'), 60);
+    expect(sixEight.notes.map(n => [n.start, n.length])).toEqual([[0, 1 / 3], [1 / 3, 1 / 3], [2 / 3, 1 / 3], [1, 1]]);
+    // In ¢ it counts halves: at 60 a half note lasts a second.
+    expect(playbackSchedule(line('¢', 'h h'), 60).notes.map(n => n.length)).toEqual([1, 1]);
   });
 
-  it('clicks every count, accenting each measure’s first, through rests too', () => {
-    const { notes, rhythm } = lineSound(line('4/4', 'hr q q | wr'), { tempo: 80, clicks: true });
-    expect(rhythm.clicks).toEqual([0, 1, 2, 3, 4, 5, 6, 7].map(start => ({ start, accent: start % 4 === 0 })));
-    expect(timingInSeconds(notes, rhythm).clicks[1]).toEqual({ start: 0.75, accent: false });
-    // 6/8 clicks its six eighths; a pickup has no accent.
-    expect(lineSound(line('6/8', 'qd qd'), { clicks: true }).rhythm.clicks!.map(c => c.start)).toEqual([0, 0.5, 1, 1.5, 2, 2.5]);
-    expect(lineSound(line('4/4', 'q | w', { pickup: true }), { clicks: true }).rhythm.clicks!.map(c => [c.start, c.accent]))
-      .toEqual([[0, false], [1, true], [2, false], [3, false], [4, false]]);
+  it('counts in one measure of clicks, then clicks every count, louder on main beats', () => {
+    const { notes, clicks, countIn, length } = lineSound(line('4/4', 'hr q q | wr'), { tempo: 80, clicks: true });
+    expect(countIn).toBe(t(4));
+    expect(notes.map(n => n.start)).toEqual([t(6), t(7)]);
+    expect(length).toBe(t(12));
+    expect(clicks.map(c => [c.start / Q, c.level])).toEqual([
+      [0, 2], [1, 1], [2, 1], [3, 1], [4, 2], [5, 1], [6, 1], [7, 1], [8, 2], [9, 1], [10, 1], [11, 1],
+    ]);
+    expect(timingInSeconds(lineSound(line('4/4', 'w'), { tempo: 80, clicks: true })).clicks[1]).toEqual({ start: 0.75, level: 1 });
+    // 6/8 clicks its six eighths, accenting counts 1 and 4.
+    const sixEight = lineSound(line('6/8', 'qd qd'), { clicks: true, countIn: false });
+    expect(sixEight.clicks.map(c => [c.start, c.level])).toEqual([[0, 2], [24, 0], [48, 0], [72, 1], [96, 0], [120, 0]]);
+    // A pickup comes in on its own beat after a full measure of count-in.
+    const pickup = lineSound(line('4/4', 'q | w', { pickup: true }), { clicks: true });
+    expect(pickup.countIn).toBe(t(7));
+    expect(pickup.notes[0].start).toBe(t(7));
+    expect(pickup.clicks.slice(0, 8).map(c => c.level)).toEqual([2, 1, 1, 1, 2, 1, 1, 1]);
+    // No clicks, no count-in, unless asked.
+    expect(lineSound(line('4/4', 'w'), { clicks: true, countIn: false }).countIn).toBe(0);
   });
 });
 
@@ -233,6 +293,13 @@ describe('writing rhythms as text', () => {
     ]);
     expect(() => parseRhythm('q x')).toThrow('Unknown rhythm token "x"');
     expect(rhythmId(' q  qr h |  hd~ q ')).toBe('q.qr.h_hd~.q');
+  });
+
+  it('rejects a tied rest and empty measures', () => {
+    expect(() => parseRhythm('qr~ q')).toThrow('ties a rest');
+    expect(() => parseRhythm('q |')).toThrow('empty measure 2');
+    expect(() => parseRhythm('')).toThrow('empty measure 1');
+    expect(() => parseRhythm(' | q')).toThrow('empty measure 1');
   });
 
   it('needs exactly one pitch per attack', () => {
