@@ -19,6 +19,12 @@ interface Props {
   numberSpaces?: boolean;
   width?: number;
   height?: number;
+  /** A name for screen readers; without one the diagram is decorative and the text around it explains it. */
+  label?: string;
+  /** Where the staff starts; VexFlow leaves 40 units above its top line. A lower value crops that room. */
+  staveY?: number;
+  /** Centres a single note or rest on the staff, as a whole-measure rest is. */
+  centered?: boolean;
 }
 
 export function StaffDiagram({
@@ -28,10 +34,14 @@ export function StaffDiagram({
   numberSpaces = false,
   width = 320,
   height = 150,
+  label,
+  staveY = 20,
+  centered = false,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   // Inline lesson arrays must not trigger another VexFlow render.
   const content = JSON.stringify(notes);
+  const numbered = Array.isArray(numberLines) ? numberLines.join(',') : numberLines ? '1,2,3,4,5' : '';
 
   // startDrawing copies the colour behind the drawing, so draw again after a theme change.
   const palette = usePaletteVersion();
@@ -41,22 +51,22 @@ export function StaffDiagram({
     const items: DiagramNote[] = JSON.parse(content);
     const ctx = startDrawing(el, width, height);
 
-    const staveX = numberLines ? 28 : 10;
+    const staveX = numbered ? 28 : 10;
     const staveW = width - staveX - (numberSpaces ? 30 : 20);
-    const stave = new Stave(staveX, 20, staveW);
+    const stave = new Stave(staveX, staveY, staveW);
     if (clef !== 'none') stave.addClef(clef);
     styleStave(stave).setContext(ctx).draw();
 
     const positionClef = clef === 'none' ? 'treble' : clef;
-    const staveNotes = items.map(n => inkNote(positionClef, n.vexKey, n.highlight, n.duration));
+    const staveNotes = items.map(n => inkNote(positionClef, n.vexKey, n.highlight, n.duration).setCenterAlignment(centered));
     if (staveNotes.length > 0) drawNotes(ctx, stave, staveNotes, items.map(n => !!n.highlight));
 
     // Line and space numbers are smaller than the 10-unit gap between lines,
     // so neighbouring numbers never touch.
     ctx.setFont(READOUT_FONT, 8.5, 700);
     ctx.setFillStyle(INK.muted);
-    if (numberLines) {
-      const lines = Array.isArray(numberLines) ? numberLines : [1, 2, 3, 4, 5];
+    if (numbered) {
+      const lines = numbered.split(',').map(Number);
       for (const n of lines) ctx.fillText(String(n), staveX - 15, stave.getYForLine(5 - n) + 3.5);
     }
     if (numberSpaces) {
@@ -80,7 +90,7 @@ export function StaffDiagram({
       ctx.fillText(n.label, Math.min(width - labelWidth - 2, Math.max(2, x - labelWidth / 2)), labelY);
     });
     fitDrawing(el, width, height);
-  }, [clef, content, JSON.stringify(numberLines), numberSpaces, width, height, palette]);
+  }, [clef, content, numbered, numberSpaces, width, height, staveY, centered, palette]);
 
-  return <div className="vex-stave vex-diagram" ref={ref} />;
+  return <div className="vex-stave vex-diagram" ref={ref} {...(label ? { role: 'img', 'aria-label': label } : {})} />;
 }

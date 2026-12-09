@@ -43,6 +43,10 @@
 .explorer-readout { min-width: 180px; min-height: 52px; font-size: 15px; line-height: 1.5; }
 .explorer-readout strong { display: block; color: var(--accent); font-size: var(--t3); line-height: 1.2; }
 .explorer-hint { color: var(--muted); font-size: 14px; }
-/* The four rests of Module 5 Rests lesson: two large staves, so the whole and half rest read clearly on phones. */
-.rest-chart { --notation-scale: 1.5; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.lesson-panel .rest-chart { --notation-scale: 2.2; }
+/* The four rests of the Module 5 Rests lesson: a small staff each, two by two, named underneath in page text. */
+.rest-chart { --notation-scale: 1.25; display: grid; grid-template-columns: repeat(2, auto); justify-content: center; align-items: end; gap: var(--s4) var(--s6); }
+.rest-chart figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
+.rest-chart figcaption { text-align: center; font-size: var(--t0); line-height: 1.4; color: var(--fg-2); }
+.rest-chart figcaption strong { display: block; font-weight: 600; color: var(--fg); }
+.rest-chart figcaption span { display: block; color: var(--muted); }
+.lesson-panel .rest-chart { --notation-scale: 1.8; }
