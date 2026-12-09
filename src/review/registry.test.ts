@@ -55,4 +55,23 @@ describe('review registry', () => {
     expect(rebuilt[0].question.prompt).not.toBe(english[1].question.prompt);
     expect(rebuilt[1]).toBe(stale);
   });
+
+  it('keeps a running round’s choices where they were when the language changes', () => {
+    const choicesOf = (item: QuizItem) => {
+      if (item.family !== 'fretboard' || item.question.answer.kind !== 'choice') throw new Error('expected a choice question');
+      return item.question.answer.choices;
+    };
+    for (const [gameId, prefix] of [['colcheias', 'hear-'], ['pausas', 'count-'], ['ponto-ligadura', 'count-']] as const) {
+      const english = (REVIEW_TOPICS[gameId]!.pool('en', 'letter') as QuizItem['question'][])
+        .filter(q => q.id.startsWith(prefix))
+        .map((question): QuizItem => ({ family: 'fretboard', gameId, question } as QuizItem));
+      for (const item of english) {
+        const shown = choicesOf(item).map(c => c.value);
+        // Banks shuffle their choices each time they are built; the rebuilt round keeps the order shown.
+        for (let i = 0; i < 3; i++) expect(choicesOf(relocalize([item], 'pt', 'solfege')[0]).map(c => c.value), item.question.id).toEqual(shown);
+      }
+    }
+    const english = questionLookup('claves', 'en', 'letter')('bass')!;
+    expect(relocalize([english], 'pt', 'solfege')[0].question).toMatchObject({ id: 'bass', correct: 'F' });
+  });
 });

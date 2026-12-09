@@ -1,5 +1,5 @@
 import { shuffle } from '../../music/theory';
-import { isRest, lineSound, parseRhythm, placeEvents, rhythmId, type PlacedEvent, type RhythmLine } from '../../music/timing';
+import { isRest, lineSound, parseRhythm, placeEvents, rhythmId, timingInSeconds, type PlacedEvent, type RhythmLine } from '../../music/timing';
 import type { Language } from '../../types';
 import type { Choice, Copy, ModuleTwoQuestion as Question } from '../fretboard/model';
 import {
@@ -258,7 +258,9 @@ export function hearQuestion(c: Copy, item: HearItem, words: { prompt: string; l
     ...explainWithCounts(right, language, `${words.lead} ${walkLine(right, language, false)}`, words.after),
     feedbackVisual: countedDrawing(right, language),
     sound: countingSound(right),
-    // Hearing the measure takes two measures with the count-in; then four drawings to compare.
-    timeScale: 3,
+    // Four drawings to compare take half again the base time, and hearing the measure twice (each time
+    // after a measure of clicks) is added at every difficulty.
+    timeScale: 1.5,
+    extraSeconds: Math.round(2 * timingInSeconds(lineSound(right, { tempo: COUNTING_TEMPO, clicks: true })).duration),
   };
 }

@@ -94,6 +94,8 @@ export interface FretboardQuestion {
   sound?: QuestionSound;
   /** Answer time as a share of the difficulty's (15, 8 or 4 s): more for a question with more to read. Defaults to 1. */
   timeScale?: number;
+  /** Seconds added at every difficulty: a question heard before it is answered gets time to hear it twice. */
+  extraSeconds?: number;
 }
 
 export type ModuleTwoQuestion = FretboardQuestion;

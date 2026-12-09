@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { soundingMidi } from '../../music/guitar';
-import { lineProblems, lineSound, spokenCounts, type RhythmLine } from '../../music/timing';
+import { lineProblems, spokenCounts, type RhythmLine } from '../../music/timing';
 import type { FretboardQuestion, QuestionVisual } from '../fretboard/model';
 import { HALF, readingLine, rhythmInWords } from './counting';
 import { attacksIn, EIGHTH_COUNT_LINES, EIGHTH_HEAR_ITEMS, EIGHTH_RING_LINES, countingSubject, onePitchLine } from './eighths';
@@ -330,8 +330,13 @@ describe('counting eighths: listen and pick the notation', () => {
       expect(answer.visual.kind).toBe('listen');
       if (answer.visual.kind !== 'listen') return;
       const right = onePitchLine(item.rhythms[0], item.pitch);
-      expect(answer.visual.rhythm).toEqual(lineSound(right, { tempo: 80, clicks: true }));
-      expect(q.sound!.rhythm).toEqual(answer.visual.rhythm);
+      // Listen plays the right rhythm after four clicks: each note where the rhythm text starts it, for its length.
+      const heard = answer.visual.rhythm;
+      const ts = tokens(item.rhythms[0]);
+      expect(heard.notes.map(n => [n.start / 48, n.length / 48])).toEqual(ts.filter(t => !t.rest).map(t => [4 + t.onset, t.beats]));
+      expect(new Set(heard.notes.map(n => n.midi)).size).toBe(1);
+      expect(heard.clicks.filter(c => c.start < 4 * 48)).toHaveLength(4);
+      expect(q.sound!.rhythm).toEqual(heard);
       expect(answer.visual.label).not.toMatch(/quarter|eighth|half|rest/i);
       expect(answer.choices).toHaveLength(4);
       expect(answer.correct).toBe(item.rhythms[0].replace(/ \| /g, '_').replace(/ /g, '.'));
@@ -348,7 +353,6 @@ describe('counting eighths: listen and pick the notation', () => {
       }
       expect(rhythmVisual(q.feedbackVisual).counts).toBe(true);
       expect(rhythmVisual(q.feedbackVisual).line).toEqual(right);
-      expect(q.timeScale).toBe(3);
     });
   });
 
@@ -397,9 +401,21 @@ describe('counting eighths: decks', () => {
     }
   });
 
-  it('gives more time to read a line, more to compare count lines, most to listen first', () => {
-    expect(Object.fromEntries(['on', 'count', 'hear'].map(p => [p, [...new Set(byPrefix(p).map(q => q.timeScale ?? 1))].sort()])))
-      .toEqual({ on: [1.5], count: [2, 2.5], hear: [3] });
+  it('gives a line more time to read, count lines more to compare, and a listening round time to hear it twice', () => {
+    // Base times are 15, 8 and 4 s; one hearing is a measure of clicks and the measure, 8 beats at 80 a minute.
+    const hearing = 8 * 0.75;
+    const seconds = (q: FretboardQuestion, base: number) => Math.round(base * (q.timeScale ?? 1) + (q.extraSeconds ?? 0));
+    for (const base of [15, 8, 4]) {
+      for (const q of pool) {
+        expect(seconds(q, base), q.id).toBeGreaterThan(base);
+        if (q.id.startsWith('hear-')) expect(seconds(q, base), q.id).toBeGreaterThanOrEqual(2 * hearing + base);
+        else expect(q.extraSeconds ?? 0, q.id).toBe(0);
+      }
+      // Two measures of count lines take longer than one.
+      const counts = byPrefix('count');
+      const one = Math.max(...counts.filter(q => !rhythmOf(q).includes('|')).map(q => seconds(q, base)));
+      expect(Math.min(...counts.filter(q => rhythmOf(q).includes('|')).map(q => seconds(q, base)))).toBeGreaterThan(one);
+    }
   });
 
   it('keeps IDs the same in every language and notation', () => {

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AnswerBank } from '../../components/AnswerBank';
 import { Fretboard, type FretMarker } from '../../components/Fretboard';
 import { GuitarTab } from '../../components/GuitarTab';
@@ -15,7 +16,7 @@ import { describeStaffNote } from '../../music/staff-place';
 import type { QuizItem } from '../../review/registry';
 import type { GameId } from '../../types';
 import { DeckQuiz, type DeckRound } from '../DeckQuiz';
-import { NECK_FRETS, type BoardView, type FretboardQuestion, type QuestionSound, type QuestionVisual } from './model';
+import { NECK_FRETS, type BoardView, type Choice, type FretboardQuestion, type QuestionSound, type QuestionVisual } from './model';
 
 type BoardRoom = 'interactive' | 'plain';
 
@@ -25,7 +26,7 @@ const RHYTHM_SHARE = 0.85;
 // In the two-pane stage notation is drawn larger, keeping room for the neck
 // that is or will be shown under it.
 function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board?: BoardRoom }) {
-  const { lang, t } = useI18n();
+  const { lang } = useI18n();
   const { wide, width: pane } = useStage();
   switch (visual.kind) {
     case 'tab': return (
@@ -62,14 +63,28 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
     }
     case 'listen': return (
       // The rhythm to hear before answering: the meter and length in words, then Listen, which counts in first.
+      // Answering does not cut it short; the next round stops it.
       <div className="listen-panel">
         <p className="listen-caption">{visual.label}</p>
-        <HearButton rhythm={visual.rhythm} label={t('quiz.listenRhythm')} />
+        <HearButton rhythm={visual.rhythm} keepPlaying />
       </div>
     );
     case 'text': return <div className="note-sequence question-text">{visual.text}</div>;
     case 'board': return <Fretboard frets={NECK_FRETS} {...visual.board} />;
   }
+}
+
+// Choices with a rhythm drawn in their button, made once per question, so the bank's keys are not
+// re-bound on every render (the round's timer renders it many times a second).
+const drawn = new WeakMap<Choice[], (Choice & { figure?: ReactNode })[]>();
+function drawnChoices(choices: Choice[]) {
+  if (!choices.some(c => c.notation)) return choices;
+  let mapped = drawn.get(choices);
+  if (!mapped) {
+    mapped = choices.map(c => (c.notation ? { ...c, figure: <RhythmChoice line={c.notation} /> } : c));
+    drawn.set(choices, mapped);
+  }
+  return mapped;
 }
 
 /** What the feedback's Listen button plays: the question's sound, or its notated position. */
@@ -133,6 +148,15 @@ function FretboardVisual({ question, quiz }: RoundProps) {
     return answer.visual.kind === 'listen' ? <QuestionIllustration visual={answer.visual} /> : null;
   }
   const shown = solved && question.feedbackVisual ? question.feedbackVisual : answer.visual;
+  // A rhythm heard before answering can still be heard where it was, under its counted drawing.
+  if (solved && answer.visual.kind === 'listen') {
+    return (
+      <>
+        <QuestionIllustration visual={shown} />
+        <div className="listen-again"><HearButton rhythm={answer.visual.rhythm} /></div>
+      </>
+    );
+  }
   if (!question.reveal) return <QuestionIllustration visual={shown} />;
   return (
     <>
@@ -151,8 +175,9 @@ function FretboardFeedback({ question, quiz }: RoundProps) {
   const board = wide ? undefined : solutionBoard({ question, quiz });
   return (
     <>
-      <p className="feedback-explanation"><Said text={question.explanation} spoken={question.explanationSpoken} /></p>
+      {/* Listen first, so it stays in view above a long explanation in the stage's column. */}
       {sound && <div className="feedback-listen"><HearButton notes={sound.notes} spacing={sound.spacing} rhythm={sound.rhythm} /></div>}
+      <p className="feedback-explanation"><Said text={question.explanation} spoken={question.explanationSpoken} /></p>
       {(visual || board || question.notation) && (
         <div className="feedback-visual">
           {visual && <QuestionIllustration visual={visual} />}
@@ -178,7 +203,7 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
         prompt: question.prompt,
         visual: <FretboardVisual question={question} quiz={quiz} />,
         answers: answer.kind === 'choice' ? (
-          <AnswerBank choices={answer.choices.map(c => (c.notation ? { ...c, figure: <RhythmChoice line={c.notation} /> } : c))}
+          <AnswerBank choices={drawnChoices(answer.choices)}
             correctValue={answer.correct} lastPick={quiz.picked}
             reveal={quiz.expired} disabled={quiz.answered} onPick={value => quiz.pick(value, value === answer.correct)} />
         ) : undefined,
@@ -200,6 +225,8 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
       return {
         prompt: question.prompt, correct, given: picked === undefined ? undefined : label(picked),
         spokenCorrect: answer.kind === 'choice' ? spoken(answer.correct) : undefined, spokenGiven: spoken(picked),
+        // A drawn answer is marked on its button; the feedback need not name it again.
+        answerShown: answer.kind === 'choice' && answer.choices.some(c => c.notation),
       };
     },
   };

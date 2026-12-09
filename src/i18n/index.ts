@@ -333,7 +333,6 @@ const pt: Dict = {
   // Redesign: quiz and results
   'quiz.boardHint': 'Toque na posição no braço. As setas movem, Enter seleciona.',
   'quiz.keysHint': 'Pressione 1–{n} para responder.',
-  'quiz.listenRhythm': 'Ouvir o ritmo',
   'quiz.enterHint': 'Enter ↵',
   'quiz.autoHint': 'auto · {s} s',
   'results.lesson': 'Lição',
@@ -673,7 +672,6 @@ const en: Dict = {
   // Redesign: quiz and results
   'quiz.boardHint': 'Tap the position on the neck. Arrow keys move, Enter selects.',
   'quiz.keysHint': 'Press 1–{n} to answer.',
-  'quiz.listenRhythm': 'Hear the rhythm',
   'quiz.enterHint': 'Enter ↵',
   'quiz.autoHint': 'auto · {s} s',
   'results.lesson': 'Lesson',

@@ -361,9 +361,21 @@ describe('dots and ties: decks', () => {
     }
   });
 
-  it('gives more time to read, more to compare count lines, most to listen first', () => {
-    expect(Object.fromEntries(['picks', 'on', 'count', 'hear'].map(p => [p, [...new Set(byPrefix(p).map(q => q.timeScale ?? 1))].sort()])))
-      .toEqual({ picks: [1.5], on: [1.5], count: [2, 2.5], hear: [3] });
+  it('gives a line more time to read, count lines more to compare, and a listening round time to hear it twice', () => {
+    // Base times are 15, 8 and 4 s; one hearing is a measure of clicks and the measure, 8 beats at 80 a minute.
+    const hearing = 8 * 0.75;
+    const seconds = (q: FretboardQuestion, base: number) => Math.round(base * (q.timeScale ?? 1) + (q.extraSeconds ?? 0));
+    for (const base of [15, 8, 4]) {
+      for (const q of pool) {
+        expect(seconds(q, base), q.id).toBeGreaterThan(base);
+        if (q.id.startsWith('hear-')) expect(seconds(q, base), q.id).toBeGreaterThanOrEqual(2 * hearing + base);
+        else expect(q.extraSeconds ?? 0, q.id).toBe(0);
+      }
+      // Two measures of count lines take longer than one.
+      const counts = byPrefix('count');
+      const one = Math.max(...counts.filter(q => !rhythmOf(q).includes('|')).map(q => seconds(q, base)));
+      expect(Math.min(...counts.filter(q => rhythmOf(q).includes('|')).map(q => seconds(q, base)))).toBeGreaterThan(one);
+    }
   });
 
   it('keeps IDs the same in every language and notation', () => {

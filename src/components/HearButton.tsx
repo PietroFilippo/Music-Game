@@ -11,15 +11,20 @@ interface Props {
   /** Plays a measure in its rhythm instead, with its clicks. */
   rhythm?: RhythmTiming;
   label?: string;
+  /** Let the playback finish when the button goes away (a new round still stops it). */
+  keepPlaying?: boolean;
 }
 
 // Plays sounding pitches one after another, e.g. the two notes of an interval,
 // or a measure in its rhythm. A new playback anywhere stops the one before, and
-// leaving the screen (a lesson step, a quiz round) stops this button's playback.
-export function HearButton({ notes = [], spacing = 0.6, rhythm, label }: Props) {
+// leaving the screen (a lesson step, a quiz round) stops this button's playback,
+// unless `keepPlaying` lets it finish (the quiz stops it when the round changes).
+export function HearButton({ notes = [], spacing = 0.6, rhythm, label, keepPlaying = false }: Props) {
   const { t } = useI18n();
   const stop = useRef<StopPlayback | null>(null);
-  useEffect(() => () => stop.current?.(), []);
+  const keep = useRef(keepPlaying);
+  keep.current = keepPlaying;
+  useEffect(() => () => { if (!keep.current) stop.current?.(); }, []);
   const play = () => {
     if (rhythm) {
       const timed = timingInSeconds(rhythm);

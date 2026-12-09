@@ -58,12 +58,35 @@ export function questionLookup(gameId: GameId, language: Language, notation: Not
   return id => { const question = byId.get(id); return question && { family: 'fretboard', gameId, question }; };
 }
 
-/** The same questions in another language or notation, in order; items that cannot be rebuilt stay as they are. */
+/**
+ * The rebuilt question with its choices in the order the old one showed them,
+ * when both offer the same values: banks shuffle their choices, and a running
+ * round must not move its buttons (or the number keys) when the language changes.
+ */
+function keepChoiceOrder(old: QuizItem, rebuilt: QuizItem): QuizItem {
+  const choicesOf = (item: QuizItem) => (item.family === 'reading' ? item.question.choices
+    : item.question.answer.kind === 'choice' ? item.question.answer.choices : undefined);
+  const before = choicesOf(old);
+  const after = choicesOf(rebuilt);
+  if (!before || !after || before.length !== after.length) return rebuilt;
+  const order = new Map(before.map((c, i) => [c.value, i]));
+  if (after.some(c => !order.has(c.value))) return rebuilt;
+  const sorted = [...after].sort((a, b) => order.get(a.value)! - order.get(b.value)!);
+  if (rebuilt.family === 'reading') return { ...rebuilt, question: { ...rebuilt.question, choices: sorted } };
+  const { question } = rebuilt;
+  if (question.answer.kind !== 'choice') return rebuilt;
+  return { ...rebuilt, question: { ...question, answer: { ...question.answer, choices: sorted as typeof question.answer.choices } } };
+}
+
+/**
+ * The same questions in another language or notation, in order, each with its
+ * choices in the order they were shown; items that cannot be rebuilt stay as they are.
+ */
 export function relocalize(items: QuizItem[], language: Language, notation: Notation, topics = REVIEW_TOPICS): QuizItem[] {
   const lookups = new Map<GameId, (id: string) => QuizItem | undefined>();
   return items.map(item => {
     if (!lookups.has(item.gameId)) lookups.set(item.gameId, questionLookup(item.gameId, language, notation, topics));
     const rebuilt = lookups.get(item.gameId)!(item.question.id);
-    return rebuilt?.family === item.family ? rebuilt : item;
+    return rebuilt?.family === item.family ? keepChoiceOrder(item, rebuilt) : item;
   });
 }

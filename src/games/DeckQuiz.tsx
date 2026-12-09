@@ -22,6 +22,8 @@ export type RoundRenderers = {
 
 // More answer time for a question with more to read or a sound to hear.
 const timeScaleOf = (item: QuizItem | undefined) => (item?.family === 'fretboard' ? item.question.timeScale ?? 1 : 1);
+// Time to hear a rhythm before answering, the same at every difficulty.
+const extraSecondsOf = (item: QuizItem | undefined) => (item?.family === 'fretboard' ? item.question.extraSeconds ?? 0 : 0);
 // A question whose feedback redraws its music (a measure with its counts) keeps that feedback after a miss until Continue.
 const holdsFeedback = (item: QuizItem | undefined) => item?.family === 'fretboard' && !!item.question.feedbackVisual;
 
@@ -95,6 +97,7 @@ function DeckSession({ title, items, scoreAs, renderers, showTopic, onExit, onPl
       return roundView(answering, renderers).describe(picked, t);
     },
     timeScale: round => timeScaleOf(items[round]),
+    extraSeconds: round => extraSecondsOf(items[round]),
     holdAfterMiss: round => holdsFeedback(items[round]),
   });
   // Whatever Listen is playing stops when the round changes or the quiz closes.

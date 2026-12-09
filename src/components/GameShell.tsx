@@ -75,6 +75,10 @@ function ownsKey(target: EventTarget | null) {
 const prefersReducedMotion = () => typeof window.matchMedia === 'function'
   && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** The sticky top bar's height, and the air kept around the feedback when the stage scrolls it into view. */
+const TOP_BAR = 56;
+const STAGE_FEEDBACK_MARGIN = 12;
+
 // The visual pane's width before it is measured: the stage is two columns, the
 // right one 32 % but at least 360 px, with a 24 px gap inside the gutters.
 function estimatePaneWidth() {
@@ -158,6 +162,22 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
     if (!answered || wide || !section || section.getBoundingClientRect().bottom <= window.innerHeight) return;
     section.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [answered]);
+  // In the stage the feedback grows in the column under the answers, and Continue is pinned to the window's
+  // bottom: the page scrolls by what the bar hides, as far as it can without hiding the verdict under the top bar.
+  useEffect(() => {
+    const section = feedbackRef.current;
+    const body = section?.querySelector('.feedback-body');
+    const bar = continueRef.current?.parentElement;
+    if (!answered || !wide || !section || !body || !bar) return;
+    const hidden = body.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + STAGE_FEEDBACK_MARGIN;
+    const room = section.getBoundingClientRect().top - TOP_BAR - STAGE_FEEDBACK_MARGIN;
+    const by = Math.round(Math.min(hidden, room));
+    if (by <= 0) return;
+    // The desktop app scrolls #root instead of the window.
+    const root = document.getElementById('root');
+    const scroller = root && root.scrollHeight > root.clientHeight ? root : window;
+    scroller.scrollBy?.({ top: by, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }, [answered]);
   // A new round, or the results, start at the top of the page (this also stops
   // a smooth scroll to the last feedback that is still running).
   const pageRef = useRef<HTMLDivElement>(null);
@@ -207,7 +227,7 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
           <Icon name={verdict === 'correct' ? 'check' : verdict === 'timeout' ? 'clock' : 'cross'} size={22} />
           {t(verdict === 'timeout' ? 'module.timeUp' : verdict === 'correct' ? 'module.correct' : 'module.review')}
         </div>
-        {verdict !== 'correct' && last && (
+        {verdict !== 'correct' && last && !last.answerShown && (
           <p className="feedback-answer">
             <Said text={t('quiz.answerWas', { answer: last.correct })}
               spoken={last.spokenCorrect && t('quiz.answerWas', { answer: last.spokenCorrect })} />
