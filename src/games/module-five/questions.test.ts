@@ -112,7 +112,7 @@ describe('module 5 question banks', () => {
       'primeira-posicao': [29, 28, 72],
       pausas: [24, 14, 24, 16],
       colcheias: [21, 16, 14],
-      'ponto-ligadura': [16, 16, 15, 13],
+      'ponto-ligadura': [19, 19, 15, 13],
       'notas-agudas': [6, 8, 5, 6],
     });
   });

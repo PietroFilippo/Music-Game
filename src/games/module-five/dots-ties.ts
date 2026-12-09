@@ -18,56 +18,72 @@ const Q = HALF * 2;
 
 /**
  * "How many times do you pick?": a tie joins two noteheads into one sound,
- * picked once. Lines have no tie, one, two or three (a chain over the
- * barline too), so neither counting noteheads nor taking one away answers.
+ * picked once. Lines have no tie, one, two or three, and only ties a chart
+ * would write: over the barline, across the middle of the measure, from an
+ * offbeat into the beat (syncopation), for a length no single value has (2½,
+ * 3½ beats), or a quarter tied to an eighth, the dotted quarter's long form.
+ * Most lines repeat a note without a tie, so only the curve tells one pick
+ * from two: neither counting noteheads, nor taking one away, nor counting
+ * changes of note answers.
  */
 export const PICK_LINES: readonly LineItem[] = [
-  { rhythm: 'hd q | qd 8 h', pitches: ['c/4', 'e/4', 'g/4', 'e/4', 'c/4'] },
+  { rhythm: 'h h | w', pitches: ['g/4', 'g/4', 'g/4'] },
+  { rhythm: 'q q~ q q~ | q q h', pitches: ['g/4', 'g/4', 'g/4', 'g/4', 'a/4'] },
+  { rhythm: 'hd q~ | w', pitches: ['e/4', 'e/4'] },
+  { rhythm: 'qd 8 h~ | h h', pitches: ['c/4', 'd/4', 'e/4', 'e/4'] },
+  { rhythm: 'q q~ q q~ | w', pitches: ['a/4', 'b/4', 'b/4'] },
+  { rhythm: 'h~ 8 8~ q~ | q q h', pitches: ['g/4', 'g/4', 'g/4', 'a/4'] },
+  { rhythm: '8 8~ 8 8 h', pitches: ['c/4', 'e/4', 'e/4', 'c/4'] },
+  { rhythm: '8 8~ 8 8~ h~ | q q h', pitches: ['d/4', 'e/4', 'f/4', 'f/4', 'e/4'] },
+  { rhythm: 'h~ 8 8 q~ | hd q', pitches: ['a/4', 'g/4', 'g/4', 'g/4'] },
+  { rhythm: 'h h~ | q q h', pitches: ['c/5', 'b/4', 'b/4', 'a/4'] },
+  { rhythm: 'hd q | qd 8 h', pitches: ['c/4', 'c/4', 'e/4', 'e/4', 'c/4'] },
   { rhythm: 'qd 8 qd 8 | h h', pitches: ['g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'e/4'] },
   { rhythm: 'q q q q | qd 8 h', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'g/4', 'f/4', 'e/4'] },
-  { rhythm: 'h~ h | q q h', pitches: ['g/4', 'a/4', 'b/4', 'g/4'] },
-  { rhythm: '8 8~ 8 8 h', pitches: ['c/4', 'e/4', 'd/4', 'c/4'] },
-  { rhythm: 'q h~ q | qd 8 h', pitches: ['d/4', 'f/4', 'e/4', 'd/4', 'c/4'] },
-  { rhythm: '8 8~ 8 8~ q~ q', pitches: ['c/4', 'd/4', 'e/4'] },
-  { rhythm: '8 8~ 8 8 q q', pitches: ['c/4', 'e/4', 'd/4', 'c/4', 'd/4'] },
-  { rhythm: 'w~ | h h', pitches: ['g/4', 'a/4'] },
-  { rhythm: 'h~ 8 8 q~ | q q h', pitches: ['g/4', 'a/4', 'b/4', 'a/4', 'g/4'] },
-  { rhythm: 'qd 8 q~ q | h~ h', pitches: ['c/4', 'd/4', 'e/4', 'c/4'] },
-  { rhythm: 'q~ 8 8 q~ 8 8', pitches: ['e/4', 'f/4', 'g/4', 'a/4'] },
-  { rhythm: 'hd~ q | w', pitches: ['b/3', 'c/4'] },
-  { rhythm: 'h q q~ | q~ q~ q q', pitches: ['a/4', 'g/4', 'e/4', 'f/4'] },
-  { rhythm: 'h~ q~ q | h h', pitches: ['c/5', 'b/4', 'a/4'] },
-  { rhythm: 'hd q~ | q~ q h', pitches: ['c/4', 'e/4', 'd/4'] },
+  { rhythm: 'qd 8~ q q~ | w', pitches: ['g/4', 'a/4', 'a/4'] },
+  { rhythm: 'q~ 8 8 q q~ | q h q', pitches: ['e/4', 'f/4', 'g/4', 'g/4', 'a/4', 'g/4'] },
+  { rhythm: 'w~ | h h', pitches: ['g/4', 'g/4'] },
+  { rhythm: 'h~ 8 8 q~ | q q h', pitches: ['g/4', 'g/4', 'b/4', 'b/4', 'g/4'] },
+  { rhythm: 'hd~ 8 8~ | w', pitches: ['c/4', 'c/4'] },
+  { rhythm: 'q q~ h~ | q q~ h', pitches: ['c/4', 'e/4', 'e/4'] },
 ];
 
 /**
  * "On which count does the ringed note start?" after dotted values and ties:
- * the ringed note falls on "2 e" to "4 e", two to four times each. Reading
- * a dot as nothing or as a whole beat, skipping a tied note, or counting each
- * value as one beat puts it elsewhere.
+ * the ringed note falls on every count from "1 e" to "4 e" (two or three
+ * times each), always with a dot or a tie before it in its measure, and in
+ * most lines one after it too, so neither counting on from the barline before
+ * nor back from the one after avoids them. Reading a dot as nothing or as a
+ * whole beat, skipping a tied note, or counting each value as one beat puts
+ * it elsewhere.
  */
 export const START_LINES: readonly RingItem[] = [
+  // 1 e, after a note tied over the barline
+  { rhythm: 'h h~ | 8 8~ q h', pitches: ['c/4', 'e/4', 'f/4', 'e/4'], ring: 4 },
+  { rhythm: 'w~ | 8 8 qd 8 q', pitches: ['g/4', 'a/4', 'b/4', 'a/4', 'g/4'], ring: 3 },
+  // 2
+  { rhythm: 'hd q~ | q qd 8 q', pitches: ['c/4', 'd/4', 'e/4', 'd/4', 'c/4'], ring: 4 },
+  { rhythm: 'h h~ | q q~ 8 8 q', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'a/4'], ring: 4 },
   // 2 e
-  { rhythm: 'qd 8 h', pitches: ['c/4', 'd/4', 'e/4'], ring: 2 },
-  { rhythm: 'q~ 8 8 h', pitches: ['g/4', 'a/4', 'g/4'], ring: 3 },
-  { rhythm: 'w | qd 8 h', pitches: ['e/4', 'g/4', 'a/4', 'g/4'], ring: 3 },
+  { rhythm: 'qd 8 qd 8', pitches: ['c/4', 'd/4', 'e/4', 'c/4'], ring: 2 },
+  { rhythm: 'q~ 8 8 q~ 8 8', pitches: ['e/4', 'f/4', 'g/4', 'a/4'], ring: 3 },
+  { rhythm: 'h h | qd 8 q~ 8 8', pitches: ['c/5', 'a/4', 'g/4', 'a/4', 'b/4', 'a/4'], ring: 4 },
   // 3
-  { rhythm: 'q~ 8 8 q q', pitches: ['e/4', 'f/4', 'e/4', 'd/4'], ring: 4 },
-  { rhythm: '8 8~ 8 8 h', pitches: ['c/4', 'd/4', 'e/4', 'c/4'], ring: 5 },
+  { rhythm: 'q~ 8 8 qd 8', pitches: ['g/4', 'a/4', 'b/4', 'a/4'], ring: 4 },
+  { rhythm: '8 8~ 8 8 qd 8', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'e/4'], ring: 5 },
+  { rhythm: 'w | qd 8 qd 8', pitches: ['g/4', 'e/4', 'f/4', 'g/4', 'a/4'], ring: 4 },
   // 3 e
-  { rhythm: 'q qd 8 q', pitches: ['g/4', 'a/4', 'b/4', 'g/4'], ring: 3 },
-  { rhythm: 'h~ 8 q 8', pitches: ['d/4', 'e/4', 'f/4'], ring: 3 },
-  { rhythm: 'qd 8~ 8 8 q', pitches: ['g/4', 'a/4', 'b/4', 'a/4'], ring: 4 },
+  { rhythm: 'q qd 8~ q', pitches: ['g/4', 'a/4', 'b/4'], ring: 3 },
+  { rhythm: 'qd 8~ 8 8~ q', pitches: ['g/4', 'a/4', 'b/4'], ring: 4 },
+  { rhythm: 'qd 8 8 8~ q', pitches: ['e/4', 'f/4', 'g/4', 'a/4'], ring: 4 },
   // 4
-  { rhythm: 'qd 8 8 8 8 8', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'g/4', 'f/4'], ring: 5 },
-  { rhythm: '8 8 qd 8 8 8', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'e/4'], ring: 5 },
-  { rhythm: '8 8~ qd 8 q', pitches: ['c/4', 'd/4', 'e/4', 'f/4'], ring: 5 },
-  { rhythm: 'qd 8~ 8 8 q', pitches: ['g/4', 'a/4', 'b/4', 'a/4'], ring: 5 },
+  { rhythm: '8 8~ qd 8 q~ | w', pitches: ['c/4', 'd/4', 'e/4', 'f/4'], ring: 5 },
+  { rhythm: 'qd 8~ 8 8 q~ | h h', pitches: ['g/4', 'a/4', 'b/4', 'a/4', 'g/4'], ring: 5 },
+  { rhythm: 'qd 8 8 8 q~ | hd q', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'b/4', 'a/4'], ring: 5 },
   // 4 e
-  { rhythm: 'h q~ 8 8', pitches: ['e/4', 'g/4', 'f/4'], ring: 4 },
-  { rhythm: 'q qd 8 8 8', pitches: ['g/4', 'b/4', 'a/4', 'g/4', 'a/4'], ring: 5 },
-  { rhythm: 'qd 8~ q 8 8', pitches: ['e/4', 'g/4', 'a/4', 'g/4'], ring: 5 },
-  { rhythm: 'q q q q | h q~ 8 8', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'a/4', 'g/4'], ring: 8 },
+  { rhythm: 'q qd 8 8 8~ | w', pitches: ['g/4', 'b/4', 'a/4', 'g/4', 'a/4'], ring: 5 },
+  { rhythm: 'qd 8~ q 8 8~ | w', pitches: ['e/4', 'g/4', 'a/4', 'g/4'], ring: 5 },
+  { rhythm: 'q~ 8 8 qd 8~ | w', pitches: ['e/4', 'f/4', 'g/4', 'a/4'], ring: 5 },
 ];
 
 /** "Choose the count": dotted values and ties, with rests, one or two measures; every line has an offbeat or a rest to read. */
@@ -100,15 +116,15 @@ export const DOT_HEAR_ITEMS: readonly HearItem[] = [
   { rhythms: ['qd 8 h', 'q 8 8 h', 'q q h', 'h~ 8 8 q'], pitch: 'g/4' },
   { rhythms: ['q 8 8 h', 'qd 8 h', 'q q h', '8 8 8 8 h'], pitch: 'b/4' },
   { rhythms: ['h~ 8 8 q', 'h 8 8 q', 'hd 8 8', 'h q q'], pitch: 'a/4' },
-  { rhythms: ['hd q', 'h q q', 'w', 'q h~ q'], pitch: 'e/4' },
+  { rhythms: ['hd q', 'h q q', 'w', 'q q~ h'], pitch: 'e/4' },
   { rhythms: ['8 8~ 8 8 h', '8 8 8 8 h', 'q 8 8 h', 'qd 8 h'], pitch: 'c/5' },
   { rhythms: ['q qd 8 q', 'q q 8 8 q', 'q h~ 8 8', 'q h q'], pitch: 'g/4' },
   { rhythms: ['h q~ 8 8', 'h q 8 8', 'h q q', 'hd 8 8'], pitch: 'b/4' },
   { rhythms: ['q 8 8 q 8 8', 'qd 8 qd 8', 'q q~ 8 8 q', 'qd 8 h'], pitch: 'a/4' },
-  { rhythms: ['h h', 'h~ h', 'hd q', 'h q q'], pitch: 'e/4' },
+  { rhythms: ['h h', 'w', 'hd q', 'h q q'], pitch: 'e/4' },
   { rhythms: ['h 8 8 q', 'h~ 8 8 q', 'hd 8 8', 'h q q'], pitch: 'g/4' },
   { rhythms: ['qd 8 q q', 'q 8 8 q q', 'q q q q', 'qd 8 h'], pitch: 'c/5' },
-  { rhythms: ['q h q', 'q q q q', 'q hd', 'qd 8 q q'], pitch: 'b/4' },
+  { rhythms: ['q h q', 'q q q q', 'q q~ h', 'qd 8 q q'], pitch: 'b/4' },
   { rhythms: ['8 8~ 8 8 q q', '8 8 8 8 q q', 'qd 8 q q', 'q 8 8 q q'], pitch: 'a/4' },
 ];
 
@@ -116,10 +132,10 @@ export const DOT_HEAR_ITEMS: readonly HearItem[] = [
 const tiedOn = (placed: PlacedEvent[], p: PlacedEvent) => p.flat > 0 && !isRest(placed[p.flat - 1].event) && !!(placed[p.flat - 1].event as NoteEvent).tie;
 const undotted = (p: PlacedEvent) => (p.event.dot ? (p.lengthTicks * 2) / 3 : p.lengthTicks);
 export const dotMisreadings: Record<string, (earlier: PlacedEvent[], placed: PlacedEvent[]) => number> = {
-  'every value as one beat': earlier => earlier.length * Q,
   'dots ignored': earlier => earlier.reduce((sum, p) => sum + undotted(p), 0),
-  'a dot as a whole beat': earlier => earlier.reduce((sum, p) => sum + (p.event.dot ? undotted(p) + Q : p.lengthTicks), 0),
   'tied notes skipped': (earlier, placed) => earlier.reduce((sum, p) => sum + (tiedOn(placed, p) ? 0 : p.lengthTicks), 0),
+  'a dot as a whole beat': earlier => earlier.reduce((sum, p) => sum + (p.event.dot ? undotted(p) + Q : p.lengthTicks), 0),
+  'every value as one beat': earlier => earlier.length * Q,
 };
 
 /** Misreadings of a measure with dots, for count choices. */

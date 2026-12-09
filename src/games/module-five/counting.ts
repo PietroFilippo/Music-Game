@@ -64,11 +64,12 @@ export function positionChoices(startTicks: number, language: Language): Choice[
 
 /**
  * The windows of four positions for a bank of onset questions (`answers` in
- * ticks), as the tick each starts at. Each holds its answer, which goes in the
- * slot used least so far, so the slot never gives the answer; among windows
- * that do so, the one holding the most of that question's `misreadings`. The
- * questions with fewest windows to choose from (an answer near the start or
- * end of the measure) are placed first.
+ * ticks), as the tick each starts at. Each holds its answer and as many of
+ * that question's `misreadings` as fit, the first ones (the commonest) first,
+ * so a learner who misreads finds their answer among the buttons; among
+ * windows that show the same, the answer goes in the slot used least so far.
+ * The questions with fewest windows to choose from (an answer near the start
+ * or end of the measure) are placed first.
  */
 export function assignWindows(answers: number[], misreadings: number[][]): number[] {
   const used = [0, 0, 0, 0];
@@ -77,8 +78,16 @@ export function assignWindows(answers: number[], misreadings: number[][]): numbe
   const chosen: number[] = [];
   for (const i of order) {
     const a = answers[i];
-    const inside = (s: number) => new Set(misreadings[i].filter(m => m !== a && m >= s && m <= s + 3 * HALF)).size;
-    const best = [...starts[i]].sort((x, y) => used[(a - x) / HALF] - used[(a - y) / HALF] || inside(y) - inside(x) || x - y)[0];
+    // The misreadings shown, the first ones (the commonest) weighing most; each counted once.
+    const inside = (s: number) => {
+      const seen = new Set<number>();
+      return misreadings[i].reduce((score, m, k) => {
+        if (m === a || m < s || m > s + 3 * HALF || seen.has(m)) return score;
+        seen.add(m);
+        return score + 2 ** (misreadings[i].length - k);
+      }, 0);
+    };
+    const best = [...starts[i]].sort((x, y) => inside(y) - inside(x) || used[(a - x) / HALF] - used[(a - y) / HALF] || x - y)[0];
     used[(a - best) / HALF]++;
     chosen[i] = best;
   }
@@ -189,7 +198,8 @@ export function walkLine(line: RhythmLine, language: Language, capital = true): 
   }
   const measures = parts.map(items => items.join('; '));
   if (measures.length === 1) return `${capital ? capitalize(measures[0]) : measures[0]}.`;
-  return `${measures.map((text, m) => `${pt ? 'Compasso' : 'Measure'} ${m + 1}: ${text}`).join('. ')}.`;
+  // A measure held through by a tie from the one before starts nothing: it is left out.
+  return `${measures.map((text, m) => (text ? `${pt ? 'Compasso' : 'Measure'} ${m + 1}: ${text}` : '')).filter(Boolean).join('. ')}.`;
 }
 
 // Drawings ---------------------------------------------------------------------

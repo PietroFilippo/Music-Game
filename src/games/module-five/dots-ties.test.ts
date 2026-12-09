@@ -90,6 +90,23 @@ describe('dots and ties: every line', () => {
     // A tie always lands on a beat, so no count line has to write a held "&".
     const rhythms = [...PICK_LINES, ...START_LINES, ...DOT_COUNT_LINES].map(l => l.rhythm).concat(DOT_HEAR_ITEMS.flatMap(i => i.rhythms));
     for (const rhythm of rhythms) for (const t of tokens(rhythm).filter(t => t.tiedOn)) expect(Number.isInteger(t.onset), rhythm).toBe(true);
+    // Only ties a chart would write: over the barline; across the middle of the measure from after beat 1; from an
+    // offbeat into the beat; for a length no single value has (2½, 3½ beats); or a quarter tied to an eighth on a beat,
+    // the dotted quarter's long form. Never two halves for a whole note, or two quarters for a half.
+    const lengths = new Set([4, 3, 2, 1.5, 1, 0.5]);
+    for (const rhythm of rhythms) {
+      const ts = tokens(rhythm);
+      ts.forEach((t, i) => {
+        if (!t.tie) return;
+        const next = ts[i + 1];
+        const overBarline = next.measure !== t.measure;
+        const acrossMiddle = next.onset === 2 && t.onset > 0;
+        const syncopation = !Number.isInteger(t.onset) && Number.isInteger(next.onset);
+        const noSingleValue = !lengths.has(t.beats + next.beats);
+        const dottedQuarterLongForm = t.value === 'q' && !t.dot && next.value === '8' && Number.isInteger(t.onset);
+        expect(overBarline || acrossMiddle || syncopation || noSingleValue || dottedQuarterLongForm, `${rhythm}: tie ${i + 1}`).toBe(true);
+      });
+    }
     // Ties inside the measure and over the barline both appear.
     expect(PICK_LINES.some(l => tokens(l.rhythm).some(t => t.tiedOn && t.onset === 0 && t.measure > 0))).toBe(true);
     expect(PICK_LINES.some(l => tokens(l.rhythm).some(t => t.tiedOn && t.onset > 0))).toBe(true);
@@ -160,10 +177,10 @@ describe('dots and ties: how many times you pick', () => {
     }
     expect(new Set(questions.map(ties))).toEqual(new Set([0, 1, 2, 3]));
     // A tied note is walked as one sound, with how long it lasts.
-    expect(questions.find(q => q.id === 'picks-8.8~.8.8.q.q')!.explanation)
-      .toContain('Eighth note on 1; eighth note tied to an eighth note, on the “&” of 1 (1 beat); eighth note on the “&” of 2; quarter note on 3; quarter note on 4.');
-    expect(createQuestionPool('ponto-ligadura', 'pt', 'letter').find(q => q.id === 'picks-hd.q~_q~.q.h')!.explanation)
-      .toContain('Compasso 1: mínima pontuada no 1 (3 tempos); semínima ligada a uma semínima ligada a uma semínima, no 4 (3 tempos, atravessando a barra). Compasso 2: mínima no 3 (2 tempos).');
+    expect(questions.find(q => q.id === 'picks-8.8~.8.8.h')!.explanation)
+      .toContain('Eighth note on 1; eighth note tied to an eighth note, on the “&” of 1 (1 beat); eighth note on the “&” of 2; half note on 3 (2 beats).');
+    expect(createQuestionPool('ponto-ligadura', 'pt', 'letter').find(q => q.id === 'picks-hd.q~_w')!.explanation)
+      .toContain('Compasso 1: mínima pontuada no 1 (3 tempos); semínima ligada a uma semibreve, no 4 (5 tempos, atravessando a barra). 3 notas escritas − 1 ligadura = 2 palhetadas.');
   });
 
   it('cannot be answered by counting noteheads, taking one away, or from where the answer sits', () => {
@@ -177,6 +194,11 @@ describe('dots and ties: how many times you pick', () => {
     for (const [name, rule] of rules) {
       expect(questions.filter(q => String(rule(q)) === choiceOf(q).correct).length / questions.length, name).toBeLessThanOrEqual(0.4);
     }
+    // Counting changes of note: most lines repeat a note without a tie, so only the curves tell.
+    const changes = (q: FretboardQuestion) => rhythmVisual(choiceOf(q).visual).line.measures.flat()
+      .filter(e => !e.rest).map(e => soundingMidi((e as { position: { string: number; fret: number } }).position))
+      .filter((midi, i, all) => i === 0 || midi !== all[i - 1]).length;
+    expect(questions.filter(q => String(changes(q)) === choiceOf(q).correct).length / questions.length, 'changes of note').toBeLessThanOrEqual(0.4);
     for (const slot of [0, 1, 2, 3]) {
       expect(success(questions, (label, labels) => (labels.indexOf(label) === slot ? 1 : 0)), `choice ${slot + 1}`).toBeLessThanOrEqual(0.4);
     }
@@ -196,10 +218,11 @@ describe('dots and ties: on which count the ringed note starts', () => {
       expect(ts[ring].rest || ts[ring].tiedOn, q.id).toBe(false);
       expect(labelOf(q, choiceOf(q).correct), q.id).toBe(positionOf(ts[ring].onset));
       const earlier = ts.filter((t, i) => i < ring && t.measure === ts[ring].measure);
-      expect(earlier.some(t => t.dot || t.tie), q.id).toBe(true);
+      // A dot or a tie before it, or a note tied over the barline into its measure.
+      expect(earlier.some(t => t.dot || t.tie || t.tiedOn), q.id).toBe(true);
       expect(rhythmVisual(choiceOf(q).visual).highlight).toBe(ring);
     }
-    expect(tally(questions.map(q => labelOf(q, choiceOf(q).correct)))).toEqual({ '2 &': 3, 3: 2, '3 &': 3, 4: 4, '4 &': 4 });
+    expect(tally(questions.map(q => labelOf(q, choiceOf(q).correct)))).toEqual({ '1 &': 2, 2: 2, '2 &': 3, 3: 3, '3 &': 3, 4: 3, '4 &': 3 });
   });
 
   it('cannot be answered by misreading the dots and ties before the ring, nor from the choices’ order', () => {
@@ -221,6 +244,22 @@ describe('dots and ties: on which count the ringed note starts', () => {
     }
     for (const slot of [0, 1, 2, 3]) {
       expect(success(questions, (label, labels) => (labels.indexOf(label) === slot ? 1 : 0)), `choice ${slot + 1}`).toBeLessThanOrEqual(0.4);
+    }
+    // Counting back from the next barline instead avoids the dots and ties before the ring: it works without reading a dot
+    // or a tie only where nothing from the ring to the barline is dotted or tied on.
+    const after = (q: FretboardQuestion) => {
+      const ts = tokens(rhythmOf(q));
+      const ring = Number(q.id.split('-').pop()) - 1;
+      return ts.filter((t, i) => i >= ring && t.measure === ts[ring].measure);
+    };
+    const plainAfter = questions.filter(q => !after(q).some(t => t.dot || t.tiedOn));
+    expect(plainAfter.length / questions.length, 'counted back over plain values').toBeLessThanOrEqual(0.4);
+    // A learner who reads a dot as nothing, or skips a tied note, finds that answer among the buttons when it is in the measure.
+    for (const q of questions) {
+      for (const [name, beats] of misreadings.filter(([name]) => name === 'dots ignored' || name === 'tied notes skipped')) {
+        const at = before(q).reduce((sum, t) => sum + beats(t), 0);
+        if (at < 4) expect(choiceOf(q).choices.map(c => c.label), `${q.id}: ${name}`).toContain(positionOf(at));
+      }
     }
     const ts = (q: FretboardQuestion) => tokens(rhythmOf(q));
     const ring = (q: FretboardQuestion) => Number(q.id.split('-').pop()) - 1;
