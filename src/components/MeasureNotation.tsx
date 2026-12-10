@@ -13,7 +13,7 @@ import {
 import {
   CLEF_ROOM, contentWidth, drawHalo, drawLoco, drawOttava, drawStrings, fitDrawing, hideTabLines, INK, inkNote, lineLayout,
   openLineWidth, READOUT_FONT, SIGNATURE_ROOM, STAFF_AND_TAB_HEIGHT, STAFF_ONLY_HEIGHT, startDrawing, STRING_NAMES_WIDTH, styleStave, TAB_FONT,
-  TIED_IN_ROOM, valuesRoom, type DrawingContext, type LineLayout,
+  TIED_IN_ROOM, measureRooms, type DrawingContext, type LineLayout,
 } from './notation';
 import { useStringNames } from './useStringNames';
 import { usePaletteVersion } from '../theme/useTheme';
@@ -61,9 +61,10 @@ interface LineProps {
   /** False draws a dashed box with a question mark in place of the time signature: the meter is the question. */
   signature?: boolean;
   /**
-   * How a line on one system shares its width among its measures: by their natural widths (the default), or by
-   * their values as a line without bar lines spaces them, so a line drawn at an open line's width keeps its
-   * notes about where the open line had them and a busy measure does not crowd its counts.
+   * How a line on one system shares its width among its measures: by their natural widths (the default), or as a
+   * line without bar lines spaces them (by their values and their counts, see measureRooms), so a line drawn at an
+   * open line's width keeps its notes about where the open line had them and neither a busy measure nor a long
+   * held note crowds its counts.
    */
   spacing?: 'measures' | 'values';
   notes?: never;
@@ -397,7 +398,8 @@ function LineNotation({
 
     systems.forEach(({ measures, staffY, tabY }) => {
       // Share the line's width among its measures in proportion to their natural widths, or to their values.
-      const natural = measures.map(m => (spacing === 'values' ? valuesRoom(data.measures[m]) : contentWidth(data.measures[m], !!data.pickup && m === 0)));
+      const rooms = spacing === 'values' ? measureRooms(data) : [];
+      const natural = measures.map(m => (spacing === 'values' ? rooms[m] : contentWidth(data.measures[m], !!data.pickup && m === 0)));
       const opensTied = measures[0] > 0 && tiedFromBefore(placed.find(p => p.measure === measures[0])!.flat);
       const header = CLEF_ROOM + (measures[0] === 0 ? SIGNATURE_ROOM : 0);
       const room = width - left - 10 - header;

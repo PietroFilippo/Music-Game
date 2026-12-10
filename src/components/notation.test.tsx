@@ -594,7 +594,7 @@ describe('barrings drawn in answer buttons', () => {
 });
 
 describe('a line drawn at an open line’s width', () => {
-  it('shares the width by the values when asked, so a busy measure keeps room for its counts', () => {
+  it('shares the width by the values and counts when asked, so a busy measure keeps room for its counts', () => {
     const line = rhythm('3/4', 'hd | q 8 8 q | q qr q | hd', B(8));
     const widths = (spacing?: 'values') => {
       const c = render(<MeasureNotation line={line} label="line" tab={false} counts width={560} spacing={spacing} />).container;
@@ -606,7 +606,7 @@ describe('a line drawn at an open line’s width', () => {
     };
     // The busy second measure against the last, a dotted half (the first also holds the clef and signature).
     const spaced = widths('values');
-    expect(spaced[1]).toBeGreaterThan(2 * spaced[3]);
+    expect(spaced[1]).toBeGreaterThan(1.5 * spaced[3]);
     // By default the measures keep their natural widths, as every other line in the app does.
     const plain = widths();
     expect(Math.abs(plain[1] - plain[3])).toBeLessThan(5);

@@ -1,7 +1,7 @@
 import { Accidental, Formatter, Renderer, Stave, StaveNote, TabStave, Voice } from 'vexflow/bravura';
 import { writtenVexKey } from '../music/guitar';
 import { staffStep } from '../music/staff-place';
-import { eventTicks, isRest, TICKS_PER_QUARTER, type Measure, type RhythmLine } from '../music/timing';
+import { countMarks, eventTicks, isRest, TICKS_PER_QUARTER, type Measure, type RhythmLine } from '../music/timing';
 
 // Notation is drawn in the app's own colours instead of on a paper card
 // (docs/design/REDESIGN.md, section 10): lines a step quieter than the
@@ -236,12 +236,22 @@ export function contentWidth(measure: Measure, pickup: boolean) {
  * goes), so it is kept short.
  */
 export function openLineWidth(line: RhythmLine) {
-  return Math.round(10 + CLEF_ROOM + SIGNATURE_ROOM + 8 + line.measures.reduce((sum, m) => sum + valuesRoom(m), 0) + 30);
+  return Math.round(10 + CLEF_ROOM + SIGNATURE_ROOM + 8 + measureRooms(line).reduce((sum, room) => sum + room, 0) + 30);
 }
 
 /** The room a measure's values take in a line without bar lines: each by its length, as a printed line spaces them. */
 export function valuesRoom(measure: Measure) {
   return measure.reduce((sum, e) => sum + 30 + 12 * Math.min(4, eventTicks(e) / TICKS_PER_QUARTER), 0);
+}
+
+/**
+ * The room each measure of an open line takes: what its values need, or what the counts drawn under it in the
+ * feedback need (a count about every 24 units), whichever is more. The line drawn again with its bar lines and
+ * counts shares its width the same way, so a busy measure and a long held note both keep their counts apart.
+ */
+export function measureRooms(line: RhythmLine): number[] {
+  const marks = countMarks(line, 'en');
+  return line.measures.map((measure, m) => Math.max(valuesRoom(measure), 24 * marks.filter(k => k.measure === m).length + 16));
 }
 
 /** One line of a drawing: its measures, where it sits, and where its staff, tab and counts go. */
