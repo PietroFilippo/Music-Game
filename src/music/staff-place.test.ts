@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LANGUAGES } from '../types';
 import { spell } from './notes';
-import { describeFigure, describeRingedNote, describeStaffNote, placeWithAccidental, staffPlace, staffStep } from './staff-place';
+import { describeFigure, describeLine, describeRingedNote, describeStaffNote, placeWithAccidental, staffPlace, staffStep } from './staff-place';
+import { buildLine } from './timing';
 
 // Every written note from E3 to E6, natural or spelled with a sharp and with a flat.
 const KEYS = [...new Set(Array.from({ length: 88 - 52 + 1 }, (_, i) => 52 + i).flatMap(midi =>
@@ -70,6 +71,28 @@ describe('staff descriptions for screen readers', () => {
     expect(describeStaffNote('e/4', 'pt', { clef: 'treble8' })).toBe('Pauta na clave de sol oitavada, com um 8 embaixo: uma nota na 1ª linha, contando de baixo.');
     expect(describeStaffNote('d/5', 'pt', { ottava: true })).toBe('Pauta na clave de sol: uma nota na 4ª linha, contando de baixo, sob um colchete de 8va.');
     expect(describeRingedNote('f#/4', 1, 'en')).toBe('note 2 is ringed, in the 1st space from the bottom, with a sharp');
+  });
+
+  it('describes a line without its meter or its bar lines when they are the question, and says where each beam groups', () => {
+    const sixEight = buildLine('6/8', '8 8 8 qd | q 8 8 8 8', Array<string>(9).fill('g/4'));
+    const beamed = 'a filled notehead with a stem joined to a neighboring note by a beam';
+    expect(describeLine(sixEight, 'en')).toBe(`Staff alone, in 6/8, 2 measures. Measure 1: 1) ${beamed}; 2) ${beamed}; 3) ${beamed}; `
+      + '4) a filled notehead with a stem, with a dot after it. Measure 2: 5) a filled notehead with a stem; '
+      + `6) a filled notehead with a stem and a flag; 7) ${beamed}; 8) ${beamed}; 9) ${beamed}.`);
+    const hidden = describeLine(sixEight, 'en', { meter: false, groups: true });
+    expect(hidden).toMatch(/^Staff alone, with a box and a question mark where the time signature goes, 2 measures\. Measure 1: 1\) a filled notehead with a stem, the first of three notes joined by a beam; 2\) [^;]*the second of three/);
+    expect(hidden).toContain('6) a filled notehead with a stem and a flag; 7) a filled notehead with a stem, the first of three notes joined by a beam;');
+    expect(hidden).not.toMatch(/6\/8/);
+    expect(describeLine(sixEight, 'pt', { meter: false, groups: true }))
+      .toContain('Pauta sem tablatura, com um quadro e um ponto de interrogação no lugar da fórmula de compasso, 2 compassos. Compasso 1: 1) cabeça cheia, com haste, a primeira de três notas unidas por uma barra de ligação;');
+    const threeFour = buildLine('3/4', 'q 8 8 q | h q', Array<string>(6).fill('g/4'));
+    expect(describeLine(threeFour, 'en', { meter: false, groups: true }))
+      .toContain('2) a filled notehead with a stem, the first of two notes joined by a beam; 3) a filled notehead with a stem, the second of two notes');
+    const open = describeLine(threeFour, 'en', { bars: false });
+    expect(open).toBe(`Staff alone, in 3/4, with no bar lines before the final one: 1) a filled notehead with a stem; 2) ${beamed}; 3) ${beamed}; `
+      + '4) a filled notehead with a stem; 5) a hollow notehead with a stem; 6) a filled notehead with a stem.');
+    expect(describeLine(threeFour, 'pt', { bars: false })).toMatch(/^Pauta sem tablatura, em 3\/4, sem barras de compasso antes da barra final: 1\) /);
+    expect(open).not.toMatch(/[Mm]easure/);
   });
 
   it('tells double accidentals apart from naturals, as the staff draws them', () => {

@@ -113,6 +113,7 @@ describe('module 5 question banks', () => {
       pausas: [24, 14, 24, 16],
       colcheias: [21, 16, 14],
       'ponto-ligadura': [19, 19, 15, 13],
+      'formulas-compasso': [16, 21, 15],
       'notas-agudas': [6, 8, 5, 6],
     });
   });

@@ -35,8 +35,15 @@ export type QuestionVisual =
    * Measures with rests, dots and ties in any meter. `highlight`: a note or rest to ring, by its place in the
    * line. `placeholder`: an event drawn as a box to work out. `counts`: the counts under the staff;
    * `countRoom` keeps their room empty, so the feedback's drawing with counts replaces it in place.
+   * `barLines: false` draws every value on one staff with no bar lines before the final one (where they go is
+   * the question); `signature: false` draws a box with a question mark in place of the time signature.
+   * `openWidth`: in the two-pane stage, the width of the same line drawn without bar lines, so the line drawn
+   * again with its bar lines and counts replaces that open line in place.
    */
-  | { kind: 'rhythm'; line: RhythmLine; label: string; highlight?: number; placeholder?: number; tab?: boolean; counts?: boolean; countRoom?: boolean }
+  | {
+    kind: 'rhythm'; line: RhythmLine; label: string; highlight?: number; placeholder?: number; tab?: boolean; counts?: boolean;
+    countRoom?: boolean; barLines?: boolean; signature?: boolean; openWidth?: boolean;
+  }
   /**
    * A rhythm to hear before answering: a Listen button in the question area that counts in and plays it.
    * `label` says what is heard (the meter and length), never the rhythm itself.
@@ -56,6 +63,19 @@ export interface Choice {
   spoken?: string;
   /** A rhythm drawn in the button in place of the label (staff only, no clef): the picture is the choice. */
   notation?: RhythmLine;
+  /** With `notation`, the bar lines to draw over its values instead of its own: a barring to choose. */
+  bars?: ChoiceBars;
+  /** For a wrong choice: the misreading that leads to it, shown in the feedback when it is picked. */
+  why?: string;
+}
+
+/**
+ * Bar lines drawn over a line's values, in ticks from its start (`at`). `slots` holds every place where any
+ * choice of the question draws one, so the four drawings keep their values at the same places.
+ */
+export interface ChoiceBars {
+  at: number[];
+  slots: number[];
 }
 
 export type QuestionAnswer =

@@ -7,12 +7,13 @@ import { highNoteQuestions } from './high-notes';
 import { lowNoteQuestions } from './low-notes';
 import { dotTieQuestions } from './dots-ties';
 import { countingSubject, eighthQuestions } from './eighths';
+import { meterQuestions, meterSubject } from './meters';
 import { restQuestions, restSubject } from './rests';
 
 export { NECK_FRETS } from '../fretboard/model';
 
-/** Module 5's built topics, in course order; later phases insert topics 6–8 before notas-agudas. */
-export const MODULE_FIVE_IDS = ['notas-graves', 'primeira-posicao', 'pausas', 'colcheias', 'ponto-ligadura', 'notas-agudas'] as const;
+/** Module 5's built topics, in course order; phase 3 inserts topics 7 and 8 before notas-agudas. */
+export const MODULE_FIVE_IDS = ['notas-graves', 'primeira-posicao', 'pausas', 'colcheias', 'ponto-ligadura', 'formulas-compasso', 'notas-agudas'] as const;
 export type ModuleFiveId = typeof MODULE_FIVE_IDS[number];
 
 // Question groups, one per question type.
@@ -24,6 +25,7 @@ export function createQuestionGroups(id: ModuleFiveId, language: Language, notat
     case 'pausas': return restQuestions(copy);
     case 'colcheias': return eighthQuestions(copy);
     case 'ponto-ligadura': return dotTieQuestions(copy);
+    case 'formulas-compasso': return meterQuestions(copy);
     case 'notas-agudas': return highNoteQuestions(copy);
   }
 }
@@ -51,6 +53,7 @@ export function questionSubject(questionId: string): string {
 export function createQuestionDeck(id: ModuleFiveId, language: Language, notation: Notation): FretboardQuestion[] {
   const subject = id === 'primeira-posicao' ? (q: FretboardQuestion) => questionSubject(q.id)
     : id === 'pausas' ? (q: FretboardQuestion) => restSubject(q.id)
-      : id === 'colcheias' || id === 'ponto-ligadura' ? (q: FretboardQuestion) => countingSubject(q.id) : undefined;
+      : id === 'colcheias' || id === 'ponto-ligadura' ? (q: FretboardQuestion) => countingSubject(q.id)
+        : id === 'formulas-compasso' ? (q: FretboardQuestion) => meterSubject(q.id) : undefined;
   return balancedDeck(createQuestionGroups(id, language, notation), ROUNDS, subject);
 }

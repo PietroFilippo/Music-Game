@@ -523,3 +523,92 @@ describe('a slur in a line', () => {
     expect(slurred.querySelectorAll('.vf-stavetie')).toHaveLength(0);
   });
 });
+
+describe('a line drawn without its bar lines, or without its time signature', () => {
+  it('draws every value on one staff with its clef and signature and only the final bar line, beamed by its own beats', () => {
+    const line = rhythm('3/4', 'q | q 8 8 q | h qr', B(6));
+    line.pickup = true;
+    const c = render(<MeasureNotation line={line} label="open" barLines={false} />).container;
+    expect(c.querySelectorAll('.vf-stave')).toHaveLength(1);
+    expect(c.querySelectorAll('.vf-clef')).toHaveLength(1);
+    expect(c.querySelectorAll('.vf-timesignature')).toHaveLength(1);
+    expect(c.querySelectorAll('.vf-barnote')).toHaveLength(0);
+    expect(c.querySelectorAll('.vf-stavenote')).toHaveLength(7);
+    // The pair on beat 2 of measure 2 shares one beam; nothing else is beamed.
+    expect(c.querySelectorAll('.vf-beam')).toHaveLength(1);
+    expect(c.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('open');
+    // It never wraps, however narrow the room: a break would show where a bar line goes.
+    phone(true);
+    expect(render(<MeasureNotation line={line} label="open" barLines={false} />).container.querySelectorAll('.vf-stave')).toHaveLength(1);
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
+  it('beams a 6/8 pickup by where it falls, and keeps three eighths of a beat together', () => {
+    const line = rhythm('6/8', '8 8 | 8 8 8 qd', B(6));
+    line.pickup = true;
+    const c = render(<MeasureNotation line={line} label="open" barLines={false} />).container;
+    expect(c.querySelectorAll('.vf-beam')).toHaveLength(2);
+  });
+
+  it('puts a dashed box with a question mark where the time signature goes', () => {
+    const line = rhythm('6/8', '8 8 8 qd | q 8 qd', B(7));
+    const hidden = drawLine(line, { signature: false } as LineOptions);
+    expect(hidden.querySelectorAll('.vf-timesignature')).toHaveLength(0);
+    expect(texts(hidden)).toContain('?');
+    const shown = drawLine(line);
+    expect(shown.querySelectorAll('.vf-timesignature')).toHaveLength(1);
+    expect(texts(shown)).not.toContain('?');
+    // The box takes about the signature's room: the first note starts in about the same place.
+    const firstX = (c: HTMLElement) => Math.min(...xsOf(c.querySelector('.vf-stavenote')!));
+    expect(Math.abs(firstX(hidden) - firstX(shown))).toBeLessThan(12);
+  });
+});
+
+describe('barrings drawn in answer buttons', () => {
+  const line = rhythm('3/4', 'h q | q 8 8 q | qr q q | hd', B(9));
+  const Q = 48;
+  const slots = [3 * Q, 4 * Q, 6 * Q, 8 * Q, 9 * Q];
+  const draw = (at: number[]) => render(<RhythmChoice line={line} bars={{ at, slots }} />).container;
+  const visibleBars = (c: HTMLElement) => [...c.querySelectorAll('.vf-barnote')].filter(b => b.getAttribute('fill') !== 'transparent'
+    && !b.querySelector('[fill="transparent"]')).length;
+
+  it('draws the same values with bar lines only where the barring puts them', () => {
+    const right = draw([3 * Q, 6 * Q, 9 * Q]);
+    const wrong = draw([4 * Q, 8 * Q]);
+    expect(right.querySelectorAll('.vf-barnote')).toHaveLength(slots.length);
+    expect(visibleBars(right)).toBe(3);
+    expect(visibleBars(wrong)).toBe(2);
+    expect(right.querySelectorAll('.vf-clef, .vf-timesignature')).toHaveLength(0);
+    // Every value at the same place in both, so the eye compares bar lines only.
+    const noteXs = (c: HTMLElement) => [...c.querySelectorAll('.vf-stavenote')].map(n => Math.min(...xsOf(n)).toFixed(1));
+    expect(noteXs(right)).toEqual(noteXs(wrong));
+    expect(svgOf(right).getAttribute('viewBox')).toBe(svgOf(wrong).getAttribute('viewBox'));
+    expect(right.querySelectorAll('.vf-beam')).toHaveLength(1);
+  });
+
+  it('draws a line of several measures with its own bar lines when no barring is given', () => {
+    const c = render(<RhythmChoice line={line} />).container;
+    expect(c.querySelectorAll('.vf-barnote')).toHaveLength(3);
+    expect(visibleBars(c)).toBe(3);
+  });
+});
+
+describe('a line drawn at an open line’s width', () => {
+  it('shares the width by the values and counts when asked, so a busy measure keeps room for its counts', () => {
+    const line = rhythm('3/4', 'hd | q 8 8 q | q qr q | hd', B(8));
+    const widths = (spacing?: 'values') => {
+      const c = render(<MeasureNotation line={line} label="line" tab={false} counts width={560} spacing={spacing} />).container;
+      // Each measure's stave: its five lines run from its left edge to its right.
+      return [...c.querySelectorAll('.vf-stave')].map(stave => {
+        const xs = xsOf(stave);
+        return Math.max(...xs) - Math.min(...xs);
+      });
+    };
+    // The busy second measure against the last, a dotted half (the first also holds the clef and signature).
+    const spaced = widths('values');
+    expect(spaced[1]).toBeGreaterThan(1.5 * spaced[3]);
+    // By default the measures keep their natural widths, as every other line in the app does.
+    const plain = widths();
+    expect(Math.abs(plain[1] - plain[3])).toBeLessThan(5);
+  });
+});

@@ -1,7 +1,7 @@
 import { beatsText, valueName } from '../../music/rhythm';
 import { describeLine } from '../../music/staff-place';
 import {
-  buildLine, countLine, countSyllable, eventTicks, isRest, lineSound, METERS, placeEvents, proseCounts, spokenCounts, TICKS_PER_QUARTER,
+  beamGroups, buildLine, countLine, countSyllable, eventTicks, isRest, lineSound, METERS, placeEvents, proseCounts, spokenCounts, TICKS_PER_QUARTER,
   toQuarters, type Duration, type NoteEvent, type PlacedEvent, type RhythmEvent, type RhythmLine,
 } from '../../music/timing';
 import type { Language } from '../../types';
@@ -123,41 +123,52 @@ export function assignNumberWindows(answers: number[], misreadings: number[][], 
 
 const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
 const tiedFrom = (placed: PlacedEvent[], i: number) => i > 0 && !isRest(placed[i - 1].event) && !!(placed[i - 1].event as NoteEvent).tie;
-const isEighthNote = (e: RhythmEvent) => !isRest(e) && e.duration === '8' && !e.dot;
+
+const ORDINALS = { pt: ['primeira', 'segunda', 'terceira', 'quarta'], en: ['first', 'second', 'third', 'fourth'] };
+const NUMBERS = { pt: ['', '', 'duas', 'três', 'quatro'], en: ['', '', 'two', 'three', 'four'] };
 
 /**
  * A rhythm in words, value by value, for a drawn choice's name: "Semínima,
  * duas colcheias unidas por barra, mínima"; "Quarter note, two beamed eighth
  * notes, half note". Every written value is named once, in order: eighths
- * beamed in one beat together, a tie on the value it starts from ("half note
- * tied to the next note"; in a beamed pair "the second tied to the next
- * note", or "the first tied to the second"), and "bar line" between measures.
+ * under one beam together ("three beamed eighth notes" in a beat of 6/8), a
+ * tie on the value it starts from ("half note tied to the next note"; in a
+ * beamed group "the second tied to the next note", or "the first tied to the
+ * second"), and "bar line" between measures. `bars` says the bar lines at
+ * other places instead (ticks from the line's start), for a barring drawn
+ * over the same values; the beams stay those of the line's own measures, and
+ * are named in full in Portuguese ("barra de ligação") beside "barra de compasso".
  * Where a part needs a comma of its own, parts are separated by semicolons.
  */
-export function rhythmInWords(line: RhythmLine, language: Language): string {
+export function rhythmInWords(line: RhythmLine, language: Language, { bars }: { bars?: readonly number[] } = {}): string {
   const pt = language === 'pt';
   const placed = placeEvents(line);
-  const beat = METERS[line.meter].beat;
   const tied = (i: number) => !isRest(placed[i].event) && !!(placed[i].event as NoteEvent).tie && !!placed[i + 1];
   // Where a tie goes: the next note, after the bar line when it crosses one.
+  const barBefore = (i: number) => (bars ? bars.includes(placed[i].startTicks) : placed[i].measure !== placed[i - 1].measure);
+  // Where a tie goes: the next note, after the bar line when it crosses one (the bar lines drawn, in a barring).
   const toNext = (i: number) => {
-    const over = placed[i + 1].measure !== placed[i].measure;
+    const over = barBefore(i + 1);
     return pt ? `ligada à nota seguinte${over ? ', depois da barra' : ''}` : `tied to the next note${over ? ', over the bar line' : ''}`;
   };
+  const beams = new Map(beamGroups(line).map(group => [group[0], group.length]));
   const parts: string[] = [];
   for (let i = 0; i < placed.length; i++) {
     const p = placed[i];
-    if (i > 0 && p.measure !== placed[i - 1].measure) parts.push(pt ? 'barra de compasso' : 'bar line');
-    // Eighth notes in one beat share a beam (an eighth rest breaks it): at most two in these meters' beats.
-    const pair = isEighthNote(p.event) && placed[i + 1] && isEighthNote(placed[i + 1].event) && placed[i + 1].measure === p.measure
-      && Math.floor(placed[i + 1].onsetTicks / beat) === Math.floor(p.onsetTicks / beat);
-    if (pair) {
-      const ties = [
-        tied(i) ? (pt ? 'a primeira ligada à segunda' : 'the first tied to the second') : '',
-        tied(i + 1) ? (pt ? `a segunda ${toNext(i + 1)}` : `the second ${toNext(i + 1)}`) : '',
-      ].filter(Boolean);
-      parts.push([pt ? 'duas colcheias unidas por barra' : 'two beamed eighth notes', ...ties].join(', '));
-      i++;
+    if (i > 0 && barBefore(i)) parts.push(pt ? 'barra de compasso' : 'bar line');
+    // Eighth notes in one beat share a beam (an eighth rest breaks it): two, or three in a beat of 6/8.
+    const size = beams.get(i);
+    if (size) {
+      const ord = ORDINALS[language];
+      const ties = Array.from({ length: size }, (_, k) => {
+        if (!tied(i + k)) return '';
+        if (k < size - 1) return pt ? `a ${ord[k]} ligada à ${ord[k + 1]}` : `the ${ord[k]} tied to the ${ord[k + 1]}`;
+        return pt ? `a ${ord[k]} ${toNext(i + k)}` : `the ${ord[k]} ${toNext(i + k)}`;
+      }).filter(Boolean);
+      // Beside the bar lines of a barring, a beam is named in full: "barra de ligação".
+      const group = pt ? `${NUMBERS.pt[size]} colcheias unidas por barra${bars ? ' de ligação' : ''}` : `${NUMBERS.en[size]} beamed eighth notes`;
+      parts.push([group, ...ties].join(', '));
+      i += size - 1;
       continue;
     }
     parts.push(tied(i) ? `${valueName(p.event, language)} ${toNext(i)}` : valueName(p.event, language));

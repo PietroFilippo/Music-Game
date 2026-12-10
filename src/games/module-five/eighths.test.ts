@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { soundingMidi } from '../../music/guitar';
-import { lineProblems, spokenCounts, type RhythmLine } from '../../music/timing';
+import { buildLine, lineProblems, parseRhythm, spokenCounts, type RhythmLine } from '../../music/timing';
 import type { FretboardQuestion, QuestionVisual } from '../fretboard/model';
 import { HALF, readingLine, rhythmInWords } from './counting';
 import { attacksIn, EIGHTH_COUNT_LINES, EIGHTH_HEAR_ITEMS, EIGHTH_RING_LINES, countingSubject, onePitchLine } from './eighths';
@@ -401,6 +401,24 @@ describe('counting eighths: listen and pick the notation', () => {
     expect(words('hd q~ | q h q', 'en')).toBe('Dotted half note; quarter note tied to the next note, over the bar line; bar line; quarter note; half note; quarter note');
     expect(words('hd q~ | q h q', 'pt')).toBe('Mínima pontuada; semínima ligada à nota seguinte, depois da barra; barra de compasso; semínima; mínima; semínima');
     expect(words('q h~ q', 'en')).toBe('Quarter note, half note tied to the next note, quarter note');
+  });
+
+  it('names three eighths under one beam in 6/8, and a barring drawn over the same values', () => {
+    const six = (rhythm: string) => buildLine('6/8', rhythm, Array<string>(parseRhythm(rhythm).flat().filter(t => !t.rest).length).fill('g/4'));
+    expect(rhythmInWords(six('8 8 8 qd'), 'en')).toBe('Three beamed eighth notes, dotted quarter note');
+    expect(rhythmInWords(six('8 8 8 qd'), 'pt')).toBe('Três colcheias unidas por barra, semínima pontuada');
+    expect(rhythmInWords(six('q 8 8 8 8 | qd qdr'), 'en'))
+      .toBe('Quarter note, eighth note, three beamed eighth notes, bar line, dotted quarter note, dotted quarter rest');
+    expect(rhythmInWords(six('8 8r 8 8 8 8'), 'en')).toBe('Eighth note, eighth rest, eighth note, three beamed eighth notes');
+    expect(rhythmInWords(buildLine('6/8', '8 8~ 8 qd', ['g/4', 'a/4', 'b/4']), 'en'))
+      .toBe('Three beamed eighth notes, the second tied to the third; dotted quarter note');
+    expect(rhythmInWords(buildLine('6/8', '8 8 8~ | qd qd', ['g/4', 'a/4', 'b/4', 'c/5']), 'pt'))
+      .toBe('Três colcheias unidas por barra, a terceira ligada à nota seguinte, depois da barra; barra de compasso; semínima pontuada; semínima pontuada');
+    // The same values with the bar lines at other places: the beams stay those of the line's own measures.
+    const threeFour = buildLine('3/4', 'q 8 8 q | h q', Array<string>(6).fill('g/4'));
+    expect(rhythmInWords(threeFour, 'en', { bars: [48 * 2] })).toBe('Quarter note, two beamed eighth notes, bar line, quarter note, half note, quarter note');
+    expect(rhythmInWords(threeFour, 'pt', { bars: [48 * 3, 48 * 5] }))
+      .toBe('Semínima, duas colcheias unidas por barra de ligação, semínima, barra de compasso, mínima, barra de compasso, semínima');
   });
 
   it('lets no feature of the drawings pick the right one', () => {
