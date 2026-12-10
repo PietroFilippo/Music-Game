@@ -662,7 +662,7 @@ function BarredChoice({ line, bars }: { line: RhythmLine; bars: { at: number[]; 
     fitDrawing(el, width, CHOICE_HEIGHT);
     el.querySelector('svg')?.style.setProperty('width', '100%');
   }, [content, barred, width, palette]);
-  return <div className="vex-stave vex-choice" ref={ref} />;
+  return <div className="vex-stave vex-choice vex-barring" ref={ref} />;
 }
 
 function MeasureChoice({ line }: { line: RhythmLine }) {

@@ -75,6 +75,8 @@ p.key-hint, span.key-hint { display: none; }
   --fg: currentColor; --staff-line: color-mix(in srgb, currentColor 45%, transparent);
 }
 .answer-drawing .vex-choice { width: 100%; max-width: 420px; }
+/* A barring is a whole line, wide and short: it takes the button's width, so its values stay legible. */
+.answer-drawing .vex-choice.vex-barring, .stage .answer-drawing .vex-choice.vex-barring { max-width: none; }
 .answer-drawing .vex-choice svg { width: 100%; max-width: none; height: auto; }
 .answers-col .answer-figure .answer-drawing { justify-content: flex-start; }
 /* On a right or wrong answer's colored button the staff lines keep 3 : 1 against it. */
