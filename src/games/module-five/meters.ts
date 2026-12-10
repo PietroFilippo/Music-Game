@@ -203,6 +203,44 @@ export function wrongBarrings(line: RhythmLine): WrongBarring[] {
   return out;
 }
 
+/** What a misreading does, in words, for a wrong barring's feedback. */
+function mistakeWords(mistake: BarMistake, language: Language): string {
+  const pt: Record<BarMistake, string> = {
+    'pickup-ignored': 'conta a partir da primeira nota, mas a linha começa com uma anacruse',
+    'cut-as-two-four': 'lê o C cortado como 2/4, duas semínimas por compasso',
+    'common-as-cut': 'toma o C pelo C cortado',
+    'bottom-as-count': 'lê o número de baixo como o número de tempos: compassos de 4 semínimas',
+    'one-each': 'conta cada figura como um tempo',
+    'dot-ignored': 'lê a figura pontuada sem o ponto',
+    'dot-as-beat': 'conta o ponto como um tempo inteiro',
+    'eighth-as-quarter': 'conta a colcheia como um tempo inteiro',
+    'rests-skipped': 'deixa as pausas fora da conta',
+    'from-the-end': 'conta de trás para frente',
+  };
+  const en: Record<BarMistake, string> = {
+    'pickup-ignored': 'counts from the first note, but the line starts with a pickup',
+    'cut-as-two-four': 'reads cut time as 2/4, two quarter notes a measure',
+    'common-as-cut': 'takes C for cut time',
+    'bottom-as-count': 'reads the bottom number as the beats: measures of 4 quarter notes',
+    'one-each': 'counts every note and rest as one beat',
+    'dot-ignored': 'reads a dotted value without its dot',
+    'dot-as-beat': 'counts the dot as a whole beat',
+    'eighth-as-quarter': 'counts an eighth as a whole beat',
+    'rests-skipped': 'leaves the rests out of the count',
+    'from-the-end': 'counts back from the end',
+  };
+  return (language === 'pt' ? pt : en)[mistake];
+}
+
+/** Why a wrong barring is wrong: "This barring counts back from the end and reads a dotted value without its dot." */
+export function barringWhy(mistakes: readonly BarMistake[], language: Language): string {
+  // Counting back from the end is how a line is barred; with it, the other misreading is the mistake.
+  const order = [...mistakes].sort((a, b) => (a === 'from-the-end' ? -1 : b === 'from-the-end' ? 1 : 0));
+  const words = order.map(m => mistakeWords(m, language));
+  const list = words.length < 2 ? words[0] : `${words.slice(0, -1).join(', ')} ${language === 'pt' ? 'e' : 'and'} ${words[words.length - 1]}`;
+  return language === 'pt' ? `A barra que você escolheu ${list}.` : `The barring you picked ${list}.`;
+}
+
 /** A barring question: a line written with its own bar lines; the choices are worked out from it. */
 export interface BarsItem {
   meter: Meter;
@@ -329,16 +367,20 @@ export interface MeterItem {
 }
 
 /**
- * What tells 6/8 from 3/4 in a line, each a convention of writing:
- * - in 6/8, three eighths under one beam, or two that cross a quarter
- *   note's middle; a dotted quarter or dotted quarter rest starting on count
- *   4 (in 3/4 it would hide beat 3); a dotted quarter rest anywhere (simple
- *   time takes none); a quarter starting on an even count (2 or 4, an "&"
- *   of 3/4, which would hide the next beat);
- * - in 3/4, two eighths beamed from a beat; a quarter starting on beat 2 (6/8
- *   would hide count 4 under it); a half note; a quarter rest (6/8 writes
- *   silence inside a beat in eighth rests).
- * Measures of other lengths are 2/4 or 4/4 by their length alone.
+ * What tells 6/8 from 3/4 in a line, each a convention of writing: a value
+ * is not written across the start of a beat unless it starts on a beat, and
+ * eighths are beamed by the beat.
+ * - in 6/8: three eighths under one beam, or two crossing the middle of a
+ *   quarter; a quarter on count 2 (inside the first beat of three); a quarter
+ *   or dotted quarter on count 4 (in 3/4 the "&" of 2: it would hide beat 3);
+ *   a dotted quarter rest (simple time takes no dotted rests);
+ * - in 3/4: two eighths beamed from a beat; a quarter on beat 2 or a dotted
+ *   quarter on beat 2 (in 6/8 count 3: it would hide count 4, the second
+ *   beat); a half note; a quarter rest (6/8 writes silence inside a beat in
+ *   eighth rests).
+ * A dotted quarter on 1 and a lone eighth after it read alike in both meters,
+ * so neither tells them apart on its own. Measures of other lengths are 2/4
+ * or 4/4 by their length alone.
  */
 export function meterCues(line: RhythmLine): { compound: string[]; simple: string[] } {
   const compound: string[] = [];
@@ -352,10 +394,13 @@ export function meterCues(line: RhythmLine): { compound: string[]; simple: strin
   }
   for (const p of placed) {
     const e = p.event;
+    const quarter = e.duration === 'q' && !isRest(e);
     if (e.duration === 'q' && e.dot && isRest(e)) compound.push('a dotted quarter rest');
-    else if (e.duration === 'q' && e.dot && p.onsetTicks === 3 * EIGHTH) compound.push('a dotted quarter on count 4');
-    else if (e.duration === 'q' && !e.dot && !isRest(e) && p.onsetTicks % Q !== 0) compound.push('a quarter on an even count');
-    else if (e.duration === 'q' && !e.dot && !isRest(e) && p.onsetTicks === Q) simple.push('a quarter on beat 2');
+    else if (quarter && e.dot && p.onsetTicks === 3 * EIGHTH) compound.push('a dotted quarter on count 4');
+    else if (quarter && e.dot && p.onsetTicks === Q) simple.push('a dotted quarter on beat 2');
+    else if (quarter && !e.dot && p.onsetTicks === EIGHTH) compound.push('a quarter on count 2');
+    else if (quarter && !e.dot && p.onsetTicks === 3 * EIGHTH) compound.push('a quarter on count 4');
+    else if (quarter && !e.dot && p.onsetTicks === Q) simple.push('a quarter on beat 2');
     else if (e.duration === 'h' && !e.dot) simple.push('a half note');
     else if (e.duration === 'q' && !e.dot && isRest(e)) simple.push('a quarter rest');
   }
@@ -368,30 +413,36 @@ export function meterCues(line: RhythmLine): { compound: string[]; simple: strin
  * 4/4; measures of three are 3/4 or 6/8, told apart by how the eighths are
  * beamed and where the longer values and rests fall (see meterCues). Most
  * lines are 3/4 or 6/8. A pickup is never the measure to go by: two pickups
- * would read as another meter (two beats of 3/4 as 2/4, three of 4/4 as
+ * would read as another meter (a beat of 3/4 as nothing, three of 4/4 as
  * 3/4). The lines are chosen so that neither their length, the number of
- * values in a measure, dots, eighths nor rests tell the meter.
+ * values in a measure, dots, eighths nor rests tell the meter. Among the
+ * three-beat lines, a dotted quarter (or dotted quarter rest) and an eighth
+ * standing alone, the surface of 6/8, appear in 3/4 too: in 6 of 8 lines of
+ * 3/4 and 4 of 7 of 6/8, so taking either for 6/8 is right 40 % of the time
+ * (and for 3/4, 60 %). What decides is the beaming and where the values
+ * fall (see meterCues).
  */
 export const METER_ITEMS: readonly MeterItem[] = [
-  { meter: '6/8', rhythm: 'q 8 q 8 | 8 8 8 q 8', pitches: ['e/4', 'f/4', 'g/4', 'e/4', 'a/4', 'g/4', 'f/4', 'e/4', 'd/4'] },
-  { meter: '6/8', rhythm: 'q 8 8 8 8 | q 8 8 8 8', pitches: ['c/5', 'b/4', 'a/4', 'g/4', 'f/4', 'e/4', 'f/4', 'g/4', 'a/4', 'b/4'] },
-  { meter: '6/8', rhythm: '8 q 8 8 8 | qd qd', pitches: ['g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'e/4', 'c/4'] },
-  { meter: '6/8', rhythm: 'qd q 8 | 8 8 8 qd | hd', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'e/4', 'g/4'] },
   { meter: '6/8', rhythm: 'q 8 q 8 | qd qd', pitches: ['c/4', 'd/4', 'e/4', 'c/4', 'g/4', 'c/4'] },
-  { meter: '6/8', rhythm: 'qd qd | qd qdr | hd', pitches: ['e/4', 'g/4', 'a/4', 'b/4'] },
+  { meter: '6/8', rhythm: 'qd q 8 | 8 8 8 qd | hd', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'e/4', 'g/4'] },
+  { meter: '6/8', rhythm: 'qd qdr | qd 8 q | hd', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'g/4'] },
+  { meter: '6/8', rhythm: '8 8 8 8 8 8 | hd', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'e/4', 'd/4', 'c/4'] },
+  { meter: '6/8', rhythm: 'hd | 8r 8 8 8 8 8 | hd', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4', 'g/4'] },
+  { meter: '6/8', rhythm: '8 8 8 8 8 8 | 8r 8 8 8 8 8', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'g/4', 'f/4', 'e/4', 'd/4', 'e/4', 'f/4', 'e/4'] },
   { meter: '6/8', rhythm: '8 8 8 | qd qd | q 8 qd', pitches: ['d/4', 'e/4', 'f/4', 'g/4', 'e/4', 'c/4', 'd/4', 'c/4'], pickup: true },
-  { meter: '3/4', rhythm: 'q 8 8 q | h q', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'e/4'] },
-  { meter: '3/4', rhythm: '8 8 8 8 q | hd', pitches: ['g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'e/4'] },
-  { meter: '3/4', rhythm: 'h q | 8 8 q 8 8 | hd', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4', 'g/4'] },
-  { meter: '3/4', rhythm: 'q 8 8 8 8 | h q', pitches: ['c/5', 'b/4', 'a/4', 'g/4', 'f/4', 'e/4', 'd/4'] },
+  { meter: '3/4', rhythm: 'q qd 8 | hd', pitches: ['g/4', 'c/5', 'b/4', 'g/4'] },
+  { meter: '3/4', rhythm: 'qd 8 q | h q', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'g/4'] },
+  { meter: '3/4', rhythm: 'qd 8 8 8 | hd', pitches: ['c/5', 'b/4', 'a/4', 'b/4', 'g/4'] },
+  { meter: '3/4', rhythm: 'qd 8 q | qr q q | h q', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4', 'g/4'] },
+  { meter: '3/4', rhythm: 'h q | q qd 8 | hd', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'a/4', 'g/4'] },
   { meter: '3/4', rhythm: 'h qr | 8 8 8 8 q | hd', pitches: ['g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'f/4', 'e/4'] },
-  { meter: '3/4', rhythm: '8 8 q q | h q | q q q | hd', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'e/4', 'f/4', 'd/4', 'b/3', 'c/4'] },
-  { meter: '3/4', rhythm: 'q q | h q | hd', pitches: ['e/4', 'f/4', 'g/4', 'c/5', 'g/4'], pickup: true },
+  { meter: '3/4', rhythm: 'q q q | qr q q | h q', pitches: ['c/4', 'e/4', 'g/4', 'e/4', 'g/4', 'c/5', 'g/4'] },
+  { meter: '3/4', rhythm: 'q | h q | qd 8 q | hd', pitches: ['d/4', 'g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'g/4'], pickup: true },
   { meter: '2/4', rhythm: '8 8 8 8 | qd 8 | h', pitches: ['g/4', 'f/4', 'e/4', 'd/4', 'e/4', 'f/4', 'e/4'] },
-  { meter: '2/4', rhythm: 'q 8 8 | q q | h', pitches: ['c/4', 'e/4', 'g/4', 'c/5', 'g/4', 'e/4'] },
-  { meter: '2/4', rhythm: '8 8 | q q | h', pitches: ['g/4', 'a/4', 'b/4', 'g/4', 'c/5'], pickup: true },
-  { meter: '4/4', rhythm: 'q q h | 8 8 q h | w', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'g/4', 'f/4', 'e/4', 'd/4'] },
-  { meter: '4/4', rhythm: 'q 8 8 q q | qd 8 h | w', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'a/4', 'g/4', 'e/4', 'c/4'] },
+  { meter: '2/4', rhythm: 'qd 8 | 8 8 q', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4'] },
+  { meter: '2/4', rhythm: 'q | q 8 8 | h', pitches: ['g/4', 'c/5', 'b/4', 'a/4', 'g/4'], pickup: true },
+  { meter: '4/4', rhythm: 'h q q | qd 8 h', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'a/4', 'g/4'] },
+  { meter: '4/4', rhythm: 'qd 8 q q | h h', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'c/4'] },
   { meter: '4/4', rhythm: 'q q q | h h | w', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'g/4', 'e/4'], pickup: true },
 ];
 
@@ -407,10 +458,13 @@ export interface SixItem {
 
 /**
  * "On which count of 6/8 does the ringed note start?": the ringed note falls
- * on counts 2 to 6, three times each. Dotted quarters, quarters, eighth rests
- * and dotted quarter rests before it keep counting each value as one count,
- * reading a dot as nothing, or counting the measure like 3/4 from working.
- * Some lines open with a pickup, counted from where it falls.
+ * on counts 2 to 6 (2 twice, 3 twice, 4 four times, 5 four times, 6 three
+ * times: a dot before the ring needs a dotted quarter's room, so counts 4–6
+ * carry most lines). Dotted quarters, quarters, eighth rests and dotted
+ * quarter rests before it keep counting each value as one count, reading a
+ * dot as nothing, or counting the measure like 3/4 from working. Some lines
+ * open with a pickup, counted from where it falls; the choices are all six
+ * counts, so the 3/4 misreading is always among them.
  */
 export const SIX_ITEMS: readonly SixItem[] = [
   // Count 2
@@ -427,7 +481,7 @@ export const SIX_ITEMS: readonly SixItem[] = [
   // Count 5
   { rhythm: 'qd 8r q', pitches: ['e/4', 'g/4'], ring: 3 },
   { rhythm: 'qd 8r 8 8 | qd qd', pitches: ['c/4', 'd/4', 'e/4', 'g/4', 'c/5'], ring: 3 },
-  { rhythm: '8 | qdr 8 q | qd qd', pitches: ['d/4', 'g/4', 'a/4', 'b/4', 'g/4'], ring: 4, pickup: true },
+  { rhythm: '8 | qd qd | qdr 8 q', pitches: ['d/4', 'g/4', 'b/4', 'a/4', 'g/4'], ring: 6, pickup: true },
   { rhythm: '8 8 8 | qd qd | qd qd', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'e/4', 'g/4', 'c/4'], ring: 2, pickup: true },
   // Count 6
   { rhythm: 'qd q 8', pitches: ['g/4', 'e/4', 'c/4'], ring: 3 },
@@ -437,8 +491,8 @@ export const SIX_ITEMS: readonly SixItem[] = [
 
 /**
  * Misreadings of where a note starts in 6/8, as the count a learner would say,
- * from the values before it in its measure. The first, counting the measure
- * like 3/4, is always offered.
+ * from the values before it in its measure (checked by the tests; all six
+ * counts are offered).
  */
 export const sixMisreadings: Record<string, (earlier: PlacedEvent[], target: PlacedEvent) => number> = {
   // Counted like 3/4: the quarter-note beat the note falls in ("1 & 2 & 3 &" over the six eighths).
@@ -453,41 +507,6 @@ export const sixMisreadings: Record<string, (earlier: PlacedEvent[], target: Pla
 };
 /** Where counting starts in the target's measure: 1, or a pickup's own first count. */
 const countFrom = (earlier: PlacedEvent[], target: PlacedEvent) => (earlier[0] ?? target).onsetTicks / EIGHTH + 1;
-
-/**
- * The window of four neighboring counts (from 1 to 6) for each question of a
- * bank, as the count it starts at: it holds the answer and the 3/4 misreading
- * (the first of `misreadings`) always. Of the windows that do, the bank takes
- * the ones that put the answer in each slot as evenly as can be, then those
- * that show the most of the other misreadings, the first ones (the
- * commonest) weighing most.
- */
-export function sixWindows(answers: number[], misreadings: number[][]): number[] {
-  const options = answers.map((a, i) => [1, 2, 3].filter(s => s <= a && a <= s + 3 && s <= misreadings[i][0] && misreadings[i][0] <= s + 3));
-  options.forEach((o, i) => { if (!o.length) throw new Error(`No window for count ${answers[i]}`); });
-  const shown = (i: number, s: number) => {
-    const seen = new Set<number>();
-    return misreadings[i].reduce((score, m, k) => {
-      if (m === answers[i] || m < s || m > s + 3 || seen.has(m)) return score;
-      seen.add(m);
-      return score + 2 ** (misreadings[i].length - k);
-    }, 0);
-  };
-  let best: { starts: number[]; most: number; shown: number } | undefined;
-  const walk = (i: number, starts: number[]) => {
-    if (i === answers.length) {
-      const used = [0, 0, 0, 0];
-      starts.forEach((s, k) => { used[answers[k] - s]++; });
-      const most = Math.max(...used);
-      const total = starts.reduce((sum, s, k) => sum + shown(k, s), 0);
-      if (!best || most < best.most || (most === best.most && total > best.shown)) best = { starts: [...starts], most, shown: total };
-      return;
-    }
-    for (const s of options[i]) walk(i + 1, [...starts, s]);
-  };
-  walk(0, []);
-  return best!.starts;
-}
 
 // Wording ------------------------------------------------------------------------------
 
@@ -510,8 +529,8 @@ function measureRule(meter: Meter, language: Language): string {
       ? 'C cortado é o 2/2: cada compasso soma 2 tempos de mínima, o mesmo que 4 semínimas, contados em 2.'
       : 'Cut time is 2/2: each measure adds up to 2 half-note beats, the same as 4 quarter notes, counted in 2.';
     case '6/8': return pt
-      ? 'Em 6/8, cada compasso soma 6 colcheias, em 2 tempos de semínima pontuada.'
-      : 'In 6/8, each measure adds up to 6 eighths, in 2 dotted-quarter beats.';
+      ? 'Em 6/8, cada compasso soma 6 colcheias (3 semínimas), em 2 tempos de semínima pontuada: o 6 conta colcheias, não tempos.'
+      : 'In 6/8, each measure adds up to 6 eighths (3 quarter notes), in 2 dotted-quarter beats: the 6 counts eighths, not beats.';
   }
 }
 
@@ -558,16 +577,8 @@ export const meterBarsBank = () => (barsBank ??= barringBank(BARS_ITEMS.map(item
  */
 const ANSWER_SLOTS = [2, 0, 3, 1, 1, 3, 0, 2];
 
-let windows: number[] | undefined;
-/** The windows of the 6/8 count questions, worked out once over the bank. */
-const sixPlan = () => (windows ??= (() => {
-  const lines = SIX_ITEMS.map(item => meterLine('6/8', item.rhythm, item.pitches, item.pickup));
-  const targets = SIX_ITEMS.map((item, i) => placeEvents(lines[i])[item.ring - 1]);
-  return sixWindows(targets.map(t => t.onsetTicks / EIGHTH + 1), SIX_ITEMS.map((_, i) => {
-    const earlier = placeEvents(lines[i]).filter(p => p.measure === targets[i].measure && p.index < targets[i].index);
-    return Object.values(sixMisreadings).map(f => f(earlier, targets[i]));
-  }));
-})());
+/** The six counts of 6/8, offered for every ringed note, in order: a 3 × 2 grid. */
+const SIX_COUNTS: readonly Choice[] = ['1', '2', '3', '4', '5', '6'].map(n => ({ value: n, label: n }));
 
 export function meterQuestions(c: Copy): Question[][] {
   const { text, language } = c;
@@ -586,6 +597,7 @@ export function meterQuestions(c: Copy): Question[][] {
     const slots = [...new Set(options.flatMap(o => o.bars))].sort((a, b) => a - b);
     const drawn: Choice[] = options.map(o => ({
       value: barringKey(o.bars), label: rhythmInWords(line, lang, { bars: o.bars }), notation: line, bars: { at: o.bars, slots },
+      ...(o.mistakes.length ? { why: barringWhy(o.mistakes, lang) } : {}),
     }));
     const [right, ...wrong] = drawn;
     const slot = ANSWER_SLOTS[n % ANSWER_SLOTS.length];
@@ -602,7 +614,7 @@ export function meterQuestions(c: Copy): Question[][] {
         'Where do the bar lines go? The line ends with a full measure.'),
       answer: {
         kind: 'choice',
-        visual: { kind: 'rhythm', line, tab: false, barLines: false, countRoom: true, label: describeLine(line, lang, { bars: false }) },
+        visual: { kind: 'rhythm', line, tab: false, barLines: false, countRoom: true, label: describeLine(line, lang, { bars: false, groups: true }) },
         choices, correct: right.value,
       },
       ...explainWithCounts(line, lang, [measureRule(item.meter, lang), pickup, measureSums(line, lang)].filter(Boolean).join(' ')),
@@ -618,8 +630,8 @@ export function meterQuestions(c: Copy): Question[][] {
   const signatures = METER_ITEMS.map((item): Question => {
     const line = meterLine(item.meter, item.rhythm, item.pitches, item.pickup);
     const quarters = METERS[item.meter].measure / Q;
-    const length = text(`Cada compasso completo soma ${quarters} ${quarters === 1 ? 'semínima' : 'semínimas'}`,
-      `Each full measure adds up to ${quarters} quarter ${quarters === 1 ? 'note' : 'notes'}`);
+    const eighths = quarters === 3 ? text(' (6 colcheias)', ' (6 eighths)') : '';
+    const length = text(`Cada compasso completo soma ${quarters} semínimas${eighths}`, `Each full measure adds up to ${quarters} quarter notes${eighths}`);
     const pickup = item.pickup ? text(' (o primeiro compasso é uma anacruse e não conta)', ' (the first measure is a pickup and does not count)') : '';
     let reason: string;
     if (item.meter === '2/4' || item.meter === '4/4') {
@@ -628,10 +640,10 @@ export function meterQuestions(c: Copy): Question[][] {
       const cues = meterCues(line);
       const shown = (item.meter === '6/8' ? cues.compound : cues.simple).map(cue => cueWords(cue, lang));
       reason = item.meter === '6/8'
-        ? text(`${length}${pickup}, como 3/4 ou 6/8. Aqui ${listWords(shown, lang)}: dois tempos de três colcheias, 6/8.`,
-          `${length}${pickup}, as 3/4 or 6/8 would. Here ${listWords(shown, lang)}: two beats of three eighths, 6/8.`)
-        : text(`${length}${pickup}, como 3/4 ou 6/8. Aqui ${listWords(shown, lang)}: três tempos de semínima, 3/4.`,
-          `${length}${pickup}, as 3/4 or 6/8 would. Here ${listWords(shown, lang)}: three quarter-note beats, 3/4.`);
+        ? text(`${length}${pickup}, como em 3/4 ou 6/8. Aqui ${listWords(shown, lang)}: dois tempos de três colcheias, 6/8.`,
+          `${length}${pickup}, as in 3/4 or 6/8. Here ${listWords(shown, lang)}: two beats of three eighths, 6/8.`)
+        : text(`${length}${pickup}, como em 3/4 ou 6/8. Aqui ${listWords(shown, lang)}: três tempos de semínima, 3/4.`,
+          `${length}${pickup}, as in 3/4 or 6/8. Here ${listWords(shown, lang)}: three quarter-note beats, 3/4.`);
     }
     return {
       id: `meter-${rhythmId(item.rhythm)}`,
@@ -649,23 +661,22 @@ export function meterQuestions(c: Copy): Question[][] {
   });
 
   // Counts in 6/8.
-  const plan = sixPlan();
-  const six = SIX_ITEMS.map((item, i): Question => {
+  const six = SIX_ITEMS.map((item): Question => {
     const line = meterLine('6/8', item.rhythm, item.pitches, item.pickup);
     const ring = item.ring - 1;
     const target = placeEvents(line)[ring];
     if (isRest(target.event)) throw new Error(`${item.rhythm}: value ${item.ring} is a rest`);
     const answer = target.onsetTicks / EIGHTH + 1;
-    const where = line.measures.length > 1
-      ? text(`no ${answer} do compasso ${target.measure + 1}`, `on ${answer} of measure ${target.measure + 1}`)
-      : text(`no ${answer}`, `on ${answer}`);
+    const where = item.pickup && target.measure === 0 ? text(`no ${answer} da anacruse`, `on ${answer} of the pickup`)
+      : line.measures.length > 1 ? text(`no ${answer} do compasso ${target.measure + 1}`, `on ${answer} of measure ${target.measure + 1}`)
+        : text(`no ${answer}`, `on ${answer}`);
     return {
       id: `six-${rhythmId(item.rhythm)}-${item.ring}`,
       prompt: text('Em que contagem do 6/8 começa a nota circulada?', 'On which count of 6/8 does the ringed note start?'),
       answer: {
         kind: 'choice',
         visual: { kind: 'rhythm', line, tab: false, countRoom: true, highlight: ring, label: describeLine(line, lang, { highlight: ring }) },
-        choices: [0, 1, 2, 3].map(k => ({ value: String(plan[i] + k), label: String(plan[i] + k) })),
+        choices: [...SIX_COUNTS],
         correct: String(answer),
       },
       ...explainWithCounts(line, lang, `${measureRule('6/8', lang)} ${walkCounts(line, lang)}`,
@@ -679,40 +690,49 @@ export function meterQuestions(c: Copy): Question[][] {
   return [bars, signatures, six];
 }
 
-/** A cue of meterCues in words, for the explanation. */
+/** A cue of meterCues in words, for the explanation: what is written, and what it would hide in the other meter. */
 function cueWords(cue: string, language: Language): string {
   const pt: Record<string, string> = {
-    'three eighths under one beam': 'há três colcheias numa barra só',
+    'three eighths under one beam': 'três colcheias estão numa só barra de ligação',
     'a beam across the middle of a quarter': 'duas colcheias unidas atravessam o meio de um tempo de semínima',
-    'a dotted quarter rest': 'há uma pausa de semínima pontuada',
-    'a dotted quarter on count 4': 'uma semínima pontuada começa no 4',
-    'a quarter on an even count': 'uma semínima começa numa contagem par, dentro do tempo de três colcheias',
+    'a dotted quarter rest': 'há uma pausa de semínima pontuada, que o 3/4 não usa',
+    'a dotted quarter on count 4': 'uma semínima pontuada começa no 4, que em 3/4 seria o “e” do 2: ela esconderia o tempo 3',
+    'a quarter on count 2': 'uma semínima começa no 2, dentro do primeiro tempo de três colcheias; em 3/4 ela esconderia o tempo 2',
+    'a quarter on count 4': 'uma semínima começa no 4, que em 3/4 seria o “e” do 2: ela esconderia o tempo 3',
+    'a dotted quarter on beat 2': 'uma semínima pontuada começa no tempo 2, que em 6/8 seria a contagem 3: ela esconderia o 4, o segundo tempo',
     'two eighths beamed from a beat': 'as colcheias vêm em pares, cada par num tempo',
-    'a quarter on beat 2': 'uma semínima começa no tempo 2',
-    'a half note': 'há uma mínima',
-    'a quarter rest': 'há uma pausa de semínima',
+    'a quarter on beat 2': 'uma semínima começa no tempo 2, que em 6/8 esconderia o 4',
+    'a half note': 'há uma mínima, que em 6/8 esconderia o 4',
+    'a quarter rest': 'há uma pausa de semínima, que o 6/8 não usa dentro do tempo',
   };
   const en: Record<string, string> = {
     'three eighths under one beam': 'three eighths share one beam',
-    'a beam across the middle of a quarter': 'eighths are beamed across the middle of a quarter-note beat',
-    'a dotted quarter rest': 'there is a dotted quarter rest',
-    'a dotted quarter on count 4': 'a dotted quarter starts on count 4',
-    'a quarter on an even count': 'a quarter starts on an even count, inside a beat of three eighths',
+    'a beam across the middle of a quarter': 'two beamed eighths cross the middle of a quarter-note beat',
+    'a dotted quarter rest': 'there is a dotted quarter rest, which 3/4 does not use',
+    'a dotted quarter on count 4': 'a dotted quarter starts on 4, which in 3/4 would be the “&” of 2: it would hide beat 3',
+    'a quarter on count 2': 'a quarter starts on 2, inside the first beat of three eighths; in 3/4 it would hide beat 2',
+    'a quarter on count 4': 'a quarter starts on 4, which in 3/4 would be the “&” of 2: it would hide beat 3',
+    'a dotted quarter on beat 2': 'a dotted quarter starts on beat 2, which in 6/8 would be count 3: it would hide 4, the second beat',
     'two eighths beamed from a beat': 'the eighths come in pairs, one pair a beat',
-    'a quarter on beat 2': 'a quarter starts on beat 2',
-    'a half note': 'there is a half note',
-    'a quarter rest': 'there is a quarter rest',
+    'a quarter on beat 2': 'a quarter starts on beat 2, which in 6/8 would hide 4',
+    'a half note': 'there is a half note, which in 6/8 would hide 4',
+    'a quarter rest': 'there is a quarter rest, which 6/8 does not use inside a beat',
   };
   return (language === 'pt' ? pt : en)[cue];
 }
 
-const listWords = (items: string[], language: Language) => (items.length < 2 ? items.join('')
-  : `${items.slice(0, -1).join(', ')} ${language === 'pt' ? 'e' : 'and'} ${items[items.length - 1]}`);
+/** Items in a sentence: "a, b and c"; with semicolons where an item has a comma or colon of its own. */
+const listWords = (items: string[], language: Language) => {
+  if (items.length < 2) return items.join('');
+  const separator = items.some(item => /[,:;]/.test(item)) ? '; ' : ', ';
+  return `${items.slice(0, -1).join(separator)}${separator === '; ' ? ';' : ''} ${language === 'pt' ? 'e' : 'and'} ${items[items.length - 1]}`;
+};
 
 /**
  * Each sound and silence of a 6/8 line with the count it starts on and, past
  * one count, how many eighths it lasts: "Semínima pontuada no 1 (3
- * colcheias); colcheia no 4." A pickup is named as such.
+ * colcheias); colcheia no 4." Measures are numbered as the barring explanations number
+ * them: "Compasso 1 (anacruse)".
  */
 export function walkCounts(line: RhythmLine, language: Language): string {
   const pt = language === 'pt';
@@ -725,7 +745,7 @@ export function walkCounts(line: RhythmLine, language: Language): string {
   const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
   if (parts.length === 1) return `${capital(parts[0])}.`;
   return `${parts.map((text, m) => {
-    const name = line.pickup && m === 0 ? (pt ? 'Anacruse' : 'Pickup') : `${pt ? 'Compasso' : 'Measure'} ${m + 1}`;
-    return `${name}: ${text}`;
+    const pickup = line.pickup && m === 0 ? (pt ? ' (anacruse)' : ' (pickup)') : '';
+    return `${pt ? 'Compasso' : 'Measure'} ${m + 1}${pickup}: ${text}`;
   }).join('. ')}.`;
 }

@@ -65,6 +65,8 @@ export interface Choice {
   notation?: RhythmLine;
   /** With `notation`, the bar lines to draw over its values instead of its own: a barring to choose. */
   bars?: ChoiceBars;
+  /** For a wrong choice: the misreading that leads to it, shown in the feedback when it is picked. */
+  why?: string;
 }
 
 /**

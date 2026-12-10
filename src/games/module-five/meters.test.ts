@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { soundingMidi } from '../../music/guitar';
 import { lineProblems, LISTEN_TEMPO, spokenCounts, type Meter, type RhythmLine } from '../../music/timing';
 import type { FretboardQuestion, QuestionVisual } from '../fretboard/model';
-import { rhythmInWords } from './counting';
 import {
   BARS_ITEMS, barringOf, meterCues, meterSubject, METER_ITEMS, SIGNATURE_CHOICES, SIX_ITEMS, wrongBarrings,
 } from './meters';
@@ -50,6 +49,22 @@ function bestGuess(questions: FretboardQuestion[], feature: (q: FretboardQuestio
     groups.set(key, [...(groups.get(key) ?? []), choiceOf(q).correct]);
   }
   return [...groups.values()].reduce((sum, answers) => sum + Math.max(...Object.values(tally(answers))), 0) / questions.length;
+}
+
+/**
+ * The same, guessing each question only from the others that share its feature value (none: a guess among the
+ * question's choices). A fine feature (how many values a line has) puts most questions in groups of one or two, where
+ * the plain count above takes each question's own answer as learned; a learner meeting a new question has only the others.
+ */
+function leaveOneOut(questions: FretboardQuestion[], feature: (q: FretboardQuestion) => string | number | boolean) {
+  return questions.reduce((sum, q) => {
+    const others = questions.filter(o => o !== q && String(feature(o)) === String(feature(q)));
+    if (!others.length) return sum + 1 / choiceOf(q).choices.length;
+    const counts = tally(others.map(o => choiceOf(o).correct));
+    const top = Math.max(...Object.values(counts));
+    const winners = Object.keys(counts).filter(k => counts[k] === top);
+    return sum + (winners.includes(choiceOf(q).correct) ? 1 / winners.length : 0);
+  }, 0) / questions.length;
 }
 
 /** How often a rule that scores each choice finds the right one; ties share the credit. */
@@ -175,6 +190,26 @@ const rhythmOf = (q: FretboardQuestion) => {
   return (parts[0] === 'bars' ? parts[2] : parts[1]).replace(/_/g, ' | ').replace(/\./g, ' ');
 };
 
+/**
+ * A barring's name, built from the rhythm text: each value's name in order, eighths beamed by the quarter note (no
+ * barring line here has eighths elsewhere), and "bar line" where the barring puts one.
+ */
+function wordsOf(rhythm: string, bars: number[]): string {
+  const names: Record<string, string> = { w: 'whole', h: 'half', q: 'quarter', '8': 'eighth', hd: 'dotted half', qd: 'dotted quarter' };
+  const ts = tokens(rhythm);
+  const parts: string[] = [];
+  for (let i = 0; i < ts.length; i++) {
+    const t = ts[i];
+    if (i > 0 && bars.includes(t.start)) parts.push('bar line');
+    const pair = t.value === '8' && !t.rest && ts[i + 1]?.value === '8' && !ts[i + 1].rest && Math.floor(ts[i + 1].start) === Math.floor(t.start)
+      && t.start % 1 === 0 && !bars.includes(ts[i + 1].start);
+    if (pair) { parts.push('two beamed eighth notes'); i++; continue; }
+    parts.push(`${names[t.value]} ${t.rest ? 'rest' : 'note'}`);
+  }
+  const text = parts.join(', ');
+  return text[0].toUpperCase() + text.slice(1);
+}
+
 describe('time signatures: where the bar lines go', () => {
   const questions = byPrefix('bars');
   const itemOf = (q: FretboardQuestion) => BARS_ITEMS.find(item => rhythmOf(q) === item.rhythm)!;
@@ -208,12 +243,13 @@ describe('time signatures: where the bar lines go', () => {
         expect(c.notation).toEqual(line);
         expect(c.bars!.at.join('.')).toBe(c.value);
         expect(c.bars!.slots).toEqual(slots);
-        expect(c.label).toBe(rhythmInWords(line, 'en', { bars: c.bars!.at }));
-        expect(c.label.match(/bar line/g)?.length ?? 0).toBe(c.bars!.at.length);
+        expect(c.label, q.id).toBe(wordsOf(rhythmOf(q), barsOf(c.value)));
       }
       // The feedback draws the line with its own bar lines and counts, as wide as the open line in the stage.
       expect(rhythmVisual(q.feedbackVisual)).toMatchObject({ line, counts: true, openWidth: true });
       expect(q.explanation).toContain(itemOf(q).pickup ? 'counting back from the end leaves' : 'each measure adds up to');
+      // A wrong barring says which misreading gives it.
+      for (const c of choices) expect(!!c.why, q.id).toBe(c.value !== correct);
     }
   });
 
@@ -358,6 +394,13 @@ describe('time signatures: where the bar lines go', () => {
       .toBe('Semínima, barra de compasso, semínima, duas colcheias unidas por barra de ligação, semínima, barra de compasso, mínima, pausa de semínima');
     expect(pt.prompt).toBe('Onde ficam as barras de compasso? A linha termina num compasso completo.');
     expect(pt.explanation).toContain('sobra no começo 1 tempo, uma anacruse, contada a partir do 3.');
+    // The question names the beams' grouping, the only thing the drawing shows of the beat.
+    expect(rhythmVisual(choiceOf(pt).visual).label).toContain('a primeira de duas notas unidas por uma barra de ligação');
+    // A wrong pick is told what it misread.
+    const pickupIgnored = choiceOf(q).choices.find(c => c.why?.includes('counts from the first note'))!;
+    expect(pickupIgnored.why).toBe('The barring you picked counts from the first note, but the line starts with a pickup.');
+    const back = questions.flatMap(x => choiceOf(x).choices).find(c => c.why?.startsWith('The barring you picked counts back from the end and'));
+    expect(back, 'a misreading counted back from the end').toBeDefined();
   });
 });
 
@@ -384,7 +427,7 @@ describe('time signatures: which signature goes in the box', () => {
       expect(rhythmVisual(q.feedbackVisual)).toMatchObject({ counts: true, line: rhythmVisual(visual).line });
       expect(rhythmVisual(q.feedbackVisual).signature).toBeUndefined();
     }
-    expect(tally(questions.map(q => choiceOf(q).correct))).toEqual({ '6/8': 7, '3/4': 7, '2/4': 3, '4/4': 3 });
+    expect(tally(questions.map(q => choiceOf(q).correct))).toEqual({ '6/8': 7, '3/4': 8, '2/4': 3, '4/4': 3 });
   });
 
   it('tells 3/4 from 6/8 by the beaming and where values and rests fall, every line by at least one sign', () => {
@@ -411,30 +454,57 @@ describe('time signatures: which signature goes in the box', () => {
       if (item.meter === '3/4') expect(beams(item).every(n => n === 2), item.rhythm).toBe(true);
       else expect(beams(item).every(n => n === 3 || n === 2), item.rhythm).toBe(true);
     }
-    const q = questions.find(q => q.id === 'meter-8.q.8.8.8_qd.qd')!;
-    expect(q.explanation).toContain('three eighths share one beam');
-    expect(q.explanation).toContain('two beats of three eighths, 6/8');
+    const q = questions.find(q => q.id === 'meter-8.8.8.8.8.8_hd')!;
+    expect(q.explanation).toBe('Each full measure adds up to 3 quarter notes (6 eighths), as in 3/4 or 6/8. Here three eighths share one beam: '
+      + 'two beats of three eighths, 6/8. Counted: 1 2 3 4 5 6 | 1 2 3 4 5 6.');
     expect(rhythmVisual(choiceOf(q).visual).label).toContain('the first of three notes joined by a beam');
+    expect(rhythmVisual(choiceOf(q).visual).label).toContain('a box and a question mark where the time signature goes');
+    // A quarter on 4 is explained from the 3/4 side: it would hide beat 3. A dotted quarter on beat 2 of 3/4 hides count 4.
+    expect(questions.find(q => q.id === 'meter-q.8.q.8_qd.qd')!.explanation)
+      .toContain('a quarter starts on 4, which in 3/4 would be the “&” of 2: it would hide beat 3;');
+    expect(questions.find(q => q.id === 'meter-q.qd.8_hd')!.explanation)
+      .toContain('a dotted quarter starts on beat 2, which in 6/8 would be count 3: it would hide 4, the second beat');
   });
 
   it('cannot be answered by counting values, by dots, eighths or the number of measures, nor by a pickup', () => {
     const ts = (q: FretboardQuestion) => tokens(rhythmOf(q));
     const features: [string, (q: FretboardQuestion) => string | number | boolean][] = [
       ['measures', q => rhythmOf(q).split('|').length],
-      ['values in the line', q => ts(q).length],
       ['a dotted value', q => ts(q).some(t => t.dot)],
       ['an eighth', q => ts(q).some(t => t.value === '8')],
       ['a rest', q => ts(q).some(t => t.rest)],
-      ['values in the first full measure', q => ts(q).filter(t => t.measure === (itemOf(q).pickup ? 1 : 0)).length],
       ['a pickup', q => !!itemOf(q).pickup],
     ];
     for (const [name, feature] of features) expect(bestGuess(questions, feature), name).toBeLessThanOrEqual(0.4);
+    // How many values a line or its first full measure has puts most lines in groups of one or two: guessed from the others.
+    expect(leaveOneOut(questions, q => ts(q).length), 'values in the line').toBeLessThanOrEqual(0.4);
+    expect(leaveOneOut(questions, q => ts(q).filter(t => t.measure === (itemOf(q).pickup ? 1 : 0)).length), 'values in the first full measure')
+      .toBeLessThanOrEqual(0.4);
+    // Between 3/4 and 6/8, the surface of 6/8 (a dotted quarter or dotted quarter rest; an eighth standing alone) does not
+    // decide: taken for 6/8 it is right at most 40 % of the time, taken for 3/4 at most 60 %.
+    const three = questions.filter(q => ['3/4', '6/8'].includes(choiceOf(q).correct));
+    const dottedQuarter = (q: FretboardQuestion) => ts(q).some(t => t.value === 'qd');
+    const loneEighth = (q: FretboardQuestion) => !rhythmVisual(choiceOf(q).visual).line.measures.flat().every((e, i) => {
+      if (e.rest || e.duration !== '8') return true;
+      const line = rhythmVisual(choiceOf(q).visual).line;
+      const placed = tokens(rhythmOf(q), line.pickup, 3);
+      const beat = choiceOf(q).correct === '6/8' ? 1.5 : 1;
+      const same = (k: number) => placed[k] && placed[k].value === '8' && !placed[k].rest && placed[k].measure === placed[i].measure
+        && Math.floor(placed[k].onset / beat) === Math.floor(placed[i].onset / beat);
+      return same(i - 1) || same(i + 1);
+    });
+    for (const [name, has] of [['a dotted quarter', dottedQuarter], ['a lone eighth', loneEighth],
+      ['either', (q: FretboardQuestion) => dottedQuarter(q) || loneEighth(q)]] as const) {
+      const as68 = three.filter(q => (has(q) ? '6/8' : '3/4') === choiceOf(q).correct).length / three.length;
+      expect(as68, `${name} taken for 6/8`).toBeLessThanOrEqual(0.4);
+      expect(1 - as68, `${name} taken for 3/4`).toBeLessThanOrEqual(0.6);
+    }
     // Reading the number of values in a measure as the top number (6 values, 6/8), or the first measure as a full one.
     const asMeter: Record<number, string> = { 2: '2/4', 3: '3/4', 4: '4/4', 6: '6/8' };
     const byValues = questions.filter(q => asMeter[ts(q).filter(t => t.measure === (itemOf(q).pickup ? 1 : 0)).length] === choiceOf(q).correct);
     expect(byValues.length / questions.length, 'values in a measure as the top number').toBeLessThanOrEqual(0.4);
     // The choices keep their order (2/4, 3/4, 4/4, 6/8): picking one always wins as often as its meter is the answer.
-    for (const slot of [0, 1, 2, 3]) expect(success(questions, (v, values) => (values.indexOf(v) === slot ? 1 : 0)), `choice ${slot + 1}`).toBeLessThanOrEqual(0.35);
+    for (const slot of [0, 1, 2, 3]) expect(success(questions, (v, values) => (values.indexOf(v) === slot ? 1 : 0)), `choice ${slot + 1}`).toBeLessThanOrEqual(0.4);
   });
 });
 
@@ -449,7 +519,7 @@ describe('time signatures: counts in 6/8', () => {
     return { target, before: ts.filter((t, i) => i < item.ring - 1 && t.measure === target.measure) };
   };
 
-  it('asks for the count of the ringed note, 1 to 6, among four neighbors that hold the 3/4 misreading', () => {
+  it('asks for the count of the ringed note among all six counts of 6/8', () => {
     expect(questions).toHaveLength(SIX_ITEMS.length);
     for (const q of questions) {
       const { target, before } = ringed(q);
@@ -457,22 +527,22 @@ describe('time signatures: counts in 6/8', () => {
       expect(target.rest, q.id).toBe(false);
       expect(before.length, q.id).toBeGreaterThan(0);
       expect(correct, q.id).toBe(String(target.eighths + 1));
-      const numbers = choices.map(c => Number(c.value));
-      expect(numbers.map(n => n - numbers[0])).toEqual([0, 1, 2, 3]);
-      expect(Math.min(...numbers)).toBeGreaterThanOrEqual(1);
-      expect(Math.max(...numbers)).toBeLessThanOrEqual(6);
+      expect(choices.map(c => c.label)).toEqual(['1', '2', '3', '4', '5', '6']);
       expect(choices.every(c => c.label === c.value)).toBe(true);
-      // Counted like 3/4, in quarter-note beats: the beat it falls in.
-      expect(numbers, q.id).toContain(Math.floor(target.eighths / 2) + 1);
       expect(rhythmVisual(visual).highlight).toBe(itemOf(q).ring - 1);
       expect(rhythmVisual(q.feedbackVisual)).toMatchObject({ counts: true, highlight: itemOf(q).ring - 1 });
       expect(q.explanation, q.id).toContain(`The ringed note starts on ${correct}`);
     }
     expect(tally(questions.map(q => choiceOf(q).correct))).toEqual({ 2: 2, 3: 2, 4: 4, 5: 4, 6: 3 });
-    // A pickup is counted from where it falls: the third eighth of a pickup of three is on 6.
+    // A pickup is counted from where it falls: the second eighth of a pickup of three is on 5, named as the pickup's.
     const pickup = questions.find(q => q.id === 'six-8.8.8_qd.qd_qd.qd-2')!;
     expect(choiceOf(pickup).correct).toBe('5');
-    expect(choiceOf(pickup).choices.map(c => c.value)).toContain('2');
+    expect(pickup.explanation).toContain('The ringed note starts on 5 of the pickup.');
+    expect(pickup.explanation).toContain('Measure 1 (pickup): eighth note on 4; eighth note on 5; eighth note on 6. Measure 2:');
+    // A pickup leads into a sounding downbeat.
+    for (const item of SIX_ITEMS.filter(i => i.pickup)) expect(tokens(item.rhythm).find(t => t.measure === 1)!.rest, item.rhythm).toBe(false);
+    expect(createQuestionPool('formulas-compasso', 'pt', 'letter').find(p => p.id === pickup.id)!.explanation)
+      .toContain('A nota circulada começa no 5 da anacruse.');
   });
 
   it('cannot be answered by misreading what comes before the ring, nor from the line’s shape or the choices’ order', () => {
@@ -502,8 +572,8 @@ describe('time signatures: counts in 6/8', () => {
     // How many values come before the ring is near the answer by nature: after one dotted quarter the next note is on 4,
     // and a dot before the ring keeps "a dot read as nothing" from working. It still leaves half the answers to reading.
     expect(bestGuess(questions, q => ringed(q).before.length), 'values before the ring in its measure').toBeLessThanOrEqual(0.5);
-    for (const slot of [0, 1, 2, 3]) expect(success(questions, (v, values) => (values.indexOf(v) === slot ? 1 : 0)), `choice ${slot + 1}`).toBeLessThanOrEqual(0.4);
-    expect(success(questions, (v, values) => -Math.abs(values.indexOf(v) - 1.5)), 'a middle choice').toBeLessThanOrEqual(0.6);
+    // The six counts in order: any one count, or the place of a button, is right at most 4 times in 15.
+    for (const slot of [0, 1, 2, 3, 4, 5]) expect(success(questions, (v, values) => (values.indexOf(v) === slot ? 1 : 0)), `choice ${slot + 1}`).toBeLessThanOrEqual(0.3);
   });
 
   it('counts the line 1 to 6 in the feedback, and says it for screen readers', () => {

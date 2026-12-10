@@ -176,12 +176,16 @@ function FretboardVisual({ question, quiz }: RoundProps) {
 function FretboardFeedback({ question, quiz }: RoundProps) {
   const { wide } = useStage();
   const sound = questionSound(question);
+  // A wrong choice may say which misreading leads to it.
+  const why = question.answer.kind === 'choice' && quiz.picked !== undefined && quiz.picked !== question.answer.correct
+    ? question.answer.choices.find(c => c.value === quiz.picked)?.why : undefined;
   const visual = wide ? undefined : question.feedbackVisual;
   const board = wide ? undefined : solutionBoard({ question, quiz });
   return (
     <>
       {/* Listen first, so it stays in view above a long explanation in the stage's column. */}
       {sound && <div className="feedback-listen"><HearButton notes={sound.notes} spacing={sound.spacing} rhythm={sound.rhythm} /></div>}
+      {why && <p className="feedback-why">{why}</p>}
       <p className="feedback-explanation"><Said text={question.explanation} spoken={question.explanationSpoken} /></p>
       {(visual || board || question.notation) && (
         <div className="feedback-visual">
