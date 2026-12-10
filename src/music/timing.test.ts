@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  attackCount, buildLine, countLine, countMarks, countSyllable, DURATION_TICKS, eventQuarters, eventTicks, fillsMeter, isMainBeat,
+  attackCount, beamGroups, buildLine, countLine, countMarks, countSyllable, DURATION_TICKS, eventQuarters, eventTicks, fillsMeter, isMainBeat,
   lineProblems, lineSound, measureQuarters, METERS, parseRhythm, placeEvents, playbackSchedule, proseCounts, rhythmId, spokenCounts,
-  TICKS_PER_QUARTER, timingInSeconds, type Meter, type RhythmLine,
+  LISTEN_TEMPO, TICKS_PER_QUARTER, timingInSeconds, type Meter, type RhythmLine,
 } from './timing';
 
 const Q = TICKS_PER_QUARTER;
@@ -322,6 +322,31 @@ describe('playback', () => {
     expect(pickup.clicks.slice(0, 8).map(c => c.level)).toEqual([2, 1, 1, 1, 2, 1, 1, 1]);
     // No clicks, no count-in, unless asked.
     expect(lineSound(line('4/4', 'w'), { clicks: true, countIn: false }).countIn).toBe(0);
+  });
+});
+
+describe('beams', () => {
+  it('beams eighth notes by the main beat: pairs in simple time, threes in 6/8, broken by rests and longer values', () => {
+    expect(beamGroups(line('4/4', 'q 8 8 8r 8 8 8'))).toEqual([[1, 2], [5, 6]]);
+    expect(beamGroups(line('3/4', '8 8 8 8 8 8'))).toEqual([[0, 1], [2, 3], [4, 5]]);
+    expect(beamGroups(line('6/8', '8 8 8 8 8 8'))).toEqual([[0, 1, 2], [3, 4, 5]]);
+    expect(beamGroups(line('6/8', 'q 8 8 8r 8 | 8 8 8 qd'))).toEqual([[5, 6, 7]]);
+    // A beam never crosses a bar line, and a pickup is grouped by where it falls: here on 5 and 6 of 6/8.
+    expect(beamGroups(line('6/8', '8 8 | 8 8 8 qd', { pickup: true }))).toEqual([[0, 1], [2, 3, 4]]);
+    // In 4/4 a pickup of three eighths starts on the "&" of 3: one alone, then a pair on 4.
+    expect(beamGroups(line('4/4', '8 8 8 | w', { pickup: true }))).toEqual([[1, 2]]);
+  });
+});
+
+describe('Listen tempo by meter', () => {
+  it('plays simple meters at 80 quarters, 6/8 at 60 dotted quarters and ¢ at 60 halves', () => {
+    expect(LISTEN_TEMPO).toEqual({ '4/4': 80, C: 80, '3/4': 80, '2/4': 80, '6/8': 60, '¢': 60 });
+    // An eighth lasts a third of a second in 6/8 (3/8 in 4/4), and a quarter half a second in ¢ (3/4 in C).
+    const first = (meter: Meter, rhythm: string) => playbackSchedule(line(meter, rhythm), LISTEN_TEMPO[meter]).notes[0].length;
+    expect(first('6/8', '8 8 8 qd')).toBeCloseTo(1 / 3);
+    expect(first('4/4', '8 8 h q')).toBeCloseTo(0.375);
+    expect(first('¢', 'q q h')).toBeCloseTo(0.5);
+    expect(first('C', 'q q h')).toBeCloseTo(0.75);
   });
 });
 

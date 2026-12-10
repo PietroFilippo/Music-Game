@@ -288,6 +288,32 @@ export function countSyllable(onsetTicks: number, meter: Meter, language: Langua
 /** Whether an onset (ticks into the measure) falls on a main beat: every count in 4/4, 1 and 4 in 6/8, 1 and 2 in ¢. */
 export const isMainBeat = (onsetTicks: number, meter: Meter) => onsetTicks % METERS[meter].beat === 0;
 
+/**
+ * The eighth notes drawn under one beam, by their places in the line: eighth
+ * notes next to each other in one main beat of their measure (a quarter, a
+ * dotted quarter in 6/8, a half in ¢), two or more. A rest, a longer value or
+ * the next beat breaks the beam, as VexFlow's beaming does for a full
+ * measure; a pickup is grouped by where it falls in its measure.
+ */
+export function beamGroups(line: RhythmLine): number[][] {
+  const { beat } = METERS[line.meter];
+  const eighth = (p: PlacedEvent) => !isRest(p.event) && p.event.duration === '8' && !p.event.dot;
+  const groups: number[][] = [];
+  let current: PlacedEvent[] = [];
+  const close = () => {
+    if (current.length > 1) groups.push(current.map(p => p.flat));
+    current = [];
+  };
+  for (const p of placeEvents(line)) {
+    const last = current[current.length - 1];
+    if (!eighth(p)) { close(); continue; }
+    if (last && (last.measure !== p.measure || Math.floor(last.onsetTicks / beat) !== Math.floor(p.onsetTicks / beat))) close();
+    current.push(p);
+  }
+  close();
+  return groups;
+}
+
 /** One syllable of a counted line. */
 export interface CountMark {
   measure: number;
@@ -451,6 +477,15 @@ export function timingInSeconds(rhythm: RhythmTiming): { notes: TimedNote[]; cli
     duration: seconds(rhythm.length),
   };
 }
+
+/**
+ * The tempo Listen plays each meter at, in its main beats a minute. Simple
+ * meters go at 80 quarter notes; 6/8 at 60 dotted quarters, so its eighths
+ * come a little faster than 4/4's but it is still felt in two; ¢ at 60 half
+ * notes, which makes its quarter notes faster than C's (120 against 80): cut
+ * time is for quick music, felt in two.
+ */
+export const LISTEN_TEMPO: Record<Meter, number> = { '4/4': 80, C: 80, '3/4': 80, '2/4': 80, '6/8': 60, '¢': 60 };
 
 /** The playback schedule of a line in seconds at `tempo` main beats a minute: tied notes merged, rests silent. */
 export function playbackSchedule(line: RhythmLine, tempo: number, options: { clicks?: boolean; countIn?: boolean } = {}) {

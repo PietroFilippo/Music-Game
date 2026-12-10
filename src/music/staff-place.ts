@@ -1,5 +1,5 @@
 import type { Language } from '../types';
-import { isRest, METERS, placeEvents, type Duration, type RhythmEvent, type RhythmLine } from './timing';
+import { beamGroups, isRest, METERS, placeEvents, type Duration, type RhythmEvent, type RhythmLine } from './timing';
 
 // Where a written note sits on the treble staff, in words, without naming the
 // note: for explanations ("on the 2nd ledger line below the staff") and for
@@ -143,18 +143,48 @@ const meterWords = (line: RhythmLine, pt: boolean) => {
   return pt ? `em ${line.meter}` : `in ${line.meter}`;
 };
 
+const ORDINAL_WORDS = { pt: ['primeira', 'segunda', 'terceira', 'quarta'], en: ['first', 'second', 'third', 'fourth'] };
+const COUNT_WORDS = { pt: ['', '', 'duas', 'três', 'quatro'], en: ['', '', 'two', 'three', 'four'] };
+
+/** An eighth note under a beam, by its place in the group: "a filled notehead with a stem, the second of three notes joined by a beam". */
+function groupedEighth(k: number, size: number, language: Language): string {
+  const ordinal = ORDINAL_WORDS[language][k];
+  const count = COUNT_WORDS[language][size];
+  return language === 'pt'
+    ? `cabeça cheia, com haste, a ${ordinal} de ${count} notas unidas por uma barra`
+    : `a filled notehead with a stem, the ${ordinal} of ${count} notes joined by a beam`;
+}
+
+export interface LineDescription {
+  /** The ringed note or rest, by its place in the line. */
+  highlight?: number;
+  /** A value drawn as a dashed box with a question mark. */
+  placeholder?: number;
+  /** False leaves the time signature out: there is none drawn, and naming the meter is the question. */
+  meter?: boolean;
+  /** False describes the values as one run with no bar lines before the final one: where they go is the question. */
+  bars?: boolean;
+  /** Each beamed eighth says its place in its beam ("the second of three notes"), so pairs and threes can be told apart. */
+  groups?: boolean;
+}
+
 /**
  * A screen-reader name for a line on the staff alone: the meter, then each
  * note and rest in order as it is drawn, numbered across the line, with the
  * ringed one and a placeholder box marked. Nothing is named by value or pitch.
+ * Where the question asks for the meter or the bar lines, they are left out.
  */
-export function describeLine(line: RhythmLine, language: Language, { highlight, placeholder }: { highlight?: number; placeholder?: number } = {}): string {
+export function describeLine(line: RhythmLine, language: Language, options: LineDescription = {}): string {
+  const { highlight, placeholder, meter = true, bars = true, groups = false } = options;
   const pt = language === 'pt';
   const placed = placeEvents(line);
   const count = line.measures.length;
-  const head = pt
-    ? `Pauta sem tablatura, ${meterWords(line, pt)}, ${count === 1 ? 'um compasso' : `${count} compassos`}${line.pickup ? ', o primeiro incompleto' : ''}`
-    : `Staff alone, ${meterWords(line, pt)}, ${count === 1 ? 'one measure' : `${count} measures`}${line.pickup ? ', the first one partial' : ''}`;
+  const signature = meter ? meterWords(line, pt) : (pt ? 'sem fórmula de compasso' : 'with no time signature');
+  const length = !bars
+    ? (pt ? 'sem barras de compasso antes da barra final' : 'with no bar lines before the final one')
+    : pt ? `${count === 1 ? 'um compasso' : `${count} compassos`}${line.pickup ? ', o primeiro incompleto' : ''}`
+      : `${count === 1 ? 'one measure' : `${count} measures`}${line.pickup ? ', the first one partial' : ''}`;
+  const head = `${pt ? 'Pauta sem tablatura' : 'Staff alone'}, ${signature}, ${length}`;
   const short = (e: RhythmEvent) => !isRest(e) && (e.duration === '8' || e.duration === '16');
   // An eighth shares a beam with a neighbor in the same beat.
   const beamed = (i: number) => {
@@ -164,11 +194,16 @@ export function describeLine(line: RhythmLine, language: Language, { highlight, 
     return short(event) && i !== placeholder && [placed[i - 1], placed[i + 1]]
       .some(p => p && p.flat !== placeholder && p.measure === measure && short(p.event) && beat(p.onsetTicks) === beat(onsetTicks));
   };
+  const inBeam = new Map<number, [number, number]>();
+  if (groups) for (const group of beamGroups(line)) group.forEach((flat, k) => inBeam.set(flat, [k, group.length]));
   const item = (i: number) => {
     if (i === placeholder) return `${i + 1}) ${pt ? 'um quadro tracejado com um ponto de interrogação' : 'a dashed box with a question mark'}`;
     const ringed = i === highlight ? (pt ? ', circulada' : ', ringed') : '';
-    return `${i + 1}) ${describeEvent(placed[i].event, language, beamed(i))}${ringed}`;
+    const place = inBeam.get(i);
+    const drawn = place ? groupedEighth(place[0], place[1], language) : describeEvent(placed[i].event, language, beamed(i));
+    return `${i + 1}) ${drawn}${ringed}`;
   };
+  if (!bars) return `${head}: ${placed.map(p => item(p.flat)).join('; ')}.`;
   const measures = line.measures.map((_, m) => placed.filter(p => p.measure === m).map(p => item(p.flat)).join('; '));
   if (count === 1) return `${head}: ${measures[0]}.`;
   return `${head}. ${measures.map((text, m) => `${pt ? 'Compasso' : 'Measure'} ${m + 1}: ${text}.`).join(' ')}`;
