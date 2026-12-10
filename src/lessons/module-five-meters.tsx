@@ -205,23 +205,22 @@ export function MeterLesson({ onExit, onPractice }: LessonProps) {
       </>),
     step('No seu instrumento', 'On your guitar',
       <>
-        Toque seis colcheias na 3ª corda solta, {n('g/4')}, com palhetada alternada, várias vezes seguidas.
-        Primeiro em 3/4: conte {saidCounts(guitarThree)} e acentue os números, palhetando mais forte a cada duas
+        Toque seis colcheias na 3ª corda solta, {n('g/4')}, com palhetada alternada. Primeiro em 3/4: conte {saidCounts(guitarThree)} e acentue os números, palhetando mais forte a cada duas
         notas. Depois em 6/8: conte {saidCounts(guitarSix)} e acentue só o 1 e o 4, a cada três notas. Com
         palhetada alternada, o 4 cai numa palhetada para cima: acentue-a mesmo assim, ou palhete
         baixo-cima-baixo, baixo-cima-baixo, recomeçando para baixo em cada tempo. As notas são as mesmas; o que muda
-        é onde cai o acento, e é ele que faz o ouvinte sentir três tempos ou dois. Faça o mesmo com um acorde,
-        palhetando para baixo e para cima. Ouvir marca os tempos com cliques, o 1 mais forte, e toca as colcheias
-        na mesma velocidade nos dois compassos: toque junto.
+        é onde cai o acento, e é ele que faz o ouvinte sentir três tempos ou dois. Depois faça o mesmo com um
+        acorde, palhetando para baixo e para cima. Ouvir marca os tempos com cliques, o 1 mais forte, com as
+        colcheias na mesma velocidade nos dois: toque junto.
       </>,
       <>
-        Play six eighths on the open 3rd string, {n('g/4')}, with alternate picking, over and over. First in 3/4:
+        Play six eighths on the open 3rd string, {n('g/4')}, with alternate picking. First in 3/4:
         count {saidCounts(guitarThree)} and accent the numbers, picking harder every two notes. Then in 6/8: count{' '}
         {saidCounts(guitarSix)} and accent only 1 and 4, every three notes. With alternate picking, 4 falls on an
         upstroke: accent it anyway, or pick down-up-down, down-up-down, starting each beat with a downstroke. The
         notes are the same; what changes is where the accent falls, and that is what makes a listener feel three
-        beats or two. Do the same with a chord, strumming down and up. Listen marks the beats with clicks, 1 the
-        loudest, and plays the eighths at the same speed in both measures: play along.
+        beats or two. Then strum a chord the same way, down and up. Listen marks the beats with clicks, 1 the
+        loudest, with the eighths at one speed in both: play along.
       </>,
       <>
         {/* No captions: each staff shows its own time signature, and the panel keeps room for the neck. */}
