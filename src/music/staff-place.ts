@@ -151,7 +151,7 @@ function groupedEighth(k: number, size: number, language: Language): string {
   const ordinal = ORDINAL_WORDS[language][k];
   const count = COUNT_WORDS[language][size];
   return language === 'pt'
-    ? `cabeça cheia, com haste, a ${ordinal} de ${count} notas unidas por uma barra`
+    ? `cabeça cheia, com haste, a ${ordinal} de ${count} notas unidas por uma barra de ligação`
     : `a filled notehead with a stem, the ${ordinal} of ${count} notes joined by a beam`;
 }
 
@@ -160,7 +160,7 @@ export interface LineDescription {
   highlight?: number;
   /** A value drawn as a dashed box with a question mark. */
   placeholder?: number;
-  /** False leaves the time signature out: there is none drawn, and naming the meter is the question. */
+  /** False says a box with a question mark stands where the time signature goes: naming the meter is the question. */
   meter?: boolean;
   /** False describes the values as one run with no bar lines before the final one: where they go is the question. */
   bars?: boolean;
@@ -179,7 +179,8 @@ export function describeLine(line: RhythmLine, language: Language, options: Line
   const pt = language === 'pt';
   const placed = placeEvents(line);
   const count = line.measures.length;
-  const signature = meter ? meterWords(line, pt) : (pt ? 'sem fórmula de compasso' : 'with no time signature');
+  const signature = meter ? meterWords(line, pt)
+    : (pt ? 'com um quadro e um ponto de interrogação no lugar da fórmula de compasso' : 'with a box and a question mark where the time signature goes');
   const length = !bars
     ? (pt ? 'sem barras de compasso antes da barra final' : 'with no bar lines before the final one')
     : pt ? `${count === 1 ? 'um compasso' : `${count} compassos`}${line.pickup ? ', o primeiro incompleto' : ''}`

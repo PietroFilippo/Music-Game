@@ -418,7 +418,7 @@ describe('counting eighths: listen and pick the notation', () => {
     const threeFour = buildLine('3/4', 'q 8 8 q | h q', Array<string>(6).fill('g/4'));
     expect(rhythmInWords(threeFour, 'en', { bars: [48 * 2] })).toBe('Quarter note, two beamed eighth notes, bar line, quarter note, half note, quarter note');
     expect(rhythmInWords(threeFour, 'pt', { bars: [48 * 3, 48 * 5] }))
-      .toBe('Semínima, duas colcheias unidas por barra, semínima, barra de compasso, mínima, barra de compasso, semínima');
+      .toBe('Semínima, duas colcheias unidas por barra de ligação, semínima, barra de compasso, mínima, barra de compasso, semínima');
   });
 
   it('lets no feature of the drawings pick the right one', () => {

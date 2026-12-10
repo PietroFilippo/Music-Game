@@ -80,11 +80,11 @@ describe('staff descriptions for screen readers', () => {
       + '4) a filled notehead with a stem, with a dot after it. Measure 2: 5) a filled notehead with a stem; '
       + `6) a filled notehead with a stem and a flag; 7) ${beamed}; 8) ${beamed}; 9) ${beamed}.`);
     const hidden = describeLine(sixEight, 'en', { meter: false, groups: true });
-    expect(hidden).toMatch(/^Staff alone, with no time signature, 2 measures\. Measure 1: 1\) a filled notehead with a stem, the first of three notes joined by a beam; 2\) [^;]*the second of three/);
+    expect(hidden).toMatch(/^Staff alone, with a box and a question mark where the time signature goes, 2 measures\. Measure 1: 1\) a filled notehead with a stem, the first of three notes joined by a beam; 2\) [^;]*the second of three/);
     expect(hidden).toContain('6) a filled notehead with a stem and a flag; 7) a filled notehead with a stem, the first of three notes joined by a beam;');
     expect(hidden).not.toMatch(/6\/8/);
     expect(describeLine(sixEight, 'pt', { meter: false, groups: true }))
-      .toContain('Pauta sem tablatura, sem fórmula de compasso, 2 compassos. Compasso 1: 1) cabeça cheia, com haste, a primeira de três notas unidas por uma barra;');
+      .toContain('Pauta sem tablatura, com um quadro e um ponto de interrogação no lugar da fórmula de compasso, 2 compassos. Compasso 1: 1) cabeça cheia, com haste, a primeira de três notas unidas por uma barra de ligação;');
     const threeFour = buildLine('3/4', 'q 8 8 q | h q', Array<string>(6).fill('g/4'));
     expect(describeLine(threeFour, 'en', { meter: false, groups: true }))
       .toContain('2) a filled notehead with a stem, the first of two notes joined by a beam; 3) a filled notehead with a stem, the second of two notes');

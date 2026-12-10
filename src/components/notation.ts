@@ -236,9 +236,12 @@ export function contentWidth(measure: Measure, pickup: boolean) {
  * goes), so it is kept short.
  */
 export function openLineWidth(line: RhythmLine) {
-  const values = line.measures.flat();
-  const room = values.reduce((sum, e) => sum + 30 + 8 * Math.min(4, eventTicks(e) / TICKS_PER_QUARTER), 0);
-  return Math.round(10 + CLEF_ROOM + SIGNATURE_ROOM + 8 + room + 30);
+  return Math.round(10 + CLEF_ROOM + SIGNATURE_ROOM + 8 + line.measures.reduce((sum, m) => sum + valuesRoom(m), 0) + 30);
+}
+
+/** The room a measure's values take in a line without bar lines: each by its length, as a printed line spaces them. */
+export function valuesRoom(measure: Measure) {
+  return measure.reduce((sum, e) => sum + 30 + 8 * Math.min(4, eventTicks(e) / TICKS_PER_QUARTER), 0);
 }
 
 /** One line of a drawing: its measures, where it sits, and where its staff, tab and counts go. */
@@ -320,7 +323,9 @@ export function lineLayout(line: RhythmLine, { available, tab = true, counts = f
     groups = [];
     for (const m of all) {
       const last = groups[groups.length - 1];
-      if (last && natural([...last, m]) <= available! / MIN_SHRINK) last.push(m);
+      // A pickup never sits alone on a line: it leads into the measure after it.
+      const afterPickup = !!line.pickup && last?.length === 1 && last[0] === 0;
+      if (last && (afterPickup || natural([...last, m]) <= available! / MIN_SHRINK)) last.push(m);
       else groups.push([m]);
     }
     drawingWidth = Math.max(MIN_LINE_WIDTH, Math.min(available!, Math.max(...groups.map(natural)) / MIN_SHRINK));

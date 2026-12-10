@@ -348,7 +348,7 @@ describe('time signatures: where the bar lines go', () => {
       .toBe('Quarter note, bar line, quarter note, two beamed eighth notes, quarter note, bar line, half note, quarter rest');
     const pt = createQuestionPool('formulas-compasso', 'pt', 'letter').find(p => p.id === q.id)!;
     expect(choiceOf(pt).choices.find(c => c.value === choiceOf(pt).correct)!.label)
-      .toBe('Semínima, barra de compasso, semínima, duas colcheias unidas por barra, semínima, barra de compasso, mínima, pausa de semínima');
+      .toBe('Semínima, barra de compasso, semínima, duas colcheias unidas por barra de ligação, semínima, barra de compasso, mínima, pausa de semínima');
     expect(pt.prompt).toBe('Onde ficam as barras de compasso? A linha termina num compasso completo.');
     expect(pt.explanation).toContain('sobra no começo 1 tempo, uma anacruse, contada a partir do 3.');
   });

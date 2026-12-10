@@ -62,7 +62,7 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
         <StageNotation width={size.width} height={size.height} max={900} board={board} share={RHYTHM_SHARE}>
           <MeasureNotation line={visual.line} label={visual.label} highlightIndex={visual.highlight} placeholder={visual.placeholder}
             tab={visual.tab} counts={visual.counts} countRoom={countRoom} available={available} width={width}
-            barLines={visual.barLines} signature={visual.signature} />
+            barLines={visual.barLines} signature={visual.signature} spacing={width && !open ? 'values' : undefined} />
         </StageNotation>
       );
     }

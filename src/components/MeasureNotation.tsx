@@ -13,7 +13,7 @@ import {
 import {
   CLEF_ROOM, contentWidth, drawHalo, drawLoco, drawOttava, drawStrings, fitDrawing, hideTabLines, INK, inkNote, lineLayout,
   openLineWidth, READOUT_FONT, SIGNATURE_ROOM, STAFF_AND_TAB_HEIGHT, STAFF_ONLY_HEIGHT, startDrawing, STRING_NAMES_WIDTH, styleStave, TAB_FONT,
-  TIED_IN_ROOM, type DrawingContext, type LineLayout,
+  TIED_IN_ROOM, valuesRoom, type DrawingContext, type LineLayout,
 } from './notation';
 import { useStringNames } from './useStringNames';
 import { usePaletteVersion } from '../theme/useTheme';
@@ -60,6 +60,12 @@ interface LineProps {
   barLines?: boolean;
   /** False draws a dashed box with a question mark in place of the time signature: the meter is the question. */
   signature?: boolean;
+  /**
+   * How a line on one system shares its width among its measures: by their natural widths (the default), or by
+   * their values as a line without bar lines spaces them, so a line drawn at an open line's width keeps its
+   * notes about where the open line had them and a busy measure does not crowd its counts.
+   */
+  spacing?: 'measures' | 'values';
   notes?: never;
   ottava?: never;
 }
@@ -355,7 +361,7 @@ function useAvailableUnits(ref: RefObject<HTMLDivElement | null>, enabled: boole
 
 function LineNotation({
   line, label, highlightIndex, tab = true, placeholder, counts = false, countRoom = false, width: requested, available: given, slurs,
-  signature = true,
+  signature = true, spacing = 'measures',
 }: LineProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { lang } = useI18n();
@@ -390,8 +396,8 @@ function LineNotation({
     const tiedFromBefore = (flat: number) => flat > 0 && !isRest(placed[flat - 1].event) && !!(placed[flat - 1].event as NoteEvent).tie;
 
     systems.forEach(({ measures, staffY, tabY }) => {
-      // Share the line's width among its measures in proportion to their natural widths.
-      const natural = measures.map(m => contentWidth(data.measures[m], !!data.pickup && m === 0));
+      // Share the line's width among its measures in proportion to their natural widths, or to their values.
+      const natural = measures.map(m => (spacing === 'values' ? valuesRoom(data.measures[m]) : contentWidth(data.measures[m], !!data.pickup && m === 0)));
       const opensTied = measures[0] > 0 && tiedFromBefore(placed.find(p => p.measure === measures[0])!.flat);
       const header = CLEF_ROOM + (measures[0] === 0 ? SIGNATURE_ROOM : 0);
       const room = width - left - 10 - header;
@@ -443,8 +449,13 @@ function LineNotation({
         const beats = { num_beats: info.measure / (TICKS_PER_QUARTER / 4), beat_value: 16 };
         const voice = new Voice(beats).setMode(Voice.Mode.SOFT).addTickables(notes);
         const tabVoice = tabStave ? new Voice(beats).setMode(Voice.Mode.SOFT).addTickables(tabs) : null;
+        // A pickup is beamed by where it falls in its measure (VexFlow would group it from its first note);
+        // full measures keep VexFlow's beaming, which groups them the same way.
+        const pickupMeasure = !!data.pickup && m === 0;
         const beams = [
-          ...Beam.generateBeams(notes, { groups }),
+          ...(pickupMeasure
+            ? beamsOf(events, beamGroups(data).filter(group => events.some(p => p.flat === group[0])), notes)
+            : Beam.generateBeams(notes, { groups })),
           ...(tabStave ? Beam.generateBeams(tabs as TabNote[], { stem_direction: 1, groups }) : []),
         ];
         beams.forEach(beam => beam.setStyle({ fillStyle: INK.glyph, strokeStyle: INK.glyph }));
@@ -526,7 +537,7 @@ function LineNotation({
       }
     }
     fitDrawing(el, width, height);
-  }, [content, shape, width, height, highlightIndex, placeholder, counts, names, palette, lang, slurred, signature]);
+  }, [content, shape, width, height, highlightIndex, placeholder, counts, names, palette, lang, slurred, signature, spacing]);
 
   // Lines of several measures take a smaller scale where layouts give notation a large one (the lesson panel).
   const multi = line.measures.length > 1 ? ' vex-line-multi' : '';
@@ -637,7 +648,9 @@ function BarredChoice({ line, bars }: { line: RhythmLine; bars: { at: number[]; 
     const { at, slots }: { at: number[]; slots: number[] } = JSON.parse(barred);
     const placed = placeEvents(data);
     const ctx = startDrawing(el, width, CHOICE_HEIGHT);
-    const staff = new Stave(4, CHOICE_STAFF_Y, width - 8);
+    // No bar line at the start, which could read as one of the choice's, and a final bar line at the end, as on the
+    // line the question draws.
+    const staff = new Stave(4, CHOICE_STAFF_Y, width - 8).setBegBarType(Barline.type.NONE).setEndBarType(Barline.type.END);
     styleStave(staff).setNoteStartX(staff.getX() + 16).setContext(ctx).draw();
     const notes = placed.map(p => staffTickable(p.event, { highlighted: false, hidden: false, wholeMeasure: false }));
     const tickables: Tickable[] = [];
