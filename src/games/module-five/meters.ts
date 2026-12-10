@@ -47,14 +47,16 @@ export function meterSubject(questionId: string): string {
  * - `bottom-as-count`: the bottom number read as the beats in a measure (2/4 and 3/4 barred in fours);
  * - `cut-as-two-four`: ¢ read as 2/4, two quarter notes a measure;
  * - `common-as-cut`: C taken for ¢, which alone bars the same, and with ¢ read as 2/4 bars in twos;
- * - `pickup-ignored`: counting from the first note as if it were count 1.
+ * - `pickup-ignored`: counting from the first note as if it were count 1;
+ * - `from-the-end`: counting back from the end, as the prompt suggests, on a line without a pickup: only
+ *   wrong with a misreading of the values, which then leaves a measure short at the start instead of the end.
  */
 export type BarMistake =
   | 'one-each' | 'dot-ignored' | 'dot-as-beat' | 'eighth-as-quarter' | 'rests-skipped' | 'bottom-as-count' | 'cut-as-two-four' | 'common-as-cut'
-  | 'pickup-ignored';
+  | 'pickup-ignored' | 'from-the-end';
 export const BAR_MISTAKES: readonly BarMistake[] = [
   'pickup-ignored', 'cut-as-two-four', 'common-as-cut', 'bottom-as-count', 'one-each', 'dot-ignored', 'dot-as-beat', 'eighth-as-quarter',
-  'rests-skipped',
+  'rests-skipped', 'from-the-end',
 ];
 /** Misreadings of how long the values are: counting every value as one beat stands in for all of them. */
 const VALUE_MISTAKES: readonly BarMistake[] = ['dot-ignored', 'dot-as-beat', 'eighth-as-quarter', 'rests-skipped'];
@@ -86,6 +88,8 @@ export function barringOf(line: RhythmLine, mistakes: readonly BarMistake[] = []
     measure = 2 * Q;
   }
   if (has('pickup-ignored') && !line.pickup) return null;
+  // A line with a pickup is always counted back from the end; counting back is a choice only on one without.
+  if (has('from-the-end') && (line.pickup || mistakes.length < 2)) return null;
   // Every value as one beat of the reading's meter: a quarter, or a half in ¢ read as 2/2.
   const unit = measure / (has('bottom-as-count') ? 4 : has('cut-as-two-four') ? 2 : top);
   const length = (e: RhythmEvent) => {
@@ -104,7 +108,7 @@ export function barringOf(line: RhythmLine, mistakes: readonly BarMistake[] = []
     starts.push(total);
     total += length(p.event);
   }
-  const fromStart = !line.pickup || has('pickup-ignored');
+  const fromStart = (!line.pickup && !has('from-the-end')) || has('pickup-ignored');
   const read: number[] = [];
   if (fromStart) for (let b = measure; b < total; b += measure) read.push(b);
   else for (let b = total - measure; b > 0; b -= measure) read.unshift(b);
@@ -153,6 +157,9 @@ export const BARRING_RULES: readonly [string, BarringRule][] = [
   }],
   ['most measures', bars => bars.length],
   ['fewest measures', bars => -bars.length],
+  // A pickup puts the first bar line early: the earliest one must not give it away.
+  ['the first bar line earliest', bars => -bars[0]],
+  ['the first bar line latest', bars => bars[0]],
   ['closest to the others', (bars, all) => -all.reduce((sum, other) => sum + barDistance(bars, other), 0)],
   ['farthest from the others', (bars, all) => all.reduce((sum, other) => sum + barDistance(bars, other), 0)],
   // Measures all of one length, whatever the signature says: strictly, or with a shorter one at either end.
@@ -163,6 +170,8 @@ export const BARRING_RULES: readonly [string, BarringRule][] = [
     const size = Math.max(...inner);
     return inner.every(l => l === size) && all.every(l => l <= size) ? 1 : 0;
   }],
+  // The prompt says the line ends with a full measure: a learner may check only the last one.
+  ['the last measure full', (bars, _, line) => (lengths(line, bars).at(-1) === METERS[line.meter].measure ? 1 : 0)],
 ];
 
 /** How often a rule finds the right choice of one question: 1, 0, or a share when several choices tie. */
@@ -216,8 +225,8 @@ const requiredMistake = (line: RhythmLine): BarMistake | undefined =>
  * than every wrong one a step from the right one.
  */
 export function barringBank(lines: RhythmLine[]): { bars: number[]; mistakes: BarMistake[] }[][] {
-  const totals = BARRING_RULES.map(() => 0);
-  return lines.map((line, n) => {
+  // Every way to offer three wrong barrings for each line, with how each rule scores it.
+  const options = lines.map(line => {
     const right = barringOf(line)!;
     const wrong = wrongBarrings(line);
     const required = requiredMistake(line);
@@ -231,20 +240,51 @@ export function barringBank(lines: RhythmLine[]): { bars: number[]; mistakes: Ba
     };
     choose(0, []);
     if (!triples.length) throw new Error(`Too few wrong barrings for ${line.meter} ${JSON.stringify(right)}`);
-    const target = (n + 1) * 0.25;
     // A chain: a wrong barring whose misreadings hold another offered one's, so it is a step from it.
     const chained = (ws: WrongBarring[]) => ws.some(a => ws.some(b => a !== b && b.mistakes.length > a.mistakes.length
       && a.mistakes.every(m => b.mistakes.includes(m))));
-    const cost = (ws: WrongBarring[]) => {
+    return triples.map(ws => {
       const choices = [right, ...ws.map(w => w.bars)];
-      const rules = BARRING_RULES.reduce((sum, [, rule], r) => sum + (totals[r] + barringRuleScore(rule, choices, 0, line) - target) ** 2, 0);
-      return rules + (chained(ws) ? 0 : 0.05) + ws.reduce((sum, w) => sum + 0.001 * w.mistakes.length, 0);
-    };
-    const best = triples.reduce((a, b) => (cost(b) < cost(a) - 1e-9 ? b : a));
-    const choices = [right, ...best.map(w => w.bars)];
-    BARRING_RULES.forEach(([, rule], r) => { totals[r] += barringRuleScore(rule, choices, 0, line); });
-    return [{ bars: right, mistakes: [] }, ...best];
+      return {
+        ws, right, scores: BARRING_RULES.map(([, rule]) => barringRuleScore(rule, choices, 0, line)),
+        // Single misreadings and chains are preferred when the rules are even.
+        extra: (chained(ws) ? 0 : 0.05) + ws.reduce((sum, w) => sum + 0.001 * w.mistakes.length, 0),
+      };
+    });
   });
+  // Line by line, each rule is steered toward a quarter of the lines so far, and a rule past 30 % weighs more.
+  const totals = BARRING_RULES.map(() => 0);
+  const picked = options.map((triples, n) => {
+    const target = (n + 1) * 0.25;
+    const cost = (o: typeof triples[number]) => o.scores.reduce((sum, score, r) => {
+      const total = totals[r] + score;
+      return sum + (total - target) ** 2 + 10 * Math.max(0, total - (n + 1) * 0.3) ** 2;
+    }, 0) + o.extra;
+    const best = triples.reduce((a, b) => (cost(b) < cost(a) - 1e-9 ? b : a));
+    best.scores.forEach((score, r) => { totals[r] += score; });
+    return best;
+  });
+  // Then the bank as a whole: one line's choices at a time are swapped while that lowers the rule that wins most
+  // often (then the spread of all rules), so no rule ends up over the others because of an early line.
+  const measure = (set: typeof picked) => {
+    const sums = BARRING_RULES.map((_, r) => set.reduce((sum, o) => sum + o.scores[r], 0) / set.length);
+    return { worst: Math.max(...sums), spread: sums.reduce((sum, x) => sum + (x - 0.25) ** 2, 0) + set.reduce((sum, o) => sum + o.extra, 0) / 100 };
+  };
+  for (let pass = 0, improved = true; improved && pass < 20; pass++) {
+    improved = false;
+    options.forEach((triples, n) => {
+      for (const o of triples) {
+        const now = measure(picked);
+        const trial = picked.map((p, k) => (k === n ? o : p));
+        const then = measure(trial);
+        if (then.worst < now.worst - 1e-9 || (Math.abs(then.worst - now.worst) < 1e-9 && then.spread < now.spread - 1e-9)) {
+          picked[n] = o;
+          improved = true;
+        }
+      }
+    });
+  }
+  return picked.map(o => [{ bars: o.right, mistakes: [] }, ...o.ws]);
 }
 
 /**
@@ -253,24 +293,26 @@ export function barringBank(lines: RhythmLine[]): { bars: number[]; mistakes: Ba
  * short, so four drawings of them fit the answer buttons; every note lies
  * between E4 and C5, so the four share one size. ¢ lines hold halves and
  * quarters only (its eighths have no count here). A line with a pickup ends
- * with a full measure.
+ * with a full measure. Misread values come before the last measure in most
+ * lines, so a learner counting back from the end with a misreading also ends
+ * on a full measure: checking only the last measure does not find the answer.
  */
 export const BARS_ITEMS: readonly BarsItem[] = [
-  { meter: '2/4', rhythm: 'h | q qr | q 8 8 | q q', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4', 'g/4'] },
-  { meter: '2/4', rhythm: 'q | q 8 8 | q qr | q 8 8', pitches: ['e/4', 'a/4', 'g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4'], pickup: true },
+  { meter: '2/4', rhythm: 'q qr | 8 8 8 8 | h | q q', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4', 'g/4', 'e/4'] },
+  { meter: '2/4', rhythm: 'q | q qr | 8 8 8 8 | q q', pitches: ['e/4', 'a/4', 'g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4'], pickup: true },
   { meter: '2/4', rhythm: '8 8 | 8 8 q | qr q | q q', pitches: ['g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'e/4', 'f/4', 'g/4'], pickup: true },
-  { meter: '3/4', rhythm: 'hd | q q 8 8 | q qr q | hd', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'f/4', 'e/4'] },
-  { meter: '3/4', rhythm: 'h q | q 8 8 q | qr q q | hd', pitches: ['g/4', 'e/4', 'f/4', 'g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'g/4'] },
+  { meter: '3/4', rhythm: 'hd | q 8 8 q | q qr q | hd', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'f/4', 'e/4'] },
+  { meter: '3/4', rhythm: 'qd 8 q | qr q q | h q | hd', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4', 'f/4', 'g/4'] },
   { meter: '3/4', rhythm: 'q | q 8 8 q | h qr', pitches: ['e/4', 'a/4', 'b/4', 'c/5', 'a/4', 'g/4'], pickup: true },
-  { meter: '3/4', rhythm: 'q q | q 8 8 q | qr q q', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'g/4', 'f/4', 'e/4', 'g/4'], pickup: true },
-  { meter: '4/4', rhythm: 'h 8 8 q | hd q | h q q', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'a/4', 'g/4', 'e/4', 'f/4', 'g/4'] },
-  { meter: '4/4', rhythm: 'q | hd q | h qr q', pitches: ['g/4', 'c/5', 'b/4', 'a/4', 'g/4'], pickup: true },
-  { meter: '4/4', rhythm: 'q q | h qr q | qd 8 q q', pitches: ['e/4', 'f/4', 'g/4', 'e/4', 'a/4', 'g/4', 'f/4', 'e/4'], pickup: true },
-  { meter: 'C', rhythm: 'q q h | h hr | qd 8 q q', pitches: ['g/4', 'a/4', 'b/4', 'g/4', 'c/5', 'b/4', 'a/4', 'g/4'] },
-  { meter: 'C', rhythm: 'q q | h q q | 8 8 q h', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4', 'g/4'], pickup: true },
-  { meter: 'C', rhythm: '8 8 | h qr q | h q q', pitches: ['e/4', 'f/4', 'g/4', 'c/5', 'b/4', 'a/4', 'g/4'], pickup: true },
-  { meter: '¢', rhythm: 'hr h | q q q q | h h', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'g/4'] },
-  { meter: '¢', rhythm: 'h q q | h hr | h q q', pitches: ['c/5', 'b/4', 'a/4', 'g/4', 'a/4', 'b/4', 'c/5'] },
+  { meter: '3/4', rhythm: '8 8 | q 8 8 q | qr q q', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'g/4', 'f/4', 'e/4', 'g/4'], pickup: true },
+  { meter: '4/4', rhythm: 'h q q | hd q | q 8 8 h', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4', 'g/4', 'f/4', 'e/4'] },
+  { meter: '4/4', rhythm: 'q | hd q | h qr q | q h q', pitches: ['g/4', 'c/5', 'b/4', 'a/4', 'g/4', 'f/4', 'e/4', 'g/4'], pickup: true },
+  { meter: '4/4', rhythm: '8 8 | hd q | h qr q | hd q', pitches: ['e/4', 'f/4', 'g/4', 'e/4', 'a/4', 'g/4', 'f/4', 'e/4'], pickup: true },
+  { meter: 'C', rhythm: 'h hr | h h | qd 8 q q', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4', 'g/4'] },
+  { meter: 'C', rhythm: 'q | h qr q | hd q | h q q', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'f/4', 'e/4'], pickup: true },
+  { meter: 'C', rhythm: 'q | q q qr q | hd q | hd q', pitches: ['g/4', 'c/5', 'b/4', 'a/4', 'g/4', 'e/4', 'f/4', 'g/4'], pickup: true },
+  { meter: '¢', rhythm: 'h q q | hr h | h h', pitches: ['c/5', 'b/4', 'a/4', 'g/4', 'e/4', 'g/4'] },
+  { meter: '¢', rhythm: 'h hr | q q q q | h h', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'g/4'] },
   { meter: '¢', rhythm: 'q q | h q q | hr h', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'b/4', 'c/5'], pickup: true },
 ];
 

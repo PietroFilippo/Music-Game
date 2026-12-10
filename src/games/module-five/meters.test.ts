@@ -122,7 +122,7 @@ describe('time signatures: every line', () => {
     const six = pool.find(q => q.id === 'six-q.8.qd-2')!.sound!.rhythm!;
     expect(six.tempo).toBe(60);
     expect(six.clicks.filter(c => c.start < six.countIn).map(c => c.level)).toEqual([2, 0, 0, 1, 0, 0]);
-    const cut = pool.find(q => q.id === 'bars-cut-h.q.q_h.hr_h.q.q')!.sound!.rhythm!;
+    const cut = pool.find(q => q.id === 'bars-cut-h.q.q_hr.h_h.h')!.sound!.rhythm!;
     expect(cut.tempo).toBe(60);
     expect(cut.clicks.filter(c => c.start < cut.countIn).map(c => [c.start, c.level])).toEqual([[0, 2], [96, 1]]);
   });
@@ -234,36 +234,39 @@ describe('time signatures: where the bar lines go', () => {
   });
 
   it('builds every wrong barring from one or two real misreadings, the pickup ignored and ¢ read as 2/4 always among them', () => {
-    // Misreadings recomputed from the text: each value's length as a learner reads it, the measure they count, and where they start.
-    type Reading = { length: (t: Token) => number; measure: number; fromStart: boolean };
+    // Misreadings recomputed from the text: each value's length as a learner reads it, the measure they count, and where
+    // they start counting (`from`: the first note, or back from the end; undefined: as the line asks, back from the end
+    // when it has a pickup and from the first note otherwise).
+    type Reading = { length: (t: Token) => number; measure: number; from?: 'start' | 'end' };
     const readings = (q: FretboardQuestion): Record<string, Reading> => {
       const item = itemOf(q);
       const measure = MEASURE_QUARTERS[item.meter];
       const beat = item.meter === '¢' ? 2 : 1;
       const plain = (t: Token) => t.quarters;
       const out: Record<string, Reading> = {
-        'pickup ignored': { length: plain, measure, fromStart: true },
-        'every value one beat': { length: () => beat, measure, fromStart: !item.pickup },
-        'dot read as nothing': { length: t => (t.dot ? t.quarters / 1.5 : t.quarters), measure, fromStart: !item.pickup },
-        'eighth read as a beat': { length: t => (t.value === '8' ? 1 : t.quarters), measure, fromStart: !item.pickup },
-        'rests skipped': { length: t => (t.rest ? 0 : t.quarters), measure, fromStart: !item.pickup },
-        'dot read as a beat': { length: t => (t.value === 'qd' ? 2 : t.quarters), measure, fromStart: !item.pickup },
+        'every value one beat': { length: () => beat, measure },
+        'dot read as nothing': { length: t => (t.dot ? t.quarters / 1.5 : t.quarters), measure },
+        'eighth read as a beat': { length: t => (t.value === '8' ? 1 : t.quarters), measure },
+        'rests skipped': { length: t => (t.rest ? 0 : t.quarters), measure },
+        'dot read as a beat': { length: t => (t.value === 'qd' ? 2 : t.quarters), measure },
       };
-      if (item.meter === '2/4' || item.meter === '3/4') out['bottom number as the beats'] = { length: plain, measure: 4, fromStart: !item.pickup };
-      if (item.meter === '¢' || item.meter === 'C') out['read as 2/4'] = { length: plain, measure: 2, fromStart: !item.pickup };
-      if (item.meter === '¢') out['read as 2/4, each value one beat'] = { length: () => 1, measure: 2, fromStart: !item.pickup };
+      if (item.pickup) out['pickup ignored'] = { length: plain, measure, from: 'start' };
+      else out['counted back from the end'] = { length: plain, measure, from: 'end' };
+      if (item.meter === '2/4' || item.meter === '3/4') out['bottom number as the beats'] = { length: plain, measure: 4 };
+      if (item.meter === '¢' || item.meter === 'C') out['read as 2/4'] = { length: plain, measure: 2 };
+      if (item.meter === '¢') out['read as 2/4, each value one beat'] = { length: () => 1, measure: 2 };
       return out;
     };
     const barring = (q: FretboardQuestion, ...parts: Reading[]) => {
       const ts = tokens(rhythmOf(q));
       const length = (t: Token) => parts.reduce((l, p) => (p.length(t) !== t.quarters ? p.length(t) : l), t.quarters);
       const measure = parts.reduce((m, p) => (p.measure !== MEASURE_QUARTERS[itemOf(q).meter] ? p.measure : m), MEASURE_QUARTERS[itemOf(q).meter]);
-      const fromStart = parts.some(p => p.fromStart) || !itemOf(q).pickup;
+      const from = parts.find(p => p.from)?.from ?? (itemOf(q).pickup ? 'end' : 'start');
       const starts: number[] = [];
       let total = 0;
       for (const t of ts) { starts.push(total); total += length(t); }
       const read: number[] = [];
-      if (fromStart) for (let b = measure; b < total; b += measure) read.push(b);
+      if (from === 'start') for (let b = measure; b < total; b += measure) read.push(b);
       else for (let b = total - measure; b > 0; b -= measure) read.unshift(b);
       const bars = read.map(b => starts.indexOf(b));
       return bars.some(i => i <= 0) ? null : bars.map(i => ts[i].start).join(',');
@@ -284,6 +287,8 @@ describe('time signatures: where the bar lines go', () => {
       for (const c of wrong) expect(found.has(barsOf(c.value).join(',')), `${q.id}: ${c.value}`).toBe(true);
       const offered = wrong.map(c => barsOf(c.value).join(','));
       if (itemOf(q).pickup) expect(offered, q.id).toContain(barring(q, named['pickup ignored']));
+      // Counted back from the end with the values read right is the right barring itself.
+      if (!itemOf(q).pickup) expect(barring(q, named['counted back from the end']), q.id).toBe(rightBars(q).join(','));
       if (itemOf(q).meter === '¢') expect(offered, q.id).toContain(barring(q, named['read as 2/4']));
     }
     // The engine finds the same misreadings, each once.
@@ -320,6 +325,8 @@ describe('time signatures: where the bar lines go', () => {
         const inner = all.length > 2 ? all.slice(1, -1) : all;
         return inner.every(l => l === Math.max(...inner)) && all.every(l => l <= Math.max(...inner)) ? 1 : 0;
       }],
+      // The prompt says the line ends with a full measure: checking only the last one.
+      ['the last measure full', (v, _, q) => (lengths(q, v).at(-1) === MEASURE_QUARTERS[itemOf(q).meter] ? 1 : 0)],
     ];
     for (const [name, rule] of rules) expect(success(questions, rule), name).toBeLessThanOrEqual(0.4);
     for (const slot of [0, 1, 2, 3]) expect(success(questions, (v, values) => (values.indexOf(v) === slot ? 1 : 0)), `choice ${slot + 1}`).toBeLessThanOrEqual(0.3);
