@@ -22,8 +22,12 @@ const EIGHTH = Q / 2;
 export const meterLine = (meter: Meter, rhythm: string, pitches: readonly string[], pickup = false): RhythmLine =>
   buildLine(meter, rhythm, pitches, key => ({ position: firstPositionOf(key)[0] }), { pickup });
 
-/** What Listen plays: a measure of clicks to count in, then the line, at the meter's tempo (see LISTEN_TEMPO). */
-export const meterSound = (line: RhythmLine): QuestionSound => ({ rhythm: lineSound(line, { tempo: LISTEN_TEMPO[line.meter], clicks: true }) });
+/**
+ * What Listen plays: a measure of clicks to count in, then the line, at the meter's tempo (see LISTEN_TEMPO), or at
+ * `tempo` main beats a minute where a lesson compares two meters at one speed of eighths.
+ */
+export const meterSound = (line: RhythmLine, tempo = LISTEN_TEMPO[line.meter]): QuestionSound =>
+  ({ rhythm: lineSound(line, { tempo, clicks: true }) });
 
 /** A meter for IDs, without the slash: 24, 34, 44, 68, c, cut. */
 const METER_CODES: Record<Meter, string> = { '2/4': '24', '3/4': '34', '4/4': '44', '6/8': '68', C: 'c', '¢': 'cut' };

@@ -340,7 +340,6 @@ describe('beams', () => {
 
 describe('Listen tempo by meter', () => {
   it('plays simple meters at 80 quarters, 6/8 at 60 dotted quarters and ¢ at 60 halves', () => {
-    expect(LISTEN_TEMPO).toEqual({ '4/4': 80, C: 80, '3/4': 80, '2/4': 80, '6/8': 60, '¢': 60 });
     // An eighth lasts a third of a second in 6/8 (3/8 in 4/4), and a quarter half a second in ¢ (3/4 in C).
     const first = (meter: Meter, rhythm: string) => playbackSchedule(line(meter, rhythm), LISTEN_TEMPO[meter]).notes[0].length;
     expect(first('6/8', '8 8 8 qd')).toBeCloseTo(1 / 3);

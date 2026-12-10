@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { soundingMidi } from '../../music/guitar';
-import { lineProblems, LISTEN_TEMPO, spokenCounts, type Meter, type RhythmLine } from '../../music/timing';
+import { lineProblems, LISTEN_TEMPO, spokenCounts, timingInSeconds, type Meter, type RhythmLine } from '../../music/timing';
 import type { FretboardQuestion, QuestionVisual } from '../fretboard/model';
 import {
-  BARS_ITEMS, barringOf, meterCues, meterSubject, METER_ITEMS, SIGNATURE_CHOICES, SIX_ITEMS, wrongBarrings,
+  BARS_ITEMS, barringOf, meterCues, meterLine, meterSound, meterSubject, METER_ITEMS, SIGNATURE_CHOICES, SIX_ITEMS, wrongBarrings,
 } from './meters';
 import { createQuestionDeck, createQuestionGroups, createQuestionPool } from './questions';
 
@@ -137,6 +137,10 @@ describe('time signatures: every line', () => {
     const six = pool.find(q => q.id === 'six-q.8.qd-2')!.sound!.rhythm!;
     expect(six.tempo).toBe(60);
     expect(six.clicks.filter(c => c.start < six.countIn).map(c => c.level)).toEqual([2, 0, 0, 1, 0, 0]);
+    // Set beside 6/8 (the lesson), 3/4 at 90 quarter notes plays its eighths as fast as 6/8 at its own 60.
+    const eighth = (meter: Meter, tempo?: number) => timingInSeconds(meterSound(meterLine(meter, '8 8 8 8 8 8', Array<string>(6).fill('g/4')), tempo).rhythm!).notes[0].length;
+    expect(eighth('3/4', 90)).toBeCloseTo(eighth('6/8'));
+    expect(eighth('3/4')).toBeGreaterThan(eighth('6/8'));
     const cut = pool.find(q => q.id === 'bars-cut-h.q.q_hr.h_h.h')!.sound!.rhythm!;
     expect(cut.tempo).toBe(60);
     expect(cut.clicks.filter(c => c.start < cut.countIn).map(c => [c.start, c.level])).toEqual([[0, 2], [96, 1]]);
