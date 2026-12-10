@@ -37,12 +37,12 @@ export type QuestionVisual =
    * `countRoom` keeps their room empty, so the feedback's drawing with counts replaces it in place.
    * `barLines: false` draws every value on one staff with no bar lines before the final one (where they go is
    * the question); `signature: false` draws a box with a question mark in place of the time signature.
-   * `width`: the drawing's width in the two-pane stage, so a line drawn there again with its counts and bar
-   * lines keeps the size of the open line it replaces.
+   * `openWidth`: in the two-pane stage, the width of the same line drawn without bar lines, so the line drawn
+   * again with its bar lines and counts replaces that open line in place.
    */
   | {
     kind: 'rhythm'; line: RhythmLine; label: string; highlight?: number; placeholder?: number; tab?: boolean; counts?: boolean;
-    countRoom?: boolean; barLines?: boolean; signature?: boolean; width?: number;
+    countRoom?: boolean; barLines?: boolean; signature?: boolean; openWidth?: boolean;
   }
   /**
    * A rhythm to hear before answering: a Listen button in the question area that counts in and plays it.

@@ -58,6 +58,7 @@ export const GAMES: Record<GameId, ComponentType<GameProps>> = {
   pausas: moduleFiveGame('pausas'),
   colcheias: moduleFiveGame('colcheias'),
   'ponto-ligadura': moduleFiveGame('ponto-ligadura'),
+  'formulas-compasso': moduleFiveGame('formulas-compasso'),
 };
 
 function moduleFourGame(id: ModuleFourId) {

@@ -32,6 +32,10 @@
 .notation-pair { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
 .notation-pair figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
 .notation-pair figcaption { font-size: var(--t-1); font-weight: 500; color: var(--muted); margin-top: auto; padding-top: 6px; }
+/* Lines of different meters one under another, each named underneath (the Time Signatures lesson). */
+.notation-stack { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--s3); }
+.notation-stack figure { margin: 0; max-width: 100%; display: flex; flex-direction: column; align-items: center; }
+.notation-stack figcaption { font-size: var(--t-1); font-weight: 500; color: var(--muted); padding-top: 2px; }
 /* Fretboard explorer: toggles, the board as wide as its container allows, then
    the readout beside the written note (stacked when narrow). */
 .explorer { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--s4); }

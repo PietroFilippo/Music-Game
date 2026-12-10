@@ -56,7 +56,7 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
       // A line without bar lines never wraps and keeps its width; in the stage, the same line drawn again with its
       // bar lines and counts keeps that width too, so it replaces it in place. Stacked, that drawing wraps as usual.
       const open = visual.barLines === false;
-      const width = open || wide ? visual.width ?? (open ? openLineWidth(visual.line) : undefined) : undefined;
+      const width = open || (wide && visual.openWidth) ? openLineWidth(visual.line) : undefined;
       const size = lineLayout(visual.line, { tab: open ? false : visual.tab ?? true, counts: visual.counts || countRoom, available, width });
       return (
         <StageNotation width={size.width} height={size.height} max={900} board={board} share={RHYTHM_SHARE}>
