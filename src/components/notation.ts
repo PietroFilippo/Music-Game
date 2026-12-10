@@ -241,7 +241,7 @@ export function openLineWidth(line: RhythmLine) {
 
 /** The room a measure's values take in a line without bar lines: each by its length, as a printed line spaces them. */
 export function valuesRoom(measure: Measure) {
-  return measure.reduce((sum, e) => sum + 30 + 8 * Math.min(4, eventTicks(e) / TICKS_PER_QUARTER), 0);
+  return measure.reduce((sum, e) => sum + 30 + 12 * Math.min(4, eventTicks(e) / TICKS_PER_QUARTER), 0);
 }
 
 /** One line of a drawing: its measures, where it sits, and where its staff, tab and counts go. */

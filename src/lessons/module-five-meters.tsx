@@ -208,8 +208,8 @@ export function MeterLesson({ onExit, onPractice }: LessonProps) {
         Toque seis colcheias na 3ª corda solta, {n('g/4')}, com palhetada alternada. Primeiro em 3/4: conte {saidCounts(guitarThree)} e acentue os números, palhetando mais forte a cada duas
         notas. Depois em 6/8: conte {saidCounts(guitarSix)} e acentue só o 1 e o 4, a cada três notas. Com
         palhetada alternada, o 4 cai numa palhetada para cima: acentue-a mesmo assim, ou palhete
-        baixo-cima-baixo, baixo-cima-baixo, recomeçando para baixo em cada tempo. As notas são as mesmas; o que muda
-        é onde cai o acento, e é ele que faz o ouvinte sentir três tempos ou dois. Depois faça o mesmo com um
+        baixo-cima-baixo, baixo-cima-baixo. As notas são as mesmas; é o acento que faz o ouvinte sentir três tempos
+        ou dois. Depois faça o mesmo com um
         acorde, palhetando para baixo e para cima. Ouvir marca os tempos com cliques, o 1 mais forte, com as
         colcheias na mesma velocidade nos dois: toque junto.
       </>,
@@ -217,9 +217,8 @@ export function MeterLesson({ onExit, onPractice }: LessonProps) {
         Play six eighths on the open 3rd string, {n('g/4')}, with alternate picking. First in 3/4:
         count {saidCounts(guitarThree)} and accent the numbers, picking harder every two notes. Then in 6/8: count{' '}
         {saidCounts(guitarSix)} and accent only 1 and 4, every three notes. With alternate picking, 4 falls on an
-        upstroke: accent it anyway, or pick down-up-down, down-up-down, starting each beat with a downstroke. The
-        notes are the same; what changes is where the accent falls, and that is what makes a listener feel three
-        beats or two. Then strum a chord the same way, down and up. Listen marks the beats with clicks, 1 the
+        upstroke: accent it anyway, or pick down-up-down, down-up-down. The notes are the same; the accent is what
+        makes a listener feel three beats or two. Then strum a chord the same way, down and up. Listen marks the beats with clicks, 1 the
         loudest, with the eighths at one speed in both: play along.
       </>,
       <>
