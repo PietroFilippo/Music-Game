@@ -325,26 +325,31 @@ export function meterCues(line: RhythmLine): { compound: string[]; simple: strin
  * where the signature goes. Measures of two or four quarter notes are 2/4 or
  * 4/4; measures of three are 3/4 or 6/8, told apart by how the eighths are
  * beamed and where the longer values and rests fall (see meterCues). Most
- * lines are 3/4 or 6/8. A pickup is never the measure to go by.
+ * lines are 3/4 or 6/8. A pickup is never the measure to go by: two pickups
+ * would read as another meter (two beats of 3/4 as 2/4, three of 4/4 as
+ * 3/4). The lines are chosen so that neither their length, the number of
+ * values in a measure, dots, eighths nor rests tell the meter.
  */
 export const METER_ITEMS: readonly MeterItem[] = [
-  { meter: '6/8', rhythm: '8 8 8 8 8 8 | qd qd', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'e/4', 'd/4', 'c/4', 'g/4'] },
-  { meter: '6/8', rhythm: 'q 8 q 8 | 8 8 8 8 8 8', pitches: ['e/4', 'f/4', 'g/4', 'e/4', 'a/4', 'g/4', 'f/4', 'e/4', 'd/4', 'c/4'] },
-  { meter: '6/8', rhythm: '8 q 8 8 8 | q 8 q 8', pitches: ['g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'e/4', 'f/4', 'g/4', 'e/4'] },
-  { meter: '6/8', rhythm: 'q 8 8 8 8 | qd qdr | qd qd', pitches: ['c/5', 'b/4', 'a/4', 'g/4', 'f/4', 'e/4', 'g/4', 'c/4'] },
+  { meter: '6/8', rhythm: 'q 8 q 8 | 8 8 8 q 8', pitches: ['e/4', 'f/4', 'g/4', 'e/4', 'a/4', 'g/4', 'f/4', 'e/4', 'd/4'] },
+  { meter: '6/8', rhythm: 'q 8 8 8 8 | q 8 8 8 8', pitches: ['c/5', 'b/4', 'a/4', 'g/4', 'f/4', 'e/4', 'f/4', 'g/4', 'a/4', 'b/4'] },
+  { meter: '6/8', rhythm: '8 q 8 8 8 | qd qd', pitches: ['g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'e/4', 'c/4'] },
+  { meter: '6/8', rhythm: 'qd q 8 | 8 8 8 qd | hd', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'e/4', 'g/4'] },
+  { meter: '6/8', rhythm: 'q 8 q 8 | qd qd', pitches: ['c/4', 'd/4', 'e/4', 'c/4', 'g/4', 'c/4'] },
   { meter: '6/8', rhythm: 'qd qd | qd qdr | hd', pitches: ['e/4', 'g/4', 'a/4', 'b/4'] },
-  { meter: '6/8', rhythm: '8 | qd 8 8 8 | q 8 qd', pitches: ['d/4', 'g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4', 'g/4'], pickup: true },
-  { meter: '3/4', rhythm: 'q q q | h q', pitches: ['c/4', 'e/4', 'g/4', 'c/5', 'g/4'] },
-  { meter: '3/4', rhythm: '8 8 8 8 8 8 | hd', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'b/4', 'a/4', 'g/4'] },
-  { meter: '3/4', rhythm: 'qd 8 q | h q | hd', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'a/4', 'g/4'] },
-  { meter: '3/4', rhythm: 'q 8 8 q | qr q q | h q', pitches: ['d/4', 'e/4', 'f/4', 'g/4', 'a/4', 'g/4', 'f/4', 'e/4'] },
-  { meter: '3/4', rhythm: 'q | h q | qd 8 q | hd', pitches: ['d/4', 'g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'g/4'], pickup: true },
+  { meter: '6/8', rhythm: '8 8 8 | qd qd | q 8 qd', pitches: ['d/4', 'e/4', 'f/4', 'g/4', 'e/4', 'c/4', 'd/4', 'c/4'], pickup: true },
+  { meter: '3/4', rhythm: 'q 8 8 q | h q', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'e/4'] },
+  { meter: '3/4', rhythm: '8 8 8 8 q | hd', pitches: ['g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'e/4'] },
   { meter: '3/4', rhythm: 'h q | 8 8 q 8 8 | hd', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'c/5', 'b/4', 'a/4', 'g/4'] },
-  { meter: '2/4', rhythm: 'q q | 8 8 q | h', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'c/4'] },
+  { meter: '3/4', rhythm: 'q 8 8 8 8 | h q', pitches: ['c/5', 'b/4', 'a/4', 'g/4', 'f/4', 'e/4', 'd/4'] },
+  { meter: '3/4', rhythm: 'h qr | 8 8 8 8 q | hd', pitches: ['g/4', 'a/4', 'b/4', 'a/4', 'g/4', 'f/4', 'e/4'] },
+  { meter: '3/4', rhythm: '8 8 q q | h q | q q q | hd', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'e/4', 'f/4', 'd/4', 'b/3', 'c/4'] },
+  { meter: '3/4', rhythm: 'q q | h q | hd', pitches: ['e/4', 'f/4', 'g/4', 'c/5', 'g/4'], pickup: true },
   { meter: '2/4', rhythm: '8 8 8 8 | qd 8 | h', pitches: ['g/4', 'f/4', 'e/4', 'd/4', 'e/4', 'f/4', 'e/4'] },
-  { meter: '2/4', rhythm: '8 8 | q q | 8 8 8 8 | h', pitches: ['g/4', 'a/4', 'b/4', 'g/4', 'a/4', 'b/4', 'c/5', 'a/4', 'g/4'], pickup: true },
-  { meter: '4/4', rhythm: 'h q q | qd 8 h', pitches: ['e/4', 'g/4', 'a/4', 'b/4', 'a/4', 'g/4'] },
-  { meter: '4/4', rhythm: 'q 8 8 q q | w', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'e/4'] },
+  { meter: '2/4', rhythm: 'q 8 8 | q q | h', pitches: ['c/4', 'e/4', 'g/4', 'c/5', 'g/4', 'e/4'] },
+  { meter: '2/4', rhythm: '8 8 | q q | h', pitches: ['g/4', 'a/4', 'b/4', 'g/4', 'c/5'], pickup: true },
+  { meter: '4/4', rhythm: 'q q h | 8 8 q h | w', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'g/4', 'f/4', 'e/4', 'd/4'] },
+  { meter: '4/4', rhythm: 'q 8 8 q q | qd 8 h | w', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'a/4', 'g/4', 'e/4', 'c/4'] },
   { meter: '4/4', rhythm: 'q q q | h h | w', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'g/4', 'e/4'], pickup: true },
 ];
 
@@ -373,19 +378,19 @@ export const SIX_ITEMS: readonly SixItem[] = [
   { rhythm: 'q 8 qd', pitches: ['g/4', 'a/4', 'b/4'], ring: 2 },
   { rhythm: '8 8r 8 qd', pitches: ['d/4', 'e/4', 'c/4'], ring: 3 },
   // Count 4
-  { rhythm: 'qd 8 8 8', pitches: ['c/4', 'e/4', 'f/4', 'g/4'], ring: 2 },
+  { rhythm: '8 q 8 q', pitches: ['c/4', 'e/4', 'f/4', 'g/4'], ring: 3 },
   { rhythm: 'qdr 8 8 8 | qd qd', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'g/4'], ring: 2 },
   { rhythm: '8 8 | qd q 8 | hd', pitches: ['e/4', 'f/4', 'g/4', 'a/4', 'b/4', 'g/4'], ring: 4, pickup: true },
-  { rhythm: 'qd 8 8 8 | qdr q 8', pitches: ['a/4', 'g/4', 'f/4', 'e/4', 'd/4', 'e/4'], ring: 6 },
+  { rhythm: 'q 8 8 8 8 | qdr qd', pitches: ['a/4', 'g/4', 'f/4', 'e/4', 'd/4', 'e/4'], ring: 7 },
   // Count 5
   { rhythm: 'qd 8r q', pitches: ['e/4', 'g/4'], ring: 3 },
   { rhythm: 'qd 8r 8 8 | qd qd', pitches: ['c/4', 'd/4', 'e/4', 'g/4', 'c/5'], ring: 3 },
   { rhythm: '8 | qdr 8 q | qd qd', pitches: ['d/4', 'g/4', 'a/4', 'b/4', 'g/4'], ring: 4, pickup: true },
-  { rhythm: '8 8 8 | qd qd | hd', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'e/4', 'g/4'], ring: 2, pickup: true },
+  { rhythm: '8 8 8 | qd qd | qd qd', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'e/4', 'g/4', 'c/4'], ring: 2, pickup: true },
   // Count 6
   { rhythm: 'qd q 8', pitches: ['g/4', 'e/4', 'c/4'], ring: 3 },
   { rhythm: 'qdr q 8 | 8 8 8 qd', pitches: ['b/4', 'a/4', 'g/4', 'a/4', 'b/4', 'g/4'], ring: 3 },
-  { rhythm: '8 8 8 | qd 8r 8 8 | hd', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'a/4', 'g/4'], ring: 7, pickup: true },
+  { rhythm: '8 8 8 | qd 8r 8 8', pitches: ['c/4', 'd/4', 'e/4', 'f/4', 'g/4', 'a/4'], ring: 7, pickup: true },
 ];
 
 /**
@@ -409,31 +414,37 @@ const countFrom = (earlier: PlacedEvent[], target: PlacedEvent) => (earlier[0] ?
 
 /**
  * The window of four neighboring counts (from 1 to 6) for each question of a
- * bank: the answer and the 3/4 misreading always, then as many of the other
- * misreadings as fit, the first ones (the commonest) weighing most; among
- * windows that show the same, the answer goes in the slot used least so far.
+ * bank, as the count it starts at: it holds the answer and the 3/4 misreading
+ * (the first of `misreadings`) always. Of the windows that do, the bank takes
+ * the ones that put the answer in each slot as evenly as can be, then those
+ * that show the most of the other misreadings, the first ones (the
+ * commonest) weighing most.
  */
 export function sixWindows(answers: number[], misreadings: number[][]): number[] {
-  const used = [0, 0, 0, 0];
-  const starts = answers.map((a, i) => [1, 2, 3].filter(s => s <= a && a <= s + 3 && s <= misreadings[i][0] && misreadings[i][0] <= s + 3));
-  const order = answers.map((_, i) => i).sort((x, y) => starts[x].length - starts[y].length || x - y);
-  const chosen: number[] = [];
-  for (const i of order) {
-    const a = answers[i];
-    const inside = (s: number) => {
-      const seen = new Set<number>();
-      return misreadings[i].reduce((score, m, k) => {
-        if (m === a || m < s || m > s + 3 || seen.has(m)) return score;
-        seen.add(m);
-        return score + 2 ** (misreadings[i].length - k);
-      }, 0);
-    };
-    const best = [...starts[i]].sort((x, y) => used[a - x] - used[a - y] || inside(y) - inside(x) || x - y)[0];
-    if (best === undefined) throw new Error(`No window for count ${a}`);
-    used[a - best]++;
-    chosen[i] = best;
-  }
-  return chosen;
+  const options = answers.map((a, i) => [1, 2, 3].filter(s => s <= a && a <= s + 3 && s <= misreadings[i][0] && misreadings[i][0] <= s + 3));
+  options.forEach((o, i) => { if (!o.length) throw new Error(`No window for count ${answers[i]}`); });
+  const shown = (i: number, s: number) => {
+    const seen = new Set<number>();
+    return misreadings[i].reduce((score, m, k) => {
+      if (m === answers[i] || m < s || m > s + 3 || seen.has(m)) return score;
+      seen.add(m);
+      return score + 2 ** (misreadings[i].length - k);
+    }, 0);
+  };
+  let best: { starts: number[]; most: number; shown: number } | undefined;
+  const walk = (i: number, starts: number[]) => {
+    if (i === answers.length) {
+      const used = [0, 0, 0, 0];
+      starts.forEach((s, k) => { used[answers[k] - s]++; });
+      const most = Math.max(...used);
+      const total = starts.reduce((sum, s, k) => sum + shown(k, s), 0);
+      if (!best || most < best.most || (most === best.most && total > best.shown)) best = { starts: [...starts], most, shown: total };
+      return;
+    }
+    for (const s of options[i]) walk(i + 1, [...starts, s]);
+  };
+  walk(0, []);
+  return best!.starts;
 }
 
 // Wording ------------------------------------------------------------------------------
