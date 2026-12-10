@@ -1,7 +1,7 @@
 import { Accidental, Formatter, Renderer, Stave, StaveNote, TabStave, Voice } from 'vexflow/bravura';
 import { writtenVexKey } from '../music/guitar';
 import { staffStep } from '../music/staff-place';
-import { isRest, type Measure, type RhythmLine } from '../music/timing';
+import { eventTicks, isRest, TICKS_PER_QUARTER, type Measure, type RhythmLine } from '../music/timing';
 
 // Notation is drawn in the app's own colours instead of on a paper card
 // (docs/design/REDESIGN.md, section 10): lines a step quieter than the
@@ -226,6 +226,19 @@ const hasTab = (line: RhythmLine, tab: boolean) => tab && line.measures.flat().e
 export function contentWidth(measure: Measure, pickup: boolean) {
   if (pickup) return 50 + 45 * measure.length;
   return Math.min(420, 260 + 30 * Math.max(0, measure.length - 4));
+}
+
+/**
+ * The width of a line drawn as one run of values on one staff, with no bar
+ * lines before the final one: room for the clef and time signature, and for
+ * each value by its length, so a long note takes more room than a short one
+ * as on a printed line. It never wraps (a break would show where a bar line
+ * goes), so it is kept short.
+ */
+export function openLineWidth(line: RhythmLine) {
+  const values = line.measures.flat();
+  const room = values.reduce((sum, e) => sum + 30 + 8 * Math.min(4, eventTicks(e) / TICKS_PER_QUARTER), 0);
+  return Math.round(10 + CLEF_ROOM + SIGNATURE_ROOM + 8 + room + 30);
 }
 
 /** One line of a drawing: its measures, where it sits, and where its staff, tab and counts go. */

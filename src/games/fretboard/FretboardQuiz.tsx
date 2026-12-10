@@ -5,7 +5,7 @@ import { GuitarTab } from '../../components/GuitarTab';
 import { HearButton } from '../../components/HearButton';
 import { Said } from '../../components/Said';
 import { MeasureNotation, RhythmChoice } from '../../components/MeasureNotation';
-import { lineLayout, STAFF_ONLY_HEIGHT } from '../../components/notation';
+import { lineLayout, openLineWidth, STAFF_ONLY_HEIGHT } from '../../components/notation';
 import { PositionNotation } from '../../components/PositionNotation';
 import { BoardSlot, StageNotation, useStage } from '../../components/Stage';
 import { Staff } from '../../components/Staff';
@@ -53,11 +53,16 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
       // In the stage the line is laid out from the pane's room (85 % of it, rounded), not from the box around the
       // drawing, which is shrink-wrapped to the previous round's drawing; the question and its feedback share it.
       const available = wide && pane ? Math.floor((pane * RHYTHM_SHARE) / 10) * 10 : undefined;
-      const size = lineLayout(visual.line, { tab: visual.tab ?? true, counts: visual.counts || countRoom, available });
+      // A line without bar lines never wraps and keeps its width; in the stage, the same line drawn again with its
+      // bar lines and counts keeps that width too, so it replaces it in place. Stacked, that drawing wraps as usual.
+      const open = visual.barLines === false;
+      const width = open || wide ? visual.width ?? (open ? openLineWidth(visual.line) : undefined) : undefined;
+      const size = lineLayout(visual.line, { tab: open ? false : visual.tab ?? true, counts: visual.counts || countRoom, available, width });
       return (
         <StageNotation width={size.width} height={size.height} max={900} board={board} share={RHYTHM_SHARE}>
           <MeasureNotation line={visual.line} label={visual.label} highlightIndex={visual.highlight} placeholder={visual.placeholder}
-            tab={visual.tab} counts={visual.counts} countRoom={countRoom} available={available} />
+            tab={visual.tab} counts={visual.counts} countRoom={countRoom} available={available} width={width}
+            barLines={visual.barLines} signature={visual.signature} />
         </StageNotation>
       );
     }
@@ -81,7 +86,7 @@ function drawnChoices(choices: Choice[]) {
   if (!choices.some(c => c.notation)) return choices;
   let mapped = drawn.get(choices);
   if (!mapped) {
-    mapped = choices.map(c => (c.notation ? { ...c, figure: <RhythmChoice line={c.notation} /> } : c));
+    mapped = choices.map(c => (c.notation ? { ...c, figure: <RhythmChoice line={c.notation} bars={c.bars} /> } : c));
     drawn.set(choices, mapped);
   }
   return mapped;

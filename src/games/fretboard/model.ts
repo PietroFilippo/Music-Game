@@ -35,8 +35,15 @@ export type QuestionVisual =
    * Measures with rests, dots and ties in any meter. `highlight`: a note or rest to ring, by its place in the
    * line. `placeholder`: an event drawn as a box to work out. `counts`: the counts under the staff;
    * `countRoom` keeps their room empty, so the feedback's drawing with counts replaces it in place.
+   * `barLines: false` draws every value on one staff with no bar lines before the final one (where they go is
+   * the question); `signature: false` draws a box with a question mark in place of the time signature.
+   * `width`: the drawing's width in the two-pane stage, so a line drawn there again with its counts and bar
+   * lines keeps the size of the open line it replaces.
    */
-  | { kind: 'rhythm'; line: RhythmLine; label: string; highlight?: number; placeholder?: number; tab?: boolean; counts?: boolean; countRoom?: boolean }
+  | {
+    kind: 'rhythm'; line: RhythmLine; label: string; highlight?: number; placeholder?: number; tab?: boolean; counts?: boolean;
+    countRoom?: boolean; barLines?: boolean; signature?: boolean; width?: number;
+  }
   /**
    * A rhythm to hear before answering: a Listen button in the question area that counts in and plays it.
    * `label` says what is heard (the meter and length), never the rhythm itself.
@@ -56,6 +63,17 @@ export interface Choice {
   spoken?: string;
   /** A rhythm drawn in the button in place of the label (staff only, no clef): the picture is the choice. */
   notation?: RhythmLine;
+  /** With `notation`, the bar lines to draw over its values instead of its own: a barring to choose. */
+  bars?: ChoiceBars;
+}
+
+/**
+ * Bar lines drawn over a line's values, in ticks from its start (`at`). `slots` holds every place where any
+ * choice of the question draws one, so the four drawings keep their values at the same places.
+ */
+export interface ChoiceBars {
+  at: number[];
+  slots: number[];
 }
 
 export type QuestionAnswer =
