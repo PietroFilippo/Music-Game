@@ -449,13 +449,6 @@ export function sixWindows(answers: number[], misreadings: number[][]): number[]
 
 // Wording ------------------------------------------------------------------------------
 
-/** The meter in words, for prose: "3/4", "C (4/4)", "C cortado (2/2)" / "cut time (2/2)". */
-export function meterName(meter: Meter, language: Language): string {
-  if (meter === 'C') return language === 'pt' ? 'C (4/4)' : 'C (common time, 4/4)';
-  if (meter === '¢') return language === 'pt' ? 'C cortado (2/2)' : 'cut time (2/2)';
-  return meter;
-}
-
 /** A signature said aloud: "três por quatro", "three-four". */
 export function spokenMeter(meter: Meter, language: Language): string {
   const pt = { '2/4': 'dois por quatro', '3/4': 'três por quatro', '4/4': 'quatro por quatro', '6/8': 'seis por oito', C: 'C', '¢': 'C cortado' };
@@ -463,7 +456,7 @@ export function spokenMeter(meter: Meter, language: Language): string {
   return (language === 'pt' ? pt : en)[meter];
 }
 
-/** What a measure holds, in words: "3 semínimas" / "3 quarter notes", "2 mínimas (4 semínimas)". */
+/** What a measure of the meter holds, as a sentence: "In 3/4, each measure adds up to 3 quarter-note beats." */
 function measureRule(meter: Meter, language: Language): string {
   const pt = language === 'pt';
   switch (meter) {
@@ -555,9 +548,11 @@ export function meterQuestions(c: Copy): Question[][] {
     const [right, ...wrong] = drawn;
     const slot = ANSWER_SLOTS[n % ANSWER_SLOTS.length];
     const choices = [...wrong.slice(0, slot), right, ...wrong.slice(slot)];
+    // A pickup is what is left at the start when the line is counted back from its last, full measure.
+    const left = item.pickup ? lengthIn(item.meter, placeEvents(line).filter(p => p.measure === 0).reduce((sum, p) => sum + p.lengthTicks, 0), lang) : '';
     const pickup = item.pickup ? text(
-      `A linha termina num compasso completo: contando de trás para frente, sobra no começo ${lengthIn(item.meter, placeEvents(line).filter(p => p.measure === 0).reduce((sum, p) => sum + p.lengthTicks, 0), lang)}, uma anacruse, contada a partir do ${pickupStart(line, lang)}.`,
-      `The line ends with a full measure: counting back from the end leaves ${lengthIn(item.meter, placeEvents(line).filter(p => p.measure === 0).reduce((sum, p) => sum + p.lengthTicks, 0), lang)} at the start, a pickup, counted from ${pickupStart(line, lang)}.`,
+      `A linha termina num compasso completo: contando de trás para frente, sobra no começo ${left}, uma anacruse, contada a partir do ${pickupStart(line, lang)}.`,
+      `The line ends with a full measure: counting back from the end leaves ${left} at the start, a pickup, counted from ${pickupStart(line, lang)}.`,
     ) : '';
     return {
       id: `bars-${METER_CODES[item.meter]}-${rhythmId(item.rhythm)}`,
@@ -646,7 +641,7 @@ export function meterQuestions(c: Copy): Question[][] {
 function cueWords(cue: string, language: Language): string {
   const pt: Record<string, string> = {
     'three eighths under one beam': 'há três colcheias numa barra só',
-    'a beam across the middle of a quarter': 'há colcheias unidas por cima do meio de um tempo de semínima',
+    'a beam across the middle of a quarter': 'duas colcheias unidas atravessam o meio de um tempo de semínima',
     'a dotted quarter rest': 'há uma pausa de semínima pontuada',
     'a dotted quarter on count 4': 'uma semínima pontuada começa no 4',
     'a quarter on an even count': 'uma semínima começa numa contagem par, dentro do tempo de três colcheias',
