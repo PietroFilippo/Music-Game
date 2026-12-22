@@ -9,7 +9,7 @@ import type { Language } from '../types';
 import type { PracticeId } from './ids';
 import { Labels } from './Labels';
 import { EXERCISE_COUNT, EXERCISES, LEVELS, SECTION_IDS, SECTIONS, sectionOf, STYLES, type Exercise } from './library';
-import { AREAS, isFiltered, matches, NO_FILTERS, pickExercise, PLAYED_WITH, TIMES, type Filters } from './pick';
+import { AREAS, hasWords, matches, NO_FILTERS, pickExercise, PLAYED_WITH, TIMES, type Filters } from './pick';
 import { loadPrefs, savePrefs } from './prefs';
 import { prose, type Text } from './text';
 
@@ -21,12 +21,16 @@ export function daysAgo(at: string, language: Language, now = new Date()): strin
   return new Intl.RelativeTimeFormat(language, { numeric: days < 2 ? 'auto' : 'always' }).format(-days, 'day');
 }
 
-/** Every exercise by section, with filters by label and one picked at random. */
+// The last search, kept while an exercise is open to go back to its results.
+let lastSearch = '';
+
+/** Every exercise by section, with a search, filters by label and one picked at random. */
 export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen: (id: PracticeId) => void }) {
   const { t, lang } = useI18n();
   const { settings } = useSettings();
   const say = (text: Text) => prose(text, lang, settings.notation);
   const [filters, setFilters] = useState(() => loadPrefs().filters);
+  const [search, setSearch] = useState(() => (from ? lastSearch : ''));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [picked, setPicked] = useState<PracticeId[]>([]);
@@ -46,8 +50,16 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
     savePrefs({ filters: to });
     setPicked([]);
   };
-  const shown = EXERCISES.filter(e => matches(e, filters));
+  const find = (words: string) => { setSearch(words); setPicked([]); };
+  lastSearch = search;
+  // A search looks at everything written on an exercise's row, and at its title in the other language too.
+  const wordsOf = (e: Exercise) => [
+    e.title.pt, e.title.en, say(e.purpose), t(`practice.technique.${e.technique}`),
+    t(`practice.level.${e.level}`), t(`practice.hands.${e.hands}`), e.warmup ? t('practice.warmup') : '', ...e.styles.map(style => t(`practice.style.${style}`)),
+  ].join(' ');
+  const shown = EXERCISES.filter(e => matches(e, filters) && hasWords(wordsOf(e), search));
   const on = Object.values(filters).filter(Boolean).length;
+  const narrowed = on > 0 || search.trim() !== '';
   const suggestion = EXERCISES.find(e => e.id === picked.at(-1));
   const pick = () => {
     const found = pickExercise(shown, lastPracticed, picked);
@@ -94,7 +106,7 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
         ) : (
           <div className="practice-pick-text">
             <h2 id="practice-pick">{t('practice.pick.title')}</h2>
-            <p>{t(isFiltered(filters) ? 'practice.pick.textFiltered' : 'practice.pick.text')}</p>
+            <p>{t(narrowed ? 'practice.pick.textFiltered' : 'practice.pick.text')}</p>
           </div>
         )}
         <div className="practice-pick-actions">
@@ -113,14 +125,16 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
       </section>
 
       <div className="practice-filter-bar">
+        <input type="search" className="practice-search" value={search} aria-label={t('practice.search')} placeholder={t('practice.searchHint')}
+          enterKeyHint="search" onChange={e => find(e.target.value)} />
         {!wide && (
           <button type="button" className="btn btn-secondary sm" aria-expanded={filtersOpen} aria-controls="practice-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
             <Icon name="filter" size={18} /> {on > 0 ? t('practice.filters.on', { n: on }) : t('practice.filters')}
           </button>
         )}
         {wide && filterFields}
-        {on > 0 && <button type="button" className="btn btn-ghost sm" onClick={() => change(NO_FILTERS)}>{t('practice.filter.clear')}</button>}
-        <p className="label practice-shown" role="status">{on > 0 && t('practice.filter.shown', { n: shown.length, total: EXERCISE_COUNT })}</p>
+        {narrowed && <button type="button" className="btn btn-ghost sm" onClick={() => { find(''); change(NO_FILTERS); }}>{t('practice.filter.clear')}</button>}
+        <p className="label practice-shown" role="status">{narrowed && t('practice.filter.shown', { n: shown.length, total: EXERCISE_COUNT })}</p>
       </div>
       {!wide && filtersOpen && filterFields}
 

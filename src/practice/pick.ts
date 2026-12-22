@@ -24,11 +24,19 @@ export interface Filters {
   warmup: boolean;
 }
 export const NO_FILTERS: Filters = { area: null, level: null, style: null, time: null, hands: null, warmup: false };
-export const isFiltered = (filters: Filters): boolean => Object.values(filters).some(Boolean);
 
 export const matches = (e: Exercise, { area, level, style, time, hands, warmup }: Filters): boolean =>
   (!area || e.technique === area || sectionOf(e.technique) === area) && (!level || e.level === level) && (!style || e.styles.includes(style))
   && (!time || timeOf(e.minutes) === time) && (!hands || SUITS[hands].includes(e.hands)) && (!warmup || !!e.warmup);
+
+/** Without accents or capitals, so "pestana" and "tríade" are found however they are typed. */
+const plain = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+/** Whether a text has every word of a search, whole or in part and in any order. */
+export function hasWords(text: string, search: string): boolean {
+  const inside = plain(text);
+  return plain(search).split(/\s+/).every(word => inside.includes(word));
+}
 
 const DAY = 24 * 60 * 60 * 1000;
 /** An exercise not practiced for this long, or never, is as likely as it gets. */

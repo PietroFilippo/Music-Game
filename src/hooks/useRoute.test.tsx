@@ -65,11 +65,13 @@ describe('the screen in the browser history', () => {
   });
 
   it('opens the screen of the entry after a reload, and Home for one it does not know', () => {
-    window.history.replaceState({ route: 'learn:claves' }, '');
-    const first = render(<Screens />);
-    expect(shown()).toBe('learn:claves');
-    first.unmount();
-    for (const state of [{ route: 'learn:dropped-topic' }, { route: 'review:nothing' }, { route: 3 }, 'claves']) {
+    for (const route of ['learn:claves', 'practice', 'practice:sweep-three']) {
+      window.history.replaceState({ route }, '');
+      const first = render(<Screens />);
+      expect(shown()).toBe(route);
+      first.unmount();
+    }
+    for (const state of [{ route: 'learn:dropped-topic' }, { route: 'practice:dropped-exercise' }, { route: 'review:nothing' }, { route: 3 }, 'claves']) {
       window.history.replaceState(state, '');
       const next = render(<Screens />);
       expect(shown(), JSON.stringify(state)).toBe('menu');

@@ -67,6 +67,15 @@
 
 /* Names beside the top bar's icons where there is room. */
 .home-nav-text { display: none; }
+/* Five icons beside the wordmark on a small phone. */
+@media (max-width: 389.98px) {
+  .home .topbar { gap: 0; }
+  .home .wordmark { font-size: 20px; }
+}
+@media (max-width: 339.98px) {
+  .home .wordmark { font-size: 18px; }
+  .home .home-nav { width: 40px; }
+}
 @media (min-width: 1000px) {
   .home-nav { width: auto; padding: 0 12px; gap: 8px; font-size: 15px; font-weight: 500; color: var(--fg-2); }
   .home-nav-text { display: inline; }

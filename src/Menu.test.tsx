@@ -307,14 +307,15 @@ describe('review entry on module cards', () => {
 });
 
 describe('header', () => {
-  it('opens the reference, stats and tuner', () => {
+  it('opens the exercises, reference, stats and tuner', () => {
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));
     const onNavigate = vi.fn();
     render(<SettingsProvider><Menu onPlay={() => {}} onLearn={() => {}} onReview={() => {}} onNavigate={onNavigate} /></SettingsProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Exercises and warm-ups' }));
     fireEvent.click(screen.getByRole('button', { name: 'Reference: notes, chords and arpeggios' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stats' }));
     fireEvent.click(screen.getByRole('button', { name: 'Tuner' }));
-    expect(onNavigate.mock.calls).toEqual([['reference'], ['stats'], ['tuner']]);
+    expect(onNavigate.mock.calls).toEqual([['practice'], ['reference'], ['stats'], ['tuner']]);
   });
 });
 

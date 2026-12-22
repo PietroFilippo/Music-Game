@@ -13,6 +13,7 @@ interface Props {
   frets: { from: number; to: number };
   /** Fret columns in the frame. Diagrams side by side pass the same number so their shapes compare. */
   columns: number;
+  /** A finger across several strings: from the thickest one to the thinnest. */
   barre?: { fret: number; strings: [number, number] };
   /** Strings not played, marked with an x at their end. */
   muted?: number[];

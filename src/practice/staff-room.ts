@@ -1,6 +1,6 @@
 import { OPEN_STRING_MIDI, writtenVexKey } from '../music/guitar';
 import { staffStep } from '../music/staff-place';
-import type { Bar, PatternEvent, PatternNote } from './pattern';
+import { beamed, type Bar, type PatternEvent, type PatternNote } from './pattern';
 
 // How the staff over a tab writes its notes and how tall it is: kept apart from
 // the drawing, so the page can leave its room before VexFlow has loaded.
@@ -16,9 +16,12 @@ export function writtenKey(note: PatternNote, { flats, respell }: Pick<Bar, 'fla
 
 const sounding = (note: PatternNote) => OPEN_STRING_MIDI[note.string] + (note.bend ?? note.fret);
 
-/** The notes of an event from the lowest up, each written once. */
-export const writtenKeys = (event: PatternEvent, bars: readonly Bar[]): string[] =>
-  [...new Set([...event.notes].sort((a, b) => sounding(a) - sounding(b)).map(note => writtenKey(note, bars[event.bar])))];
+/** The notes of an event from the lowest up, each written once. Muted strings around one that sounds are left to the tab. */
+export function writtenKeys(event: PatternEvent, bars: readonly Bar[]): string[] {
+  const heard = event.notes.filter(note => !note.dead);
+  const notes = heard.length ? heard : event.notes;
+  return [...new Set([...notes].sort((a, b) => sounding(a) - sounding(b)).map(note => writtenKey(note, bars[event.bar])))];
+}
 
 /**
  * The sign each written note needs, by event and then by note: a sharp or flat
@@ -53,6 +56,10 @@ export interface StaffRoom {
 const HALF_LINE = 5;
 const STAFF = 40;
 const STEM = 36;
+/** A slanted beam makes some stems of its group longer. */
+const SLOPE = 4;
+/** The staff's middle line, in steps from its lowest. */
+const MIDDLE = 4;
 const PAD = 7;
 
 /** The room the staff needs for the highest and lowest notes of a pattern, the same on every line. */
@@ -60,16 +67,25 @@ export function staffHeight(events: readonly PatternEvent[], bars: readonly Bar[
   // The treble clef reaches a little above and below the staff.
   let above = 14;
   let below = 18;
+  const y = (step: number) => (8 - step) * HALF_LINE;
+  const stepsOf = (event: PatternEvent) => writtenKeys(event, bars).map(staffStep);
+  const leave = (event: PatternEvent, up: boolean, stem: number) => {
+    const steps = stepsOf(event);
+    // On the other side of the heads, a staccato dot may follow.
+    const heads = event.short ? 3 * HALF_LINE : HALF_LINE;
+    above = Math.max(above, (up ? stem : heads) - y(Math.max(...steps)));
+    below = Math.max(below, y(Math.min(...steps)) + (up ? heads : stem) - STAFF);
+  };
+  // Stems go as VexFlow sends them: a note alone away from the middle line, a beamed group all to the side its notes leave free.
+  const joined = beamed(events).filter(group => group.length > 1);
+  for (const group of joined) {
+    const up = group.flatMap(stepsOf).reduce((sum, step) => sum + step - MIDDLE, 0) < 0;
+    for (const event of group) leave(event, up, STEM + SLOPE);
+  }
   for (const event of events) {
-    if (!event.notes.length) continue;
-    const steps = writtenKeys(event, bars).map(staffStep);
-    const [low, high] = [Math.min(...steps), Math.max(...steps)];
-    const y = (step: number) => (8 - step) * HALF_LINE;
-    // Beamed notes share a stem direction, so either may be needed: room is left for a stem on the notes' own side.
-    const up = 4 - low > high - 4;
-    const stem = event.duration === 'w' ? 0 : STEM;
-    above = Math.max(above, (up ? stem : HALF_LINE) - y(high));
-    below = Math.max(below, y(low) + (up ? HALF_LINE : stem) - STAFF);
+    if (!event.notes.length || joined.some(group => group.includes(event))) continue;
+    const steps = stepsOf(event);
+    leave(event, Math.min(...steps) + Math.max(...steps) < 2 * MIDDLE, event.duration === 'w' ? 0 : STEM);
   }
   // The "3" of a triplet and its bracket go over the stems.
   if (events.some(e => e.triplet)) above += 18;

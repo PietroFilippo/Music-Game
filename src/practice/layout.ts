@@ -69,12 +69,19 @@ export function layoutPattern(events: readonly PatternEvent[], bars: number, { a
   }));
 
   const beatsIn = (line: typeof pieces) => line.reduce((sum, piece) => sum + beatsOf(piece), 0);
-  const lines: (typeof pieces)[] = [];
-  for (const piece of pieces) {
-    const last = lines[lines.length - 1];
-    if (last && room(beatsIn(last) + beatsOf(piece), last.length + 1, lines.length === 1) <= limit) last.push(piece);
-    else lines.push([piece]);
-  }
+  const fill = (most: number) => {
+    const lines: (typeof pieces)[] = [];
+    for (const piece of pieces) {
+      const last = lines[lines.length - 1];
+      if (last && last.length < most && room(beatsIn(last) + beatsOf(piece), last.length + 1, lines.length === 1) <= limit) last.push(piece);
+      else lines.push([piece]);
+    }
+    return lines;
+  };
+  // As few lines as it takes, sharing the bars: four in two and two, not in three and one.
+  const packed = fill(Infinity);
+  const shared = fill(Math.ceil(pieces.length / packed.length));
+  const lines = shared.length === packed.length ? shared : packed;
   // One beat width for every line: as wide as the fullest line allows.
   const beatWidth = Math.min(MAX_BEAT, ...lines.map((line, i) =>
     natural + Math.max(0, available - room(beatsIn(line), line.length, i === 0)) / beatsIn(line)));

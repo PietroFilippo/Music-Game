@@ -17,13 +17,13 @@ export function gripShape({ name, chart, fingers }: Grip) {
     const held = notes.filter(n => n.fret > 0 && fingerOf(n.string) === finger);
     if (held.length < 2 || held.some(n => n.fret !== held[0].fret)) return [];
     const strings = held.map(n => n.string);
-    return [{ fret: held[0].fret, strings: [Math.min(...strings), Math.max(...strings)] as [number, number] }];
+    return [{ fret: held[0].fret, strings: [Math.max(...strings), Math.min(...strings)] as [number, number] }];
   });
   const frets = notes.map(n => n.fret);
   const [low, high] = [Math.min(...frets), Math.max(...frets)];
   const from = low <= 1 ? 0 : low;
   return {
-    dots, barre: barres.sort((a, b) => (b.strings[1] - b.strings[0]) - (a.strings[1] - a.strings[0]))[0],
+    dots, barre: barres.sort((a, b) => (b.strings[0] - b.strings[1]) - (a.strings[0] - a.strings[1]))[0],
     frets: { from, to: high }, muted: [0, 1, 2, 3, 4, 5].filter(s => !notes.some(n => n.string === s)),
   };
 }

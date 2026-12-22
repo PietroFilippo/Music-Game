@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Accidental, Barline, Beam, Dot, Formatter, Stave, StaveNote, StaveTie, Tuplet, Voice } from 'vexflow/bravura';
+import { Accidental, Articulation, Barline, Beam, Dot, Formatter, Modifier, Stave, StaveNote, StaveTie, Tuplet, Voice } from 'vexflow/bravura';
 import { INK, startDrawing, styleStave } from '../components/notation';
 import { TICKS_PER_QUARTER } from '../music/timing';
 import { usePaletteVersion } from '../theme/useTheme';
@@ -71,6 +71,12 @@ export function PatternStaff({ events, bars, line, width, beatWidth, room, first
     const tuplets = triplets(inLine).map(group =>
       new Tuplet(group.events.map(noteOf), { num_notes: group.count, notes_occupied: group.count === 6 ? 4 : 2, ratioed: false, bracketed: !group.joined }));
     const beams = beamed(inLine).filter(group => group.length > 1).map(group => new Beam(group.map(noteOf), true));
+    // A staccato dot, on the side of the heads.
+    for (const event of inLine) {
+      if (!event.short) continue;
+      const note = noteOf(event);
+      note.addModifier(new Articulation('a.').setPosition(note.getStemDirection() > 0 ? Modifier.Position.BELOW : Modifier.Position.ABOVE));
+    }
 
     const beats = line.reduce((sum, c) => sum + (c.to - c.from) / TICKS_PER_QUARTER, 0);
     const voice = new Voice({ num_beats: beats, beat_value: 4 }).setMode(Voice.Mode.SOFT).addTickables(notes);
