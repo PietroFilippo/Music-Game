@@ -44,9 +44,10 @@ function distance(rows: readonly string[], from: number, to: number): number {
 
 /** The highest fret of the keys that are drawn: past it the body of the guitar is in the way. Any key can still be chosen. */
 const COMFORTABLE = 14;
+export const staysLow = (bars: readonly Bar[]): boolean => bars.every(b => b.events.every(e => e.notes.every(n => n.fret <= COMFORTABLE)));
 /** A key at random, other than the one there is. */
 export function drawKey(inKey: (pitch: number) => Bar[], not?: number): number {
-  const keys = Array.from({ length: 12 }, (_, p) => p).filter(p => p !== not && inKey(p).every(b => b.events.every(e => e.notes.every(n => n.fret <= COMFORTABLE))));
+  const keys = Array.from({ length: 12 }, (_, p) => p).filter(p => p !== not && staysLow(inKey(p)));
   return keys[Math.floor(Math.random() * keys.length)];
 }
 

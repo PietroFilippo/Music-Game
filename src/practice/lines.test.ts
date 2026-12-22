@@ -3,8 +3,8 @@ import { soundingMidi, vexKeyToMidi, writtenVexKey } from '../music/guitar';
 import { KEY_SIGNATURES, keyScale } from '../music/keys';
 import { spelledPitchClass } from '../music/notes';
 import { EXERCISES } from './library';
-import { BAR_TICKS, placeBars, type Bar } from './pattern';
-import { layoutPattern, placeOf, tightBeat } from './layout';
+import { BAR_TICKS, beamed, placeBars, type Bar } from './pattern';
+import { layoutPattern, placeOf, staffBeat } from './layout';
 import { neededSigns, writtenKeys } from './staff-room';
 
 const parts = EXERCISES.filter(e => e.reads).flatMap(e => e.parts.map(part => ({ id: e.id, part, name: `${e.id} / ${part.id}` })));
@@ -102,15 +102,17 @@ describe('the lines to read', () => {
         const bars = part.deal!(seed);
         const events = placeBars(bars);
         const signs = neededSigns(events, bars);
-        for (const available of [230, 270, 330]) {
-          const { lines, beatWidth } = layoutPattern(events, 4, { available, beat: tightBeat(events, signs) });
+        const flagged = beamed(events).filter(group => group.length === 1).flat();
+        for (const available of [230, 290, 330]) {
+          const { lines, beatWidth } = layoutPattern(events, 4, { available, reads: true, beat: staffBeat(events, signs) });
           for (const line of lines) {
-            const inside = events.map((e, i) => ({ x: placeOf(line, e.start, beatWidth), sign: signs[i].some(Boolean) })).filter(e => e.x !== null);
-            // A head is about 12 wide, and a sharp about 10.
-            inside.slice(1).forEach(({ x, sign }, i) => expect(x! - inside[i].x!, `${name} ${seed}`).toBeGreaterThanOrEqual(sign ? 24 : 14));
+            const inside = events.map((e, i) => ({ x: placeOf(line, e.start, beatWidth), sign: signs[i].some(Boolean), flag: flagged.includes(e) })).filter(e => e.x !== null);
+            // A head is about 12 wide, a sharp 10, and a flag 9 past its head.
+            inside.slice(1).forEach(({ x, sign }, i) => expect(x! - inside[i].x!, `${name} ${seed}`).toBeGreaterThanOrEqual(12 + (sign ? 10 : 0) + (inside[i].flag ? 9 : 0)));
           }
-          // 330 is what a phone of 390 pixels leaves.
-          if (available === 330 && !['sixteenths', 'raised', 'more'].includes(part.id)) expect(lines, name).toHaveLength(4);
+          // What phones of 390 and 360 pixels leave.
+          if (available === 330) expect(lines, `${name} ${seed}`).toHaveLength(4);
+          if (available === 290 && !['raised', 'more'].includes(part.id)) expect(lines, `${name} ${seed}`).toHaveLength(4);
         }
       }
     }
@@ -124,5 +126,11 @@ describe('the lines to read', () => {
     expect(count('triplets', e => !!e.triplet)).toBeGreaterThanOrEqual(3);
     expect(count('offbeats', e => e.duration === '8' && !e.notes.length)).toBeGreaterThanOrEqual(3);
     expect(count('dots', e => e.reach === '=')).toBeGreaterThanOrEqual(1);
+    for (const { part } of parts.filter(p => ['dots', 'rests'].includes(p.part.id))) {
+      for (const seed of SEEDS) {
+        const events = placeBars(part.deal!(seed));
+        expect(events.some(e => e.dot) && events.some(e => e.reach === '=') && (part.id === 'dots' || events.some(e => !e.notes.length)), `${part.id} ${seed}`).toBe(true);
+      }
+    }
   });
 });

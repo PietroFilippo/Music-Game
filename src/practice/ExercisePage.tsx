@@ -16,7 +16,7 @@ import { BAR_TICKS, patternPlan } from './pattern';
 import { PatternView, type PatternCursor } from './PatternView';
 import { loadPrefs, savePrefs } from './prefs';
 import { afterTry, lapsFor, TEMPO, type Verdict } from './progress';
-import { drawKey, keyRoot, namesIn } from './shapes';
+import { drawKey, keyRoot, namesIn, staysLow } from './shapes';
 import { nameOf, writtenKeys } from './staff-room';
 import { TempoControl } from './TempoControl';
 import { useInSession, useWithin } from './in-session';
@@ -86,6 +86,13 @@ export const ExerciseBody = memo(function ExerciseBody({ exercise, onOpen, after
   const part = parts[index];
   // Drawn when it opens, and kept from one part to the next.
   const [pitch, setPitch] = useState(() => (part.inKey ? drawKey(part.inKey) : 0));
+  const chosen = useRef(false);
+  const open = (i: number) => {
+    setIndex(i);
+    // Unless the player chose it, a key that would take this part too far up the neck gives way to another.
+    const { inKey } = parts[i];
+    if (inKey && !chosen.current && !staysLow(inKey(pitch))) setPitch(drawKey(inKey));
+  };
 
   // The next part takes the place of the button that opened it: its title has the focus then. The first one leaves
   // the focus to the title of the page, or of the session's block.
@@ -116,7 +123,7 @@ export const ExerciseBody = memo(function ExerciseBody({ exercise, onOpen, after
           {parts.map((p, i) => {
             const ready = (bestOf(id, p) ?? 0) >= goalOf(exercise, p);
             return (
-              <button key={p.id} type="button" className="toggle-chip" aria-pressed={i === index} onClick={() => setIndex(i)}>
+              <button key={p.id} type="button" className="toggle-chip" aria-pressed={i === index} onClick={() => open(i)}>
                 <span className="readout">{i + 1}</span> {say(p.name)}
                 {ready && <><Icon name="check" size={14} /><span className="visually-hidden"> ({t('practice.atGoal')})</span></>}
               </button>
@@ -124,8 +131,8 @@ export const ExerciseBody = memo(function ExerciseBody({ exercise, onOpen, after
           })}
         </div>
       )}
-      <PartPlayer key={part.id} heading={heading} exercise={exercise} part={part} pitch={pitch} onPitch={setPitch}
-        onward={next ? { label: t('practice.nextPart', { name: say(next.name) }), go: () => setIndex(index + 1) } : after} />
+      <PartPlayer key={part.id} heading={heading} exercise={exercise} part={part} pitch={pitch} onPitch={(to, byHand) => { chosen.current = byHand; setPitch(to); }}
+        onward={next ? { label: t('practice.nextPart', { name: say(next.name) }), go: () => open(index + 1) } : after} />
       <div className="practice-text">
         <section className="card">
           <h2>{t('practice.how')}</h2>
@@ -158,7 +165,8 @@ interface PartProps {
   part: Part;
   /** The key, by its pitch class from C, of a part that is played in any. */
   pitch: number;
-  onPitch: (pitch: number) => void;
+  /** `byHand` when the player chose it, not drawn. */
+  onPitch: (pitch: number, byHand: boolean) => void;
   onward: Onward;
 }
 
@@ -186,6 +194,8 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
   const seen = useRef(known);
   const see = (to: boolean) => { seen.current = to; setKnown(to); };
   const [tempo, setTempo] = useState(() => practiceRecord(id)?.parts[part.id]?.tempo ?? start);
+  // The tempo to read new lines at. One that was seen can be practiced at any other, and leaves this one alone.
+  const sight = useRef(tempo);
   const [prefs, setPrefs] = useState(loadPrefs);
   const [only, setOnly] = useState<number | null>(null);
   const [mode, setMode] = useState<'listen' | 'play'>('play');
@@ -226,6 +236,7 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
     setTold(null);
   };
   const newLine = () => {
+    if (seen.current) setTempo(sight.current);
     again();
     setOnly(null);
     setSeed(newSeed());
@@ -238,7 +249,7 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
     // The buttons that repeat one measure go with the tab.
     if (!to && only !== null) loop(null);
   };
-  const changeKey = (to: number) => { again(); onPitch(to); };
+  const changeKey = (to: number, byHand: boolean) => { again(); onPitch(to, byHand); };
   // The button of the line before is gone: the keyboard goes on from the one that plays the new line.
   const drawn = useRef(seed);
   useEffect(() => {
@@ -261,7 +272,10 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
     firstTick.current = (only ?? 0) * BAR_TICKS;
     const whole = only === null;
     laps.current = listening ? (played.length > 1 ? 1 : 2) : reads && whole ? 1 : lapsFor(played.length, tempo);
-    if (!listening) saveTempo(id, part.id, tempo);
+    if (!listening && !seen.current) {
+      sight.current = tempo;
+      saveTempo(id, part.id, tempo);
+    }
     const ok = player.start(patternPlan(played, { ring: part.ring, clicks: part.clicks }), {
       tempo, laps: laps.current, notes: listening || (prefs.notes && !reads), countIn: !listening,
       onEnd: end => {
@@ -284,14 +298,19 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
   };
   const answer = (clean: boolean) => {
     if (!ask) return;
+    // The line may still be playing, to compare.
+    player.stop();
     const { run, whole } = ask;
     const { verdict, tempo: to } = afterTry({ tempo: run.tempo, goal, whole, clean, misses, seen: run.seen });
-    setUnsaved(!settleRun(id, run, { clean }, { tempo: to, ...(clean && whole && !run.seen && { result: run.tempo }) }));
-    // Two misses in a row are of two lines read at first sight, or of the same pattern.
-    if (!run.seen) setMisses(clean || verdict === 'slower' ? 0 : misses + 1);
+    // A line seen before says nothing of how fast a new one can be read, or how many were missed.
+    setUnsaved(!settleRun(id, run, { clean }, run.seen ? {} : { tempo: to, ...(clean && whole && { result: run.tempo }) }));
+    if (!run.seen) {
+      setMisses(clean || verdict === 'slower' ? 0 : misses + 1);
+      setTempo(to);
+      sight.current = to;
+    }
     if (verdict === 'whole') setOnly(null);
-    setTempo(to);
-    setTold({ verdict, tempo: run.tempo, next: to });
+    setTold({ verdict, tempo: run.tempo, next: verdict === 'learned' ? sight.current : to });
     setAsk(null);
   };
   const loop = (measure: number | null) => {
@@ -323,10 +342,10 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
           <div className="practice-tools">
             {part.keyNames && inKey && (
               <>
-                <select className="practice-key" value={pitch} aria-label={t('practice.key')} onChange={e => changeKey(Number(e.target.value))}>
+                <select className="practice-key" value={pitch} aria-label={t('practice.key')} onChange={e => changeKey(Number(e.target.value), true)}>
                   {Array.from({ length: 12 }, (_, p) => <option key={p} value={p}>{sayNotes(keyRoot(p, part.keyNames!))}{part.keyNames !== 'root' && ` ${t(`practice.key.${part.keyNames}`)}`}</option>)}
                 </select>
-                <button type="button" className="toggle-chip" onClick={() => changeKey(drawKey(inKey, pitch))}><Icon name="dice" size={16} /> {t('practice.key.another')}</button>
+                <button type="button" className="toggle-chip" onClick={() => changeKey(drawKey(inKey, pitch), false)}><Icon name="dice" size={16} /> {t('practice.key.another')}</button>
               </>
             )}
             {reads ? (
@@ -339,7 +358,8 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
         </div>
         <PatternView bars={bars} label={t(shown ? 'practice.tab' : 'practice.read.staff', { name })} staff={prefs.staff || reads} tab={shown} once={reads}
           groups={part.groups} ring={part.ring} only={only} cursor={cursor} />
-        {bars.length > 1 && !count && shown && (
+        {/* Not while a line waits for its answer, which is about all of it. */}
+        {bars.length > 1 && !count && shown && !(reads && ask) && (
           <div className="practice-loop" role="group" aria-label={t('practice.loop')}>
             <span className="label" aria-hidden="true">{t('practice.loop')}</span>
             {[null, ...bars.keys()].map(measure => (
@@ -374,14 +394,14 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
                   <p className="label">{t(reads ? 'practice.read.askHint' : 'practice.askHint')}</p>
                 </div>
                 <div className="actions">
-                  <button type="button" className="btn btn-primary" onClick={() => answer(true)}><Icon name="check" size={18} /> {t(reads ? 'practice.read.right' : 'practice.clean')}</button>
+                  <button type="button" className="btn btn-primary" onClick={() => answer(true)}><Icon name="check" size={18} /> {t(reads && !ask.run.seen ? 'practice.read.right' : 'practice.clean')}</button>
                   <button type="button" className="btn btn-secondary" onClick={() => answer(false)}>{t('practice.notYet')}</button>
                   {reads && (
                     <button type="button" className="btn btn-secondary" onClick={() => (playing ? player.stop() : begin('listen'))}>
                       <Icon name={playing ? 'stop' : 'sound'} size={18} /> {t(playing ? 'practice.stop' : 'practice.listen')}
                     </button>
                   )}
-                  <button type="button" className="btn btn-ghost practice-skip" onClick={() => setAsk(null)}>{t('practice.skip')}</button>
+                  <button type="button" className="btn btn-ghost practice-skip" onClick={() => { player.stop(); setAsk(null); }}>{t('practice.skip')}</button>
                 </div>
               </div>
             ) : (

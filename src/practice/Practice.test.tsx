@@ -251,17 +251,17 @@ describe('an exercise', () => {
     const play = (answer: string) => { click('Play along'); finish(); click(answer); };
     play('Not yet');
     expect(screen.getByText(/^That is fine. Play this line once more/)).toBeDefined();
-    play('Yes, right');
+    play('Yes, clean');
     expect(screen.getByText('Now you have this line. Read a new one, at 50 bpm.')).toBeDefined();
     expect(practiceRecord('read-first')!.parts.high.best).toBeUndefined();
     expect(practiceRecord('read-first')!.runs.map(r => !!r.seen)).toEqual([false, true]);
     // Looked up or heard first is not at first sight either.
     fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
     click('Tab');
-    play('Yes, right');
+    play('Yes, clean');
     fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
     click('Listen');
-    play('Yes, right');
+    play('Yes, clean');
     expect(practiceRecord('read-first')!.parts.high.best).toBeUndefined();
     fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
     play('Yes, right');
@@ -280,7 +280,7 @@ describe('an exercise', () => {
     click('Tab');
     finish();
     expect(screen.getByText('Was it clean?')).toBeDefined();
-    click('Yes, right');
+    click('Yes, clean');
     expect(best()).toBeUndefined();
     fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
     // Stopped halfway: part of it was read.
@@ -308,6 +308,46 @@ describe('an exercise', () => {
     expect(practiceRecord('read-first')!.parts.high.tempo).toBe(45);
     // Only what a new line asks for: the end of it, not one measure.
     expect(screen.getByText('A new line, slower: 45 bpm. What counts is reaching the end.')).toBeDefined();
+  });
+
+  it('keeps the tempo of new lines while one that was seen is practiced at another', async () => {
+    await openExercise('read-first');
+    const tempo = () => (screen.getByRole('slider', { name: 'Tempo' }) as HTMLInputElement).value;
+    click('Play along');
+    finish();
+    click('Yes, right');
+    expect(tempo()).toBe('53');
+    fireEvent.change(screen.getByRole('slider', { name: 'Tempo' }), { target: { value: '40' } });
+    click('Play along');
+    finish();
+    click('Yes, clean');
+    expect(screen.getByText('Now you have this line. Read a new one, at 53 bpm.')).toBeDefined();
+    expect(practiceRecord('read-first')!.parts.high).toEqual({ tempo: 53, best: 50 });
+    // The slider stays where it is for this line, and goes back for the next.
+    expect(tempo()).toBe('40');
+    fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
+    expect(tempo()).toBe('53');
+    // Set for a line that is still new, it is meant for reading.
+    fireEvent.change(screen.getByRole('slider', { name: 'Tempo' }), { target: { value: '60' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
+    expect(tempo()).toBe('60');
+  });
+
+  it('stops the line being compared when the question is answered or skipped, which nothing else takes away', async () => {
+    await openExercise('read-first');
+    for (const answer of ['Yes, right', 'Skip']) {
+      click('Play along');
+      finish();
+      expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
+      click('Listen');
+      const { stop } = last;
+      click(answer);
+      expect(stop).toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'All' })).toBeDefined();
+      fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
+    }
+    expect(practiceRecord('read-first')!.runs).toHaveLength(2);
   });
 
   it('goes back to the whole line when its tab is put away with the measures to repeat', async () => {
@@ -345,6 +385,22 @@ describe('an exercise', () => {
     choose('Key', '9');
     expect(screen.queryByText('Was it clean?')).toBeNull();
     expect(screen.getByText('Notes: A B C D E F G')).toBeDefined();
+  });
+
+  it('draws again a key that takes the next part too far up the neck, and keeps one that was chosen', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    await openExercise('arpeggio-any-key');
+    const key = () => (screen.getByLabelText('Key') as HTMLSelectElement).value;
+    // The first of the keys that stay low: from the E shape's to the first of the D shape's.
+    for (let i = 0; i < 12 && key() !== '3'; i++) { random.mockReturnValue(i / 12); click('Another key'); }
+    expect(key()).toBe('3');
+    fireEvent.click(screen.getByRole('button', { name: /D shape/ }));
+    expect(key()).not.toBe('3');
+    choose('Key', '3');
+    fireEvent.click(screen.getByRole('button', { name: /E shape/ }));
+    fireEvent.click(screen.getByRole('button', { name: /D shape/ }));
+    expect(key()).toBe('3');
+    random.mockRestore();
   });
 
   it('counts changes in a minute', async () => {

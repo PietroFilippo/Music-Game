@@ -1,5 +1,5 @@
 import { TICKS_PER_QUARTER } from '../music/timing';
-import { BAR_TICKS, BEATS, isPlayed, notesPerBeat, type PatternEvent } from './pattern';
+import { BAR_TICKS, beamed, BEATS, isPlayed, notesPerBeat, type PatternEvent } from './pattern';
 
 // Where a pattern's notes go on the page. Every beat takes the same width, on
 // every line, so the distance between two numbers is the time between them:
@@ -23,13 +23,17 @@ const SIGN_ROOM = 14;
 /** The least room a note takes, the least a beat takes, and the most a beat is stretched to. */
 const NOTE_ROOM = 24;
 const MIN_BEAT = 46;
-/** In a line to read, where no fret has two digits, a phone holds a whole bar: the least a beat takes there, a note, and a sign before one. */
-const TIGHT_BEAT = 36;
-const TIGHT_NOTE = 15;
-const TIGHT_SIGN = 12;
+/** On the staff: the least a beat takes, a note, a sign before it, and the flag of the one before. */
+const STAFF_BEAT = 36;
+const STAFF_NOTE = 15;
+const STAFF_SIGN = 12;
+const STAFF_FLAG = 7;
 const MAX_BEAT = 150;
-/** A line may be drawn down to this share of its natural size before it is split. */
+/** A line may be drawn down to this share of its natural size to take one more bar. */
 const MIN_SHRINK = 0.88;
+/** And a bar, before it is split; more so in a line to read, which has no small numbers and is read in one piece. */
+const MIN_SHRINK_BAR = 0.85;
+const MIN_SHRINK_READ = 0.77;
 /** Without a container to measure. */
 const DEFAULT_WIDTH = 640;
 
@@ -61,8 +65,10 @@ interface Options {
   signs?: boolean;
   /** How many sharps or flats its key signature has, on every line. */
   keySigns?: number;
-  /** The least a beat takes, instead of what its fullest beat asks for. */
+  /** The least a beat takes on the staff (`staffBeat`). */
   beat?: number;
+  /** A line to read: no fret has two digits, so the staff alone says how close its notes can be. */
+  reads?: boolean;
   /** The notes of the pattern's fullest beat, when they are already known. */
   fullest?: number;
 }
@@ -74,25 +80,31 @@ const fullestBeat = (events: readonly PatternEvent[], bars: number) =>
   Math.max(1, ...Array.from({ length: bars }, (_, b) => notesPerBeat(events, b)).flat());
 
 /**
- * The least width of a beat that keeps the notes of a line to read apart: by
- * the time between each two, and the sign before the second. The first of a
- * bar has its own room for one.
+ * The least width of a beat that keeps the notes on a staff apart: by the time
+ * between each two, the sign before the second and the flag of the first. The
+ * first note of a bar has its own room for a sign.
  */
-export const tightBeat = (events: readonly PatternEvent[], signs: readonly (readonly string[])[]): number =>
-  Math.max(TIGHT_BEAT, ...events.map((event, i) => (event.onset === 0 ? 0
-    : ((TIGHT_NOTE + (signs[i].some(Boolean) ? TIGHT_SIGN : 0)) * TICKS_PER_QUARTER) / (event.start - events[i - 1].start))));
+export function staffBeat(events: readonly PatternEvent[], signs: readonly (readonly string[])[]): number {
+  const flagged = new Set(beamed(events).filter(group => group.length === 1).flat());
+  return Math.max(STAFF_BEAT, ...events.map((event, i) => {
+    if (event.onset === 0) return 0;
+    const before = events[i - 1];
+    const room = STAFF_NOTE + (signs[i].some(Boolean) ? STAFF_SIGN : 0) + (flagged.has(before) ? STAFF_FLAG : 0);
+    return (room * TICKS_PER_QUARTER) / (event.start - before.start);
+  }));
+}
 
 export function layoutPattern(
-  events: readonly PatternEvent[], bars: number, { available = DEFAULT_WIDTH, signs = false, keySigns = 0, beat, fullest = fullestBeat(events, bars) }: Options = {},
+  events: readonly PatternEvent[], bars: number, { available = DEFAULT_WIDTH, signs = false, keySigns = 0, beat = 0, reads = false, fullest = fullestBeat(events, bars) }: Options = {},
 ): PatternLayout {
   const pad = BAR_PAD + (signs ? SIGN_ROOM : 0);
-  const natural = beat ?? Math.max(MIN_BEAT, fullest * NOTE_ROOM);
+  const natural = Math.max(beat, reads ? 0 : MIN_BEAT, reads ? 0 : fullest * NOTE_ROOM);
   const head = (first: boolean) => NAMES_ROOM + (first ? HEAD_FIRST : HEAD) + keyRoom(keySigns);
   const room = (beats: number, chunks: number, first: boolean) =>
     head(first) + chunks * pad + beats * natural + END_PAD;
   const limit = available / MIN_SHRINK;
   // A bar stays whole where a line can hold it; otherwise it is split in halves, or into its beats.
-  const split = [1, 2, BEATS].find(parts => room(BEATS / parts, 1, true) <= limit) ?? BEATS;
+  const split = [1, 2, BEATS].find(parts => room(BEATS / parts, 1, true) <= available / (reads ? MIN_SHRINK_READ : MIN_SHRINK_BAR)) ?? BEATS;
   const step = BAR_TICKS / split;
   const pieces = Array.from({ length: bars * split }, (_, i) => ({
     bar: Math.floor(i / split), from: i * step, to: (i + 1) * step, closes: (i + 1) % split === 0,

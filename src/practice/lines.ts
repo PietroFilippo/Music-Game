@@ -23,6 +23,8 @@ export interface RhythmStyle {
   plain: readonly string[];
   /** What the line is about: three halves of it at least. */
   about: readonly string[];
+  /** What every line of it has somewhere: a rest ("r"), a dot (".") */
+  has?: readonly string[];
   /** Notes held over the middle of a measure or over a bar line, one or two in a line. */
   ties?: boolean;
   /** The strokes of a hand that never stops, down and up at every so many ticks. */
@@ -55,6 +57,7 @@ function rhythmOf(style: RhythmStyle, random: Random, motif: boolean): Rhythm | 
   const bars = Array.from({ length: BARS }, (_, i) => `${halves[i * 2]} ${halves[i * 2 + 1]}`);
   // Two measures in a row that go alike leave little to read, and two long notes everywhere even less.
   if (bars.some((b, i) => i > 0 && b === bars[i - 1]) || bars.filter(b => b === 'h h').length > 1) return null;
+  if (style.has?.some(mark => !bars.some(b => b.includes(mark)))) return null;
   let at = 0;
   const values = bars.join(' ').split(' ').map((token): Value => {
     const value = { start: at, ticks: ticksOf(token), rest: token.endsWith('r'), held: false };

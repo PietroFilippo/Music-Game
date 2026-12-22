@@ -8,7 +8,7 @@ import type { Exercise, Part } from './types';
 
 const EVEN: RhythmStyle = { plain: ['q q', 'h'], about: ['q q'] };
 const EIGHTHS: RhythmStyle = { plain: ['q q', 'q q', 'h'], about: ['8 8 q', 'q 8 8'] };
-const LONG_SHORT: RhythmStyle = { plain: ['q q', '8 8 q', 'q 8 8'], about: ['q. 8', '8 q 8', 'q 8r 8', 'q qr'], ties: true };
+const LONG_SHORT: RhythmStyle = { plain: ['q q', '8 8 q', 'q 8 8'], about: ['q. 8', '8 q 8', 'q 8r 8', 'q qr'], has: ['r', '.'], ties: true };
 
 type LineInfo = Pick<Part, 'id' | 'tempo'> & { name: Text; note?: Text };
 /** The line that stands for a part where none has been made yet: in its description and in the tests. */
@@ -73,7 +73,7 @@ export const READING: Exercise[] = [
       rhythm({
         id: 'dots', name: { pt: 'Pontos e ligaduras', en: 'Dots and ties' }, tempo: { start: 50, goal: 84 },
         note: { pt: 'Uma nota ligada não é tocada de novo: conte o tempo dela e deixe soar.', en: 'A tied note is not played again: count its beat and let it ring.' },
-      }, { plain: ['q q', '8 8 q', 'q 8 8'], about: ['q. 8', '8 q 8'], ties: true, strokes: 24 }),
+      }, { plain: ['q q', '8 8 q', 'q 8 8'], about: ['q. 8', '8 q 8'], has: ['.'], ties: true, strokes: 24 }),
       rhythm({
         id: 'sixteenths', name: { pt: 'Semicolcheias abafadas', en: 'Muted sixteenths' }, tempo: { start: 44, goal: 72 },
         note: { pt: 'Encoste a mão do braço nas cordas, sem apertar: só o ataque soa. A mão da palheta não para.', en: 'Rest the fretting hand on the strings without pressing: only the attack sounds. The picking hand never stops.' },

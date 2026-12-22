@@ -68,6 +68,8 @@ export interface StaffRoom {
 }
 
 const HALF_LINE = 5;
+/** How far a sharp or flat reaches above and below the middle of its note. */
+const SIGN = 16;
 const STAFF = 40;
 const STEM = 36;
 /** A slanted beam makes some stems of its group longer. */
@@ -82,13 +84,15 @@ export function staffHeight(events: readonly PatternEvent[], bars: readonly Bar[
   let above = 14;
   let below = 18;
   const y = (step: number) => (8 - step) * HALF_LINE;
+  const signs = neededSigns(events, bars);
+  const signed = new Set(events.filter((_, i) => signs[i].some(Boolean)));
   const stepsOf = (event: PatternEvent) => writtenKeys(event, bars).map(staffStep);
   const leave = (event: PatternEvent, up: boolean, stem: number) => {
     const steps = stepsOf(event);
     // On the other side of the heads, a staccato dot may follow.
-    const heads = event.short ? 3 * HALF_LINE : HALF_LINE;
-    above = Math.max(above, (up ? stem : heads) - y(Math.max(...steps)));
-    below = Math.max(below, y(Math.min(...steps)) + (up ? heads : stem) - STAFF);
+    const heads = Math.max(event.short ? 3 * HALF_LINE : HALF_LINE, signed.has(event) ? SIGN : 0);
+    above = Math.max(above, (up ? Math.max(stem, heads) : heads) - y(Math.max(...steps)));
+    below = Math.max(below, y(Math.min(...steps)) + (up ? heads : Math.max(stem, heads)) - STAFF);
   };
   // Stems go as VexFlow sends them: a note alone away from the middle line, a beamed group all to the side its notes leave free.
   const joined = beamed(events).filter(group => group.length > 1);
