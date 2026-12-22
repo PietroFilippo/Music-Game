@@ -68,7 +68,7 @@ describe('continue recommendation', () => {
   it('suggests the first reading topic once Module 2 is played, then alternates with Modules 3 and 4', () => {
     const played: string[] = [...modulesOneAndTwo];
     const suggested: string[] = [];
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 17; i++) {
       save(done(played));
       const pick = recommendTopic();
       expect(pick.kind).toBe('next');
@@ -76,8 +76,8 @@ describe('continue recommendation', () => {
       played.push(pick.id);
     }
     expect(suggested).toEqual(['notas-graves', 'triades', 'primeira-posicao', 'inversoes-triades', 'pausas', 'arpejos-triades',
-      'colcheias', 'triades-progressoes', 'ponto-ligadura', 'tetrades', 'formulas-compasso', 'tetrades-formacoes', 'notas-agudas',
-      'arpejos-tetrades', 'tetrades-aplicacao']);
+      'colcheias', 'triades-progressoes', 'ponto-ligadura', 'tetrades', 'formulas-compasso', 'tetrades-formacoes',
+      'armaduras', 'arpejos-tetrades', 'acidentes-compasso', 'tetrades-aplicacao', 'notas-agudas']);
     // Everything played: the weakest topic comes back.
     save({ ...done(played), 'primeira-posicao': { best: 50, last: 90, date: '2026-09-01T10:00:00Z' } });
     expect(recommendTopic()).toEqual({ id: 'primeira-posicao', kind: 'continue' });
@@ -108,26 +108,28 @@ describe('module cards', () => {
     expect(module1.getByRole('article', { name: 'Clefs' }).textContent).toContain('Not played yet');
   });
 
-  it('shows Module 5 with its seven topics and the three topics still to come', () => {
+  it('shows Module 5 with its nine topics and the one still to come', () => {
     const { card } = showMenu();
     const module5 = card('Reading on the guitar');
     expect(module5.getByText('Module 5 · in progress')).toBeDefined();
-    expect(module5.getByRole('img', { name: '0 of 7 topics' })).toBeDefined();
+    expect(module5.getByRole('img', { name: '0 of 9 topics' })).toBeDefined();
     expect(module5.getByText(/Read melodies on the guitar/)).toBeDefined();
-    for (const title of ['Low Notes — Ledger Lines Below', 'First Position', 'Rests', 'Counting Eighths', 'Dots and Ties', 'Time Signatures', 'High Notes, 8va and the Clef with an\u00a08']) {
+    for (const title of ['Low Notes — Ledger Lines Below', 'First Position', 'Rests', 'Counting Eighths', 'Dots and Ties', 'Time Signatures',
+      'Key Signatures', 'Accidentals in the Measure', 'High Notes, 8va and the Clef with an\u00a08']) {
       const topic = within(module5.getByRole('article', { name: title }));
       expect(topic.getByRole('button', { name: 'Learn' })).toBeDefined();
       expect(topic.getByRole('button', { name: 'Practice' })).toBeDefined();
     }
     expect(module5.getByRole('heading', { name: 'Coming next' })).toBeDefined();
-    expect(module5.getAllByRole('listitem').map(li => li.textContent)).toEqual([
-      'Key signatures', 'Accidentals in the measure', 'Fifth position: one phrase in two positions']);
+    expect(module5.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Fifth position: one phrase in two positions']);
     // In course order: Rests after First Position, then Counting Eighths.
     const topics = module5.getAllByRole('article').map(a => a.getAttribute('aria-label'));
     expect(topics.indexOf('Rests')).toBe(topics.indexOf('First Position') + 1);
     expect(topics.indexOf('Counting Eighths')).toBe(topics.indexOf('Rests') + 1);
     expect(topics.indexOf('Dots and Ties')).toBe(topics.indexOf('Counting Eighths') + 1);
     expect(topics.indexOf('Time Signatures')).toBe(topics.indexOf('Dots and Ties') + 1);
+    expect(topics.indexOf('Key Signatures')).toBe(topics.indexOf('Time Signatures') + 1);
+    expect(topics.indexOf('Accidentals in the Measure')).toBe(topics.indexOf('Key Signatures') + 1);
   });
 
   it('names Module 5 and its upcoming topics in Portuguese', () => {
@@ -140,8 +142,10 @@ describe('module cards', () => {
     expect(module5.getByRole('article', { name: 'Contando Colcheias' })).toBeDefined();
     expect(module5.getByRole('article', { name: 'Ponto de Aumento e Ligadura' })).toBeDefined();
     expect(module5.getByRole('article', { name: 'Fórmulas de Compasso' })).toBeDefined();
-    expect(module5.getAllByRole('listitem')).toHaveLength(3);
-    expect(module5.getByText('Armaduras de clave')).toBeDefined();
+    expect(module5.getByRole('article', { name: 'Armaduras de Clave' })).toBeDefined();
+    expect(module5.getByRole('article', { name: 'Acidentes no Compasso' })).toBeDefined();
+    expect(module5.getAllByRole('listitem')).toHaveLength(1);
+    expect(module5.getByText('Quinta posição: uma frase em duas posições')).toBeDefined();
   });
 
   it('describes a module until it has answer history', () => {

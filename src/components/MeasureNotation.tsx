@@ -563,8 +563,9 @@ function LineNotation({
     fitDrawing(el, width, height);
   }, [content, shape, width, height, highlightIndex, placeholder, counts, naming, names, palette, lang, slurred, signature, spacing]);
 
-  // Lines of several measures take a smaller scale where layouts give notation a large one (the lesson panel).
-  const multi = line.measures.length > 1 ? ' vex-line-multi' : '';
+  // Lines of several measures take a smaller scale where layouts give notation a large one (the lesson panel),
+  // and those with a key a little smaller still: their signs take room.
+  const multi = line.measures.length > 1 ? ` vex-line-multi${line.key ? ' vex-line-keyed' : ''}` : '';
   return <div className={`vex-stave vex-measure${multi}`} role="img" aria-label={label} ref={ref} />;
 }
 
