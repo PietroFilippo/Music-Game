@@ -323,7 +323,7 @@ const pt = {
   'practice.say.stroke.i': 'indicador',
   'practice.say.stroke.m': 'médio',
   'practice.say.stroke.a': 'anelar',
-  'practice.say.stroke.T': 'batida',
+  'practice.say.stroke.T': 'tapping',
   'practice.say.palm': 'palm mute',
   'practice.say.short': 'curta',
   'practice.say.vibrato': 'com vibrato',

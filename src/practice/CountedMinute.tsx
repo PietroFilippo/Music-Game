@@ -31,8 +31,9 @@ export function CountedMinute({ exercise, part, next, onChoose }: {
   const { playing } = player;
   const [ended, setEnded] = useState<PracticeRun | null>(null);
   const [typed, setTyped] = useState('');
-  const [told, setTold] = useState<{ n: number; best: boolean; saved: boolean } | null>(null);
+  const [told, setTold] = useState<{ n: number; best: boolean } | null>(null);
   const [silent, setSilent] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
   const best = practiceRecord(id)?.parts[part.id]?.best;
   const field = useRef<HTMLInputElement>(null);
   const onward = useRef<HTMLButtonElement>(null);
@@ -47,12 +48,13 @@ export function CountedMinute({ exercise, part, next, onChoose }: {
     setTold(null);
     setEnded(null);
     setTyped('');
+    setUnsaved(false);
     setSilent(!player.start(clockPlan(seconds), {
       tempo: 60, laps: 1,
       onEnd: ({ finished }) => {
         if (!finished) return;
         const run = { at: new Date().toISOString(), part: part.id, tempo: 0, clean: null, seconds };
-        recordRun(id, run);
+        setUnsaved(!recordRun(id, run));
         setEnded(run);
       },
     }));
@@ -61,8 +63,8 @@ export function CountedMinute({ exercise, part, next, onChoose }: {
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!ended || !(n >= 1)) return;
-    const saved = settleRun(id, ended, { count: n }, { result: n });
-    setTold({ n, best: n > (best ?? 0), saved });
+    setUnsaved(!settleRun(id, ended, { count: n }, { result: n }));
+    setTold({ n, best: n > (best ?? 0) });
     setEnded(null);
   };
   const reached = !!told && told.n >= goal;
@@ -71,7 +73,7 @@ export function CountedMinute({ exercise, part, next, onChoose }: {
     <div role="status" className="practice-told">
       {silent && <p>{t('practice.noSound')}</p>}
       {told && <p>{t(reached ? 'practice.told.countGoal' : told.best ? 'practice.told.countBest' : 'practice.told.count', { n: told.n })}</p>}
-      {told && !told.saved && <p>{t('practice.saveFailed')}</p>}
+      {unsaved && !ended && <p>{t('practice.saveFailed')}</p>}
     </div>
   );
   if (ended) {

@@ -156,7 +156,9 @@ const settled = (run: PracticeRun) => run.clean !== null || run.count !== undefi
 /** Whether a part was practiced last in `theirs`, or its last try has its answer only there. */
 function isLater(theirs: PracticeRun[], mine: PracticeRun[], part: string): boolean {
   const [their, own] = [theirs, mine].map(runs => runs.filter(run => run.part === part).at(-1));
-  if (!their || !own) return !!their;
+  if (!their) return false;
+  // With no try of it here, it was never practiced, or its tries are older than the oldest one kept.
+  if (!own) return mine.length < MAX_RUNS || their.at > mine[0].at;
   return their.at === own.at ? settled(their) && !settled(own) : their.at > own.at;
 }
 

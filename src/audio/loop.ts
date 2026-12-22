@@ -203,10 +203,14 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
     }
     onEnd?.(end);
   };
+  let waking = false;
   const pump = () => {
     const now = ctx.currentTime;
     // A phone call or another app can suspend the sound; it goes on when the page is back.
-    if (ctx.state !== 'running' && !document.hidden) void ctx.resume().catch(() => {});
+    if (ctx.state !== 'running' && !document.hidden && !waking) {
+      waking = true;
+      void ctx.resume().catch(() => {}).finally(() => { window.setTimeout(() => { waking = false; }, 1000); });
+    }
     // Going on in the middle would leave a hole in the time, and count as played what nobody heard.
     if (stalled()) return finish(false);
     const horizon = now + (document.hidden ? AHEAD_HIDDEN : AHEAD);

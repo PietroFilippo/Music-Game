@@ -59,7 +59,7 @@ export const SCALES: Exercise[] = [
       },
       {
         id: 'thirds', name: { pt: 'Terças', en: 'Thirds' }, tempo: { start: 50, goal: 76 }, notes: 'C D E F G A B',
-        note: { pt: 'Cada nota e, em seguida, a que está dois graus acima.', en: 'Each note, then the one two scale notes above it.' },
+        note: { pt: 'Cada nota e, em seguida, a que está dois graus acima.', en: 'Each note, then the one a third above it.' },
         bars: [
           bar('8*8', '6/8 5/7 5/5 5/8 5/7 4/5 5/8 4/7', { fingers: '4 3 1 4 3 1 4 3', strokes: 'D U' }),
           bar('8*6 q', '4/5 4/9 4/7 3/5 4/9 3/7 3/5', { fingers: '1 4 3 1 4 3 1', strokes: 'D U' }),

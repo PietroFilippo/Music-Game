@@ -79,7 +79,8 @@ export function layoutPattern(
     const lines: (typeof pieces)[] = [];
     for (const piece of pieces) {
       const last = lines[lines.length - 1];
-      if (last && last.length < most && room(beatsIn(last) + beatsOf(piece), last.length + 1, lines.length === 1) <= limit) last.push(piece);
+      // Parts of a bar never share a line: the room left before a bar would come between two of its beats.
+      if (split === 1 && last && last.length < most && room(beatsIn(last) + beatsOf(piece), last.length + 1, lines.length === 1) <= limit) last.push(piece);
       else lines.push([piece]);
     }
     return lines;

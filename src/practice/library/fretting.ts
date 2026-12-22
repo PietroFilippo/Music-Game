@@ -22,8 +22,8 @@ export const FRETTING: Exercise[] = [
     parts: [
       {
         id: 'ladder', name: { pt: 'Do mudo ao limpo', en: 'From dead to clean' }, tempo: { start: 50, goal: 60 }, notes: 'D E',
-        note: { pt: 'Toque 1 só encostando, 2 com a nota trastejando, 3 limpo, 4 solte sem tirar o dedo.', en: 'Stroke 1 only touching, 2 buzzing, 3 clean, 4 let go without lifting the finger.' },
-        bars: [bar('q*4', '3/x 3/7 3/7 3/x', { fingers: '3' }), bar('q*4', '5/x 5/7 5/7 5/x', { fingers: '3' })],
+        note: { pt: 'Toque 1 com os três dedos só encostando, 2 com a nota trastejando, 3 limpo, 4 solte sem tirar os dedos.', en: 'Stroke 1 with all three fingers only touching, 2 buzzing, 3 clean, 4 let go without lifting the fingers.' },
+        bars: [bar('q*4', '3/x 3/7 3/7 3/x', { fingers: '- 3 3 -' }), bar('q*4', '5/x 5/7 5/7 5/x', { fingers: '- 3 3 -' })],
       },
       {
         id: 'one-note', name: { pt: 'Uma nota, seis cordas', en: 'One note, six strings' }, tempo: { start: 60, goal: 80 }, notes: 'D',
@@ -49,7 +49,7 @@ export const FRETTING: Exercise[] = [
     },
     how: [
       { pt: 'Quatro dedos, quatro casas. Comece na casa 7, onde as casas são mais estreitas.', en: 'Four fingers, four frets. Start at fret 7, where the frets are closer together.' },
-      { pt: 'Na subida, deixe cada dedo na corda até trocar de corda. Na descida, coloque os quatro e vá tirando.', en: 'Going up, keep each finger down until you change string. Coming down, place all four and lift one at a time.' },
+      { pt: 'Em 1-2-3-4: na subida, deixe cada dedo na corda até trocar de corda; na descida, coloque os quatro e vá tirando. Nas outras ordens, levante o dedo mais alto para a nota mais grave soar.', en: 'In 1-2-3-4: going up, keep each finger down until you change string; coming down, place all four and lift one at a time. In the other orders, lift the higher finger so the lower note can sound.' },
       { pt: 'Palhetada alternada, com os dedos livres perto das cordas.', en: 'Alternate picking, with the idle fingers close to the strings.' },
     ],
     parts: [

@@ -108,11 +108,11 @@ export const ARPEGGIOS: Exercise[] = [
       },
     ],
     done: {
-      pt: 'Grave os acordes fora de ordem e ouça depois: você diz qual é maior e qual é menor.',
-      en: 'Record the chords in mixed order and listen later: you can tell major from minor.',
+      pt: 'Você grava os acordes fora de ordem, ouve depois e diz qual é maior e qual é menor.',
+      en: 'You record the chords in mixed order, listen later, and can tell major from minor.',
     },
     faults: [
-      { fault: { pt: 'A mão inteira se move.', en: 'The whole hand moves.' }, fix: { pt: 'Troque sem tocar, dez vezes, olhando os dois dedos que ficam.', en: 'Change without playing, ten times, watching the two fingers that stay.' } },
+      { fault: { pt: 'A mão inteira se move.', en: 'The whole hand moves.' }, fix: { pt: 'Troque sem tocar, dez vezes, olhando os dedos que ficam.', en: 'Change without playing, ten times, watching the fingers that stay.' } },
       { fault: { pt: 'Uma corda apaga a outra.', en: 'One string mutes another.' }, fix: { pt: 'Fique na ponta dos dedos. Na terceira parte é o contrário: o dedo 1 deita e segura as cordas na mesma casa.', en: 'Stay on your fingertips. The third part is the opposite: finger 1 lies flat and holds the strings at the same fret.' } },
     ],
     music: { pt: 'Pegue uma música em tom maior e troque um dos acordes maiores pelo menor: ouça o que muda.', en: 'Take a song in a major key and make one of its chords minor: hear what changes.' },

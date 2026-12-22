@@ -14,19 +14,17 @@ vi.mock('./PatternStaff', () => ({ PatternStaff: () => <div>Staff</div> }));
 vi.mock('../components/WelcomePicture', () => ({ WelcomePicture: () => null }));
 let last: { plan: LoopPlan; options: LoopOptions; stop: ReturnType<typeof vi.fn>; tempo: ReturnType<typeof vi.fn> };
 let sound = true;
-let slowest = 0;
 vi.mock('../audio/loop', () => ({
   startLoop: (plan: LoopPlan, options: LoopOptions) => {
     if (!sound) return null;
     let on = true;
-    slowest = options.tempo;
-    const end = (finished: boolean, laps: number) => { if (on) { on = false; options.onEnd?.({ finished, laps, seconds: laps * 4, tempo: slowest }); } };
-    last = { plan, options, stop: vi.fn(() => end(false, 1)), tempo: vi.fn((to: number) => { slowest = Math.min(slowest, to); }) };
+    const end = (finished: boolean, laps: number) => { if (on) { on = false; options.onEnd?.({ finished, laps, seconds: laps * 4, tempo: options.tempo }); } };
+    last = { plan, options, stop: vi.fn(() => end(false, 1)), tempo: vi.fn() };
     return { stop: last.stop, setTempo: last.tempo, setNotes: vi.fn(), position: () => (on ? { tick: 0, lap: 0 } : null) };
   },
 }));
-/** The playback gets to its end. */
-const finish = () => act(() => { last.options.onEnd!({ finished: true, laps: last.options.laps!, seconds: 20, tempo: slowest }); });
+/** The playback gets to its end, at the tempo it began with unless another is told. */
+const finish = (tempo = last.options.tempo) => act(() => { last.options.onEnd!({ finished: true, laps: last.options.laps!, seconds: 20, tempo }); });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const rows = () => [...document.querySelectorAll('.practice-row-title')].map(e => e.textContent);
@@ -80,6 +78,11 @@ describe('the list of exercises', () => {
     click('Another one');
     expect(listed).toContain(title());
     expect(title()).not.toBe(first);
+    // With one left to pick from, the way on is to open it.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'sweep turn' } });
+    screen.getByRole('button', { name: 'Pick one for me' }).focus();
+    click('Pick one for me');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open exercise' }));
     const chosen = title();
     click('Open exercise');
     expect(await screen.findByRole('heading', { name: chosen, level: 1 })).toBeDefined();
@@ -143,17 +146,17 @@ describe('an exercise', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Up and back', level: 2 }));
   });
 
-  it('counts a try at its slowest tempo, and not at all before one time through', async () => {
+  it('counts a try at the tempo the player tells, and not at all before one time through', async () => {
     await openExercise('sweep-three');
     click('Play along');
     fireEvent.change(screen.getByRole('slider', { name: 'Tempo' }), { target: { value: '50' } });
     fireEvent.change(screen.getByRole('slider', { name: 'Tempo' }), { target: { value: '90' } });
     expect(last.tempo).toHaveBeenLastCalledWith(90);
-    finish();
+    finish(50);
     expect(practiceRecord('sweep-three')!.runs[0].tempo).toBe(50);
     click('Skip');
     click('Play along');
-    act(() => { last.options.onEnd!({ finished: false, laps: 0, seconds: 0, tempo: slowest }); });
+    act(() => { last.options.onEnd!({ finished: false, laps: 0, seconds: 0, tempo: 60 }); });
     expect(practiceRecord('sweep-three')!.runs).toHaveLength(1);
   });
 
@@ -189,6 +192,11 @@ describe('an exercise', () => {
     });
     finish();
     click('Yes, clean');
+    expect(screen.getByText(/^Could not save/)).toBeDefined();
+    // Stopped after a time through, with no question to answer.
+    click('Play along');
+    expect(screen.queryByText(/^Could not save/)).toBeNull();
+    click('Stop');
     expect(screen.getByText(/^Could not save/)).toBeDefined();
     full.mockRestore();
   });

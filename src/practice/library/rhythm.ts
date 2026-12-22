@@ -99,15 +99,15 @@ export const RHYTHM: Exercise[] = [
     how: [
       { pt: 'A frase é a mesma; o clique vai sumindo: em todos os tempos, só no 2 e no 4, só no 1.', en: 'The phrase stays the same while the click disappears: on every beat, on 2 and 4, on 1 only.' },
       { pt: 'A contagem de entrada sempre marca os quatro tempos.', en: 'The count-in always gives you all four beats.' },
-      { pt: 'Quanto mais devagar, mais difícil: há mais silêncio entre um clique e outro.', en: 'The slower it goes, the harder it is: there is more silence between the clicks.' },
+      { pt: 'Chegou a 100? Tente a 60: quanto mais devagar, mais difícil, porque há mais silêncio entre um clique e outro.', en: 'Reached 100? Try it at 60: the slower it goes, the harder it is, because there is more silence between the clicks.' },
     ],
     parts: [
       { id: 'every', name: { pt: 'Em todos os tempos', en: 'On every beat' }, tempo: { start: 80, goal: 100 }, notes: 'A C D', bars: PULSE },
       {
-        id: 'two-four', name: { pt: 'No 2 e no 4', en: 'On 2 and 4' }, tempo: { start: 70, goal: 90 }, notes: 'A C D', clicks: 'two-four', bars: PULSE,
+        id: 'two-four', name: { pt: 'No 2 e no 4', en: 'On 2 and 4' }, tempo: { start: 80, goal: 100 }, notes: 'A C D', clicks: 'two-four', bars: PULSE,
         note: { pt: 'O clique vira a caixa da bateria.', en: 'The click becomes the snare drum.' },
       },
-      { id: 'one', name: { pt: 'Só no 1', en: 'On 1 only' }, tempo: { start: 60, goal: 80 }, notes: 'A C D', clicks: 'one', bars: PULSE },
+      { id: 'one', name: { pt: 'Só no 1', en: 'On 1 only' }, tempo: { start: 80, goal: 100 }, notes: 'A C D', clicks: 'one', bars: PULSE },
     ],
     done: {
       pt: 'Com o clique só no 1, ele cai junto com a sua nota oito vezes seguidas.',

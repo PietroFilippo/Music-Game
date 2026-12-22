@@ -40,6 +40,10 @@ export const CHORDS: Exercise[] = [
         note: { pt: 'Nenhum dedo fica: coloque todos juntos.', en: 'No finger stays: land them all together.' },
       },
       {
+        id: 'd-em', name: { pt: 'D e Em', en: 'D and Em' }, tempo: { start: 60, goal: 120 }, grips: [D, Em], bars: change(D, Em),
+        note: { pt: 'Os dedos 1 e 2 ficam na casa 2 e só trocam de corda.', en: 'Fingers 1 and 2 stay at fret 2 and only change string.' },
+      },
+      {
         id: 'd-a', name: { pt: 'D e A', en: 'D and A' }, tempo: { start: 60, goal: 120 }, grips: [D, A], bars: change(D, A),
         note: { pt: 'O dedo 3 não sai da corda 2: desliza da casa 3 para a 2.', en: 'Finger 3 stays on string 2, sliding from fret 3 to 2.' },
       },
@@ -335,7 +339,7 @@ export const CHORDS: Exercise[] = [
     parts: [
       {
         id: 'octaves', name: { pt: 'Escala em oitavas', en: 'A scale in octaves' }, tempo: { start: 56, goal: 88 }, notes: 'A B C D E F G',
-        note: { pt: 'Nas cordas 5 e 3 a forma cobre três casas; nas cordas 4 e 2, quatro. Ela muda no {G}.', en: 'On strings 5 and 3 the shape covers three frets; on strings 4 and 2, four. It changes at {G}.' },
+        note: { pt: 'Nas cordas 5 e 3 a forma cobre três casas; nas cordas 4 e 2, quatro. Ela muda entre {F} e {G}.', en: 'On strings 5 and 3 the shape covers three frets; on strings 4 and 2, four. It changes between {F} and {G}.' },
         bars: [
           bar('q*4', '5/3+4/x+3/5 5/5+4/x+3/7 5/7+4/x+3/9 5/8+4/x+3/10', { fingers: '1+4', strokes: 'D' }),
           bar('q*4', '4/5+3/x+2/8 4/7+3/x+2/10 4/9+3/x+2/12 4/10+3/x+2/13', { fingers: '1+4', strokes: 'D' }),

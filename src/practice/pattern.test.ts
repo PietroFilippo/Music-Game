@@ -84,6 +84,8 @@ describe('a pattern on the page', () => {
     // Three would fit the first line: two and two read better.
     expect(shape(quarters, 730)).toEqual([[4, 4], [4, 4]]);
     expect(shape(sixteenths.slice(0, 1), 330)).toEqual([[2], [2]]);
+    // At every width in between, a bar's parts are alone on their lines.
+    for (let width = 200; width < 420; width += 2) expect(shape(sixteenths.slice(0, 1), width).every(line => line.length === 1)).toBe(true);
     expect(shape(sixteenths.slice(0, 1), 200)).toEqual([[1], [1], [1], [1]]);
   });
 
@@ -114,6 +116,8 @@ describe('a pattern on the page', () => {
     // The line begins while a note from the one before is still sounding.
     const across = [bar('q. q. q', '3/6*3')];
     expect(neededSigns(placeBars(across), across, 96).flat()).toEqual(['#', '', '#']);
+    const muted = [bar('q*4', '3/1 3/x 3/0 3/1')];
+    expect(neededSigns(placeBars(muted), muted).flat()).toEqual(['#', '', 'n', '#']);
   });
 
   it('writes the sound of a bend, and leaves muted strings around a note to the tab', () => {

@@ -4,14 +4,15 @@ import { Icon } from '../components/Icon';
 import { useI18n } from '../hooks/useI18n';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { addFreePlay, allPractice, MAX_NOTE, removeFreePlay, type FreePlay as Entry } from '../store/practice';
-import { clock, elapsed, loadSession, LONGEST, NEW_SESSION, saveSession, SESSION_KEY, sessionUnsaved, type Session } from './session';
+import { saveFailed } from '../store/storage';
+import { clock, elapsed, loadSession, LONGEST, NEW_SESSION, saveSession, SESSION_KEY, type Session } from './session';
 
 /** Playing with no exercise: a clock and a place for notes, kept with the sessions before. */
 export function FreePlay() {
   const { t } = useI18n();
   const [session, setSession] = useState(loadSession);
   const [now, setNow] = useState(Date.now);
-  const [failed, setFailed] = useState(sessionUnsaved);
+  const [failed, setFailed] = useState(saveFailed);
   const time = elapsed(session, now);
   const running = session.since !== null && time < LONGEST;
   useWakeLock(running);

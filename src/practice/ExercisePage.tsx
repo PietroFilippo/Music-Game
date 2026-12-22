@@ -127,7 +127,7 @@ interface PartProps {
 
 /** A try that went to its end, waiting for the player to say how it went. */
 interface Try { run: PracticeRun; whole: boolean }
-interface Told { verdict: Verdict; tempo: number; next: number; saved: boolean }
+interface Told { verdict: Verdict; tempo: number; next: number }
 
 /** One part's pattern with its controls: listen, play along, and what to do after each try. */
 function PartPlayer({ heading, exercise, part, next, onChoose }: PartProps) {
@@ -143,6 +143,7 @@ function PartPlayer({ heading, exercise, part, next, onChoose }: PartProps) {
   const [told, setTold] = useState<Told | null>(null);
   const [misses, setMisses] = useState(0);
   const [silent, setSilent] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
 
   const cursor = useRef<PatternCursor>(null);
   const firstTick = useRef(0);
@@ -174,6 +175,7 @@ function PartPlayer({ heading, exercise, part, next, onChoose }: PartProps) {
     setMode(kind);
     setAsk(null);
     setTold(null);
+    setUnsaved(false);
     firstTick.current = (only ?? 0) * BAR_TICKS;
     laps.current = listening ? (played.length > 1 ? 1 : 2) : lapsFor(played.length, tempo);
     if (!listening) saveTempo(id, part.id, tempo);
@@ -184,21 +186,23 @@ function PartPlayer({ heading, exercise, part, next, onChoose }: PartProps) {
         if (listening || end.laps === 0) return;
         // A try counts at the slowest tempo it was played at.
         const run = { at: new Date().toISOString(), part: part.id, tempo: end.tempo, clean: null, seconds: Math.round(end.seconds) };
-        recordRun(id, run);
+        setUnsaved(!recordRun(id, run));
         if (end.finished) setAsk({ run, whole });
       },
     });
     setSilent(!ok);
+    // Back to where it begins during the count-in, not when its first note is due.
+    if (ok) cursor.current?.show(firstTick.current);
   };
   const answer = (clean: boolean) => {
     if (!ask) return;
     const { run, whole } = ask;
     const { verdict, tempo: to } = afterTry({ tempo: run.tempo, goal, whole, clean, misses });
-    const saved = settleRun(id, run, { clean }, { tempo: to, ...(clean && whole && { result: run.tempo }) });
+    setUnsaved(!settleRun(id, run, { clean }, { tempo: to, ...(clean && whole && { result: run.tempo }) }));
     setMisses(clean || verdict === 'slower' ? 0 : misses + 1);
     if (verdict === 'whole') setOnly(null);
     setTempo(to);
-    setTold({ verdict, tempo: run.tempo, next: to, saved });
+    setTold({ verdict, tempo: run.tempo, next: to });
     setAsk(null);
   };
   const loop = (measure: number | null) => {
@@ -245,7 +249,7 @@ function PartPlayer({ heading, exercise, part, next, onChoose }: PartProps) {
                   {told.verdict === 'slower' && bars.length > 1 && only === null && ` ${t('practice.told.oneMeasure')}`}
                 </p>
               )}
-              {told && !told.saved && <p>{t('practice.saveFailed')}</p>}
+              {unsaved && !ask && <p>{t('practice.saveFailed')}</p>}
             </div>
             {ask ? (
               <div className="practice-ask">

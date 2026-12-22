@@ -40,6 +40,8 @@ export function neededSigns(events: readonly PatternEvent[], bars: readonly Bar[
       bar = event.bar;
       inForce = new Map();
     }
+    // Muted strings are written without signs, and change none.
+    if (event.notes.every(note => note.dead)) return writtenKeys(event, bars).map(() => '');
     return writtenKeys(event, bars).map(key => {
       const [name, octave] = key.split('/');
       const place = `${name[0]}/${octave}`;

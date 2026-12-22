@@ -127,7 +127,7 @@ export const PICKING: Exercise[] = [
       en: 'The muted note is clearly shorter than the open one, at the same volume and pitch.',
     },
     faults: [
-      { fault: { pt: 'A nota some e vira um baque.', en: 'The note disappears into a thud.' }, fix: { pt: 'A mão está longe da ponte: volte um pouco para trás.', en: 'The hand is too far from the bridge: move it back a little.' } },
+      { fault: { pt: 'A nota some e vira um baque.', en: 'The note disappears into a thud.' }, fix: { pt: 'A mão está longe da ponte: aproxime-a um pouco.', en: 'The hand is too far from the bridge: move it a little closer.' } },
       { fault: { pt: 'A nota desafina para cima.', en: 'The note goes sharp.' }, fix: { pt: 'Encoste em vez de apertar. Numa ponte flutuante, o peso da mão já muda a afinação.', en: 'Touch instead of pressing. On a floating bridge, the weight of the hand already changes the pitch.' } },
     ],
     music: { pt: 'Treine sem distorção e depois com ela: o ganho mostra o que ainda soa solto.', en: 'Practice clean, then with distortion: the gain shows what is still ringing.' },
@@ -277,7 +277,7 @@ export const PICKING: Exercise[] = [
     before: ['finger-pairs'],
     how: [
       { pt: 'Bata na casa marcada com T usando o dedo médio, para não largar a palheta.', en: 'Tap the fret marked T with your middle finger, so you can keep hold of the pick.' },
-      { pt: 'Enquanto a nota batida soa, levante o dedo 4. Saia puxando a corda de leve para o lado: a casa 5, já apertada, soa. Depois martele a 8.', en: 'While the tapped note sounds, lift finger 4. Leave by pulling the string slightly sideways: fret 5, already held, sounds. Then hammer fret 8.' },
+      { pt: 'Enquanto a nota batida soa, levante o dedo 4. Depois tire o dedo que bateu, puxando a corda de leve para o lado: a casa 5, já apertada, soa. Por fim, martele a 8.', en: 'While the tapped note sounds, lift finger 4. Then take the tapping finger off, pulling the string slightly sideways: fret 5, already held, sounds. Last, hammer fret 8.' },
       { pt: 'Encoste a palma nas cordas 6 a 3 e deixe a ponta do dedo 1 tocar de leve na corda 2.', en: 'Rest the palm on strings 6 to 3, and let the tip of finger 1 lightly touch string 2.' },
     ],
     parts: [

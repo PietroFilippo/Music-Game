@@ -25,9 +25,9 @@ export function usePlayer(follow?: (tick: number | null) => void) {
   useEffect(() => {
     if (!playing || !following.current) return;
     let frame = requestAnimationFrame(function step() {
+      // Without a position between the last beat and the end, or between two playbacks: it goes on until it is told to stop.
       const at = handle.current?.position();
-      if (!at) return;
-      following.current?.(at.tick < 0 ? null : at.tick);
+      following.current?.(at && at.tick >= 0 ? at.tick : null);
       frame = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(frame);

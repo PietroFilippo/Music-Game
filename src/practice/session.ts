@@ -18,7 +18,6 @@ export const NEW_SESSION: Session = { before: 0, since: null, note: '' };
 
 // The session as it is, when it could not be saved: kept for as long as the app is open.
 let unsaved: Session | null = null;
-export const sessionUnsaved = (): boolean => unsaved !== null;
 
 export function loadSession(): Session {
   if (unsaved) return unsaved;

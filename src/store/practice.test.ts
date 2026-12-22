@@ -88,6 +88,11 @@ describe('what was practiced', () => {
       const full = log({}, runs(1000, 200));
       expect(mergePractice(full, log({}, runs(0, 50))).changes).toBe(0);
       expect(mergePractice(full, log({}, runs(1200, 3)))).toMatchObject({ changes: 3 });
+      // A tempo whose own tries are no longer kept gives way only to later ones.
+      const old = log({ b: { tempo: 95 } }, runs(1000, 200));
+      const of = (from: number) => log({ b: { tempo: 64 } }, runs(from, 1).map(r => ({ ...r, part: 'b' })));
+      expect(swing(mergePractice(old, of(0)).merged).parts.b.tempo).toBe(95);
+      expect(swing(mergePractice(old, of(1500)).merged).parts.b.tempo).toBe(64);
     });
   });
 

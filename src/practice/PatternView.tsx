@@ -14,6 +14,8 @@ const PatternStaff = lazy(() => import('./PatternStaff').then(m => ({ default: m
 export interface PatternCursor {
   /** Moves the play-along's line to a tick of the pattern, or hides it. */
   move: (tick: number | null) => void;
+  /** Brings the line that holds a tick into view, before the play-along gets there. */
+  show: (tick: number) => void;
 }
 
 interface Props {
@@ -117,6 +119,17 @@ export const PatternView = memo(function PatternView({ bars, label, staff = fals
   const lineRefs = useRef<(HTMLDivElement | null)[]>([]);
   const cursorRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const shownLine = useRef(-1);
+  // Clear of the top bar and the controls: the line's scroll margins.
+  const reveal = useCallback((i: number) => {
+    const el = lineRefs.current[i];
+    if (!el) return;
+    const { top, bottom } = el.getBoundingClientRect();
+    const margin = getComputedStyle(el);
+    if (top >= (parseFloat(margin.scrollMarginTop) || 0) && bottom <= window.innerHeight - (parseFloat(margin.scrollMarginBottom) || 0)) return;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView?.({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+  }, []);
+  const show = useCallback((tick: number) => reveal(lines.findIndex(line => placeOf(line, tick, beatWidth) !== null)), [lines, beatWidth]);
   const move = useCallback((tick: number | null) => {
     let on = -1;
     lines.forEach((line, i) => {
@@ -127,20 +140,11 @@ export const PatternView = memo(function PatternView({ bars, label, staff = fals
       mark.style.opacity = x === null ? '0' : '1';
       if (x !== null) mark.style.transform = `translateX(${(x / width) * 100}%)`;
     });
-    // The page follows the line being played, clear of the top bar and the controls: its scroll margins.
-    if (on !== shownLine.current && on >= 0) {
-      const el = lineRefs.current[on];
-      const place = el?.getBoundingClientRect();
-      const margin = el && getComputedStyle(el);
-      if (el && place && margin && (place.top < (parseFloat(margin.scrollMarginTop) || 0)
-        || place.bottom > window.innerHeight - (parseFloat(margin.scrollMarginBottom) || 0))) {
-        const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        el.scrollIntoView?.({ block: 'center', behavior: still ? 'auto' : 'smooth' });
-      }
-    }
+    // The page follows the line being played.
+    if (on !== shownLine.current && on >= 0) reveal(on);
     shownLine.current = on;
   }, [lines, beatWidth, width]);
-  useImperativeHandle(cursor, () => ({ move }), [move]);
+  useImperativeHandle(cursor, () => ({ move, show }), [move, show]);
 
   return (
     <>

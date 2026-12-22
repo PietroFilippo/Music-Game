@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon } from '../components/Icon';
+import { focusIfLost } from '../hooks/screen';
 import { useI18n } from '../hooks/useI18n';
 import { TWO_PANE, useMediaQuery } from '../hooks/useMediaQuery';
 import { useSettings } from '../SettingsContext';
@@ -46,7 +47,7 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
 
   // An exercise brings the code that draws staves, which is large: it is loaded while the list is being read.
   useEffect(() => {
-    const load = () => { void import('./ExercisePage'); void import('./PatternStaff'); };
+    const load = () => { for (const part of [import('./ExercisePage'), import('./PatternStaff')]) part.catch(() => { /* Loaded when it is needed. */ }); };
     if (!('requestIdleCallback' in window)) return;
     const idle = window.requestIdleCallback(load, { timeout: 4000 });
     return () => window.cancelIdleCallback(idle);
@@ -73,6 +74,9 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
     const found = pickExercise(shown, lastPracticed, picked);
     if (found) setPicked([...picked, found.id]);
   };
+  // With one exercise to pick from, the button that picks gives way to the one that opens it.
+  const openButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (picked.length) focusIfLost(openButton.current); }, [picked]);
 
   const select = (name: 'level' | 'style' | 'time' | 'hands', values: readonly string[], text: (value: string) => string) => (
     <Choice label={t(`practice.filter.${name}`)} value={filters[name]} onChange={value => change({ [name]: value })}>
@@ -112,7 +116,7 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
         </div>
         <div className="practice-pick-actions">
           {suggestion && (
-            <button type="button" className="btn btn-primary" onClick={() => onOpen(suggestion.id)}>
+            <button ref={openButton} type="button" className="btn btn-primary" onClick={() => onOpen(suggestion.id)}>
               {t('practice.pick.open')} <Icon name="arrowRight" size={18} />
             </button>
           )}
