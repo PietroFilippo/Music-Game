@@ -197,7 +197,7 @@ Planned 2026-12-08. Module 1 reads natural notes inside the staff (E4–F5), and
 
 What is too much for Module 5:
 
-- sixteenths and the dotted eighth, which samba and choro use;
+- sixteenths and the dotted eighth;
 - triplets and swing;
 - technique marks: a slur as hammer-on or pull-off, slides, bends, palm muting, accents;
 - chord symbols and rhythm slashes;
@@ -207,6 +207,8 @@ What is too much for Module 5:
 ## Practice sessions: warm-ups and exercises (proposed 2026-12-10)
 
 A section for what to play on the guitar in a practice session, outside the course: warm-ups and exercises, each shown and taught step by step, with a button that picks one at random. Not started; this is the plan to refine.
+
+The research on which exercises to include, their purpose and the evidence behind them is in [PRACTICE-RESEARCH.md](PRACTICE-RESEARCH.md) (2026-12-22). It suggests seven sections by skill instead of the six areas below, warm-ups matched to the skill, and a first set of 14 exercises; those wait for the user's answers.
 
 **Why it fits.** The course teaches reading and theory; this turns them into daily playing. Most building blocks exist: tab, staff and neck drawings, rhythm lines with Listen, a click and a count-in (Module 5), the tuner's pitch detection, the Reference screen's shapes in any key, and the answer history that knows the learner's weak spots.
 
