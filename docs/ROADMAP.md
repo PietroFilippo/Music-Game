@@ -191,7 +191,7 @@ Planned 2026-12-08. Module 1 reads natural notes inside the staff (E4–F5), and
 - **Review.** Two reviewers (music and teaching, code) checked the phase; the first recomputed all 311 questions from the drawings and found no wrong answers, and the points of both are fixed.
 - **First visit.** Home now greets a learner with no finished quiz: what the app is, the first lesson as the main button and a note on the staff beside its place on the neck. The app starts in the browser's language when that is Portuguese or English. See [REDESIGN.md, 7.1](design/REDESIGN.md).
 
-**Next:** [practice sessions](#practice-sessions-warm-ups-and-exercises-proposed-2026-12-10) or [Module 6](#module-6-reading-real-charts-proposed); learner and real-instrument testing of all five modules.
+**Next:** phase 2 of the [practice section](#practice-sessions-warm-ups-and-exercises) or [Module 6](#module-6-reading-real-charts-proposed); learner and real-instrument testing of all five modules.
 
 ## Module 6: reading real charts (proposed)
 
@@ -204,55 +204,17 @@ What is too much for Module 5:
 - repeats, first and second endings, D.C. and D.S.;
 - answering rhythm questions by tapping the rhythm (on screen, or with the space bar).
 
-## Practice sessions: warm-ups and exercises (proposed 2026-12-10)
+## Practice sessions: warm-ups and exercises
 
-A section for what to play on the guitar in a practice session, outside the course: warm-ups and exercises, each shown and taught step by step, with a button that picks one at random. Not started; this is the plan to refine.
-
-The research on which exercises to include, their purpose and the evidence behind them is in [PRACTICE-RESEARCH.md](PRACTICE-RESEARCH.md) (2026-12-22). It suggests seven sections by skill with sub-sections instead of the six areas below, warm-ups matched to the skill, a twelve-step arpeggio and sweep path from the teacher's triad sheet, and a first set of 16 exercises. Three detailed reports with exact tabs are in [`docs/practice/`](practice/PICKING-ARPEGGIOS.md). Building waits for the user's answers to its questions.
-
-**Why it fits.** The course teaches reading and theory; this turns them into daily playing. Most building blocks exist: tab, staff and neck drawings, rhythm lines with Listen, a click and a count-in (Module 5), the tuner's pitch detection, the Reference screen's shapes in any key, and the answer history that knows the learner's weak spots.
-
-**An exercise page** works like a short lesson:
-- the goal (what it trains) and the time it takes;
-- the pattern in tab, on the staff and on the neck, with finger numbers and picking arrows (↓ ↑);
-- a play-along: the pattern looped at a chosen tempo with the click, a cursor that follows the notes, and a tempo ladder (start slow; once it is clean three times, go up about 4 bpm);
-- what to focus on and the common mistakes (tension, lifting fingers too far, uneven picking);
-- variations, so the same exercise stays fresh.
-
-**A first library (about 16 exercises), by what they train:**
-
-| Area | Examples |
-| --- | --- |
-| Warm-up and fretting hand | Chromatic 1-2-3-4 across the strings, shifting a fret each time; its other finger orders (1-3-2-4, 1-4-3-2…); finger-pair trills (1-2, 2-3, 3-4, 1-3, 2-4); a wider stretch that starts high on the neck, where frets are closer, and moves down |
-| Picking hand | Alternate picking on one string (quarters, then eighths); string crossing two notes per string; palm-muted eighths |
-| Fretboard | Every C on the neck against a timer; naming notes up and down one string; octave shapes; shifting between first and fifth position |
-| Scales and arpeggios | A major scale in one position and three notes per string, in a random key; triad and seventh arpeggios from the Reference shapes, on a random root |
-| Chords and rhythm | One-minute chord changes between two shapes; strumming patterns written with Module 5's rhythms (eighths, ties, rests) |
-| Reading | A short random first-position melody to sight-read with the click, then hear it; a random rhythm line played on muted strings |
-
-**Random pick and sessions:**
-- "Pick one for me" with filters (area, minutes, level), never repeating the last few, and leaning toward what was not done lately.
-- A session builder: 10, 20 or 30 minutes as timed blocks (warm-up → technique → fretboard → reading or rhythm → free play with the learner's own songs), moving to the next block on its own.
-- Later, weighting toward weak spots from the answer history (for example a reading drill after misses in First Position).
-
-**Tracking, kept on the device:** exercises done, minutes per day and week, and the best clean tempo per exercise, with its history in Stats. No streaks that punish a missed day.
-
-**Building it:**
-- Exercises as data plus small generators (finger order, string set, position, key, root), drawn and played with the existing components and the timing model.
-- A standalone metronome (tempo, meter, accent, subdivision, tap tempo), useful everywhere.
-- The screen kept awake during a session (Wake Lock API).
-- Reviewed like the course: an independent music review of every exercise, PT and EN.
+A section outside the course for what to play on the guitar: warm-ups and exercises, each shown and taught, with a button that picks one at random. Proposed on 2026-12-10, researched on 2026-12-22 ([PRACTICE-RESEARCH.md](PRACTICE-RESEARCH.md)) and, after the user's answers, phase 1 built the same day. What was built and why is in [design/PRACTICE.md](design/PRACTICE.md).
 
 **Phases:**
-1. The metronome, the exercise page, about 12 exercises, "pick one for me" with filters, and a done log.
-2. The session builder, the tempo ladder and best-tempo history, a Stats view.
-3. Drills generated from course content (sight-reading melodies, rhythm lines, scales and arpeggios in any key) and weak-spot weighting.
-4. Research: feedback through the microphone, first pitch on slow single-note exercises with the tuner's detection, later timing; depends on the tuner's tests on real guitars.
+1. **Built (2026-12-22).** 38 exercises in six sections with labels (technique, level, time, style), search and filters, "Pick one for me", the exercise page with Listen and Play along, best clean tempos, a metronome, and free play with notes. The screen stays awake while something plays.
+2. **Next.** Sessions of 10, 20 or 30 minutes as timed blocks (warm-up → technique → fretboard → reading or rhythm → free play) that move on by themselves; the tempo history of each exercise and minutes practiced in Stats, with no streaks that punish a missed day.
+3. **Later.** Drills generated from the course: a random first-position melody to sight-read with the click, rhythm lines on muted strings, scales and arpeggios in any key from the Reference shapes; the random pick leaning toward weak spots in the answer history.
+4. **Research.** Feedback through the microphone, first pitch on slow single-note exercises with the tuner's detection, later timing; depends on the tuner's tests on real guitars.
 
-**Decisions to make before building (recommended first):**
-- **Where it lives:** a header icon next to Reference ("Treino" / "Practice"), not a course module, because it is a daily tool rather than curriculum.
-- **Off-guitar stretches:** left out; the warm-ups are on the guitar, with general advice (start slow and relaxed, stop if anything hurts).
-- **Free play block:** a timer with a note field for the learner's own songs, or nothing.
+Still needed for phase 1: someone to play the tabs on a guitar. Fingers and tempos are judgment until then.
 
 ## Practice features across modules
 

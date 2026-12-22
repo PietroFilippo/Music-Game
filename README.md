@@ -10,11 +10,12 @@ The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000
 
 - **Home** is a course board. On a first visit, before any quiz is finished, the band on top says what the app is and leads to the first lesson. After that it recommends the most recent topic if its last score was under 80%, otherwise the next unplayed topic, otherwise the weakest one: a topic not played yet offers its lesson first, one already played its quiz. Unplayed topics come in order (`nextUnplayed` in `src/curriculum.ts`): Modules 1 and 2 first; then Module 5's reading topics alongside those of Modules 3 and 4, taking the next one from whichever side was not played most recently (reading first). Below it, every module has a progress ring, a due-for-review badge and its topics, each with Learn and Practice; topics still to come, when a module has any, are listed after them. On wide windows the modules sit side by side (two columns from 1000 px, three from 1600 px; a last card alone in its row spans two columns and lists its topics in two) with every topic listed; in one column, only the recommended topic's module starts open.
 - **Review weak spots:** once a module has answer history, its card offers Review weak spots with the number of questions due, or says "Nothing to review today" and when the next review comes. A session takes up to ten due questions across the module's topics, missed ones first, and does not change scores. When a topic stops asking a question (Module 4 changed its voicings on 2026-12-07), review counts, due dates and Stats leave that question's answers out; they appear a moment after start, once the question banks have loaded. The answers stay stored and exported, and count again if the question returns.
-- **The header** opens the Reference, Stats, the Tuner and Settings: icons with their names from 1000 px, icons alone below.
+- **The header** opens the Exercises, the Reference, Stats, the Tuner and Settings: icons with their names from 1000 px, icons alone below.
 - **Reference** is for looking things up rather than practicing, in three views:
   - **Notes** labels every position from the open strings to fret 12, sharps and flats in a quieter style, with a switch to naturals only and to flat names. Pick a note name, or tap a position, to light up every place that note is played; a tapped position also shows its tab, its written note and a Listen button.
   - **Triads** and **Seventh chords** redraw the teacher's two handouts (*Arpejos de Tríades* and *Tétrades*) from any of twelve roots: rows of small diagrams as on the printed page, labeled with degrees, note names or plain dots (the root hollow, as printed). The selected shape is shown on the whole neck (a large diagram on phones), with its barre if the handout draws one, the chord formula, the notes it plays from the lowest up, and Listen buttons for the chord and the arpeggio. On tall wide windows it stays in view while the sheet scrolls; elsewhere, choosing a shape scrolls to it, and a button leads back to the shape on the sheet. Note names keep the letter of their degree, written with two signs when needed (B♭♭ is the ♭♭7 of C).
   - The screen reopens on the last view, root and labels.
+- **Exercises and warm-ups** are for playing the guitar rather than answering questions; see [below](#exercises-and-warm-ups).
 - **Settings** opens as a centered dialog on wide screens and as a bottom sheet on phones, also during a quiz.
   - **Appearance** is System (the default, following the device's light or dark mode as it changes), Light or Dark. **Theme** is a set of colors with a light and a dark version: Mint (the stock look), Ocean, Ember, Iris, Graphite, or Custom, derived from a background and an accent color the player picks, with a reset. Each theme's card previews it in the current appearance, and changes apply at once.
   - In every theme the accent marks selection, correct answers and the highlighted note, the root marker and wrong keep colors of their own (wrong is a red unless the accent is one: then a rose or violet); text, lines and markers keep their contrast (see [REDESIGN.md, section 11](docs/design/REDESIGN.md#11-themes)). The palette is cached with the settings it belongs to: when they still match, the next start paints the theme before the app loads; otherwise it shows Mint until the app has applied the theme.
@@ -115,6 +116,18 @@ Module 5, reading on the guitar, has ten topics in Portuguese and English ([road
 
 Notes between the naturals are spelled as common keys spell them (F♯, C♯, G♯, B♭, E♭). The quiz draws an 8va bracket and the treble clef with an 8, a measure on the staff without its tab (which would give the answer away), and tints first position on the neck. The 8va and clef-8 questions are answered by tapping the neck: a list holding both the written note and its octave would show which pair to pick. In Low Notes' octave questions every choice plays a different pitch. A First Position deck asks about each note and each phrase once. Screen readers hear where a staff question's note sits ("on the 2nd ledger line below the staff, with a sharp"), its octave sign, or which note of a phrase is ringed, without its name; the same description names Module 2's staff questions.
 
+## Exercises and warm-ups
+
+The metronome icon on Home opens 38 exercises in six sections: fretting hand, picking hand, arpeggios and sweep, chords, scales and the neck, rhythm and time. The decisions behind them are in [docs/design/PRACTICE.md](docs/design/PRACTICE.md).
+
+- **The list** shows what each exercise is for and its labels: technique, level, time, warm-up, and the styles that use it most. A search and filters narrow it, and are kept for the next visit (the search only while an exercise is open). **Pick one for me** chooses at random from what is listed, more often what was not practiced lately, and leaves out the last three.
+- **An exercise** has one or more parts, each with a tab that shows the rhythm above the numbers (count, beams, and how many notes each click holds where that is the point) and the strokes, fingers and chord degrees below, with the staff above it if wanted. Listen plays it; Play along counts in and loops it for about 20 seconds with a line that follows the sound, with only the clicks or with the notes too, whole or one measure at a time. It then asks whether it was clean: the tempo goes up a little after a clean try and down after two misses. The best clean tempo of each part is kept. *Two chords, one minute* counts chord changes against the clock instead.
+- **Metronome:** 30–240 bpm, 2–7 beats, up to four clicks a beat, tap tempo, and clicks on 2 and 4 or only on 1.
+- **Free play** is a clock and a place for notes. The clock goes on while another screen is open, for three hours at most.
+- The screen stays awake while something plays, where the browser allows it. The app does not listen to the guitar here: the player says how a try went.
+
+The tabs were checked by tests and reviews, not yet on a real guitar.
+
 ## Tuner
 
 The tuner (in the header of the home screen) checks standard tuning (E A D G B E, A = 440 Hz) through the microphone:
@@ -129,10 +142,10 @@ Pitch detection uses the YIN algorithm with the browser's voice processing turne
 A Tauri build runs the same app in its own window (`src-tauri/`).
 - **Window:** frameless, with Windows 11 caption buttons drawn by the app in the top-right corner (Minimize, Maximize/Restore, Close). The top bar and the window margins drag the window, and double-clicking them maximizes. The design and its decisions are in [docs/design/DESKTOP.md](docs/design/DESKTOP.md).
 - **Tray:** closing the window hides it to the tray; the first time, a short note says so. After five minutes hidden, the window and its web view are destroyed, so the idle app uses about 5 MB instead of about 180 MB. Clicking the tray icon rebuilds it in under a second.
-- **Tray menu:** Open musicgame; Continue: ‹topic› or Up next: ‹topic› (the recommended topic, disabled during a quiz); Tuner; Start with Windows; Quit. It follows the app's language, and the tray icon follows the taskbar's light or dark theme.
+- **Tray menu:** Open musicgame; Continue: ‹topic› or Up next: ‹topic› (the recommended topic, disabled during a quiz and on an exercise); Tuner; Start with Windows; Quit. It follows the app's language, and the tray icon follows the taskbar's light or dark theme.
 - **Start with Windows** is off by default. When on, the app starts in the tray without a window. It can be switched in the tray menu or in Settings.
 - **Other behavior:** a second launch brings the running app forward, and the window remembers its size, position and maximized state.
-- **Storage:** separate from the browser version. Settings → Progress exports and imports scores and answer history to move them between the two.
+- **Storage:** separate from the browser version. Settings → Progress exports and imports scores, answer history and practice to move them between the two.
 
 Build it on Windows with Node.js 22, Rust (stable, MSVC) and the Visual Studio C++ build tools; WebView2 ships with Windows 11.
 
@@ -155,10 +168,12 @@ All settings live in one sheet, opened from the header of the home screen or dur
 - Changing the language or notation mid-quiz keeps the rounds and redraws the questions in the new format.
 - Sound effects for correct and wrong answers, timeouts and finished quizzes, on by default. They are plucked-string sounds synthesized in the browser, so the app ships no audio files. Browsers usually play sound only after the page has been clicked or tapped.
 - Local best/last scores, completed play counts, and per-play date/difficulty history.
-- Progress: Export progress… saves scores and answer history as one `.json` file (settings stay per device); Import progress… merges such a file after a confirmation. Importing never replaces anything: play histories are combined by date, best scores keep the higher value, the more recent record of each question wins, and importing the same file twice adds nothing. Use it to move progress between the browser and the desktop app.
-- Stats shows total plays, the overall average and topics played. Each module lists every topic's plays, average, best and last score, with low scores highlighted, and the number of questions due for review. Per-topic and global resets ask for confirmation, clear the answer history too (also for topics never finished), and preserve settings.
+- Progress: Export progress… saves scores, answer history and practice (tries, tempos and free-play notes) as one `.json` file (settings stay per device); Import progress… merges such a file after a confirmation. Importing never replaces anything: play histories are combined by date, best scores keep the higher value, the more recent record of each question wins, practice is combined by date, and importing the same file twice adds nothing. Use it to move progress between the browser and the desktop app.
+- Stats shows total plays, the overall average and topics played. Each module lists every topic's plays, average, best and last score, with low scores highlighted, and the number of questions due for review. Per-topic and global resets ask for confirmation, clear the answer history too (also for topics never finished), and preserve settings. The global one also clears the exercise history, which the list of exercises can clear on its own; free-play notes are deleted one by one.
 
 Progress lives in `localStorage` under `musicgame.scores`, with settings under `musicgame.settings`. Every answer is also recorded per question under `musicgame.attempts`: times seen, times correct, current correct streak, last result, average answer time and a Leitner box (1–5). A correct answer moves a question up a box if the question was due; answered early, it stays in its box and its wait starts again, so playing a topic many times in one day does not count as remembering it for weeks. A miss or timeout sends it back to box 1. Review weak spots uses the box to schedule questions: box 1 is due at once, then after 1, 3, 7 and 14 calendar days. Existing scores from before play-history support are preserved; averages use only plays with recorded history. Saved settings with unknown values fall back to the defaults, and malformed saved scores or answer records are skipped rather than trusted. There is no account or cloud sync. Leaving an unfinished quiz does not record a score, and any pending automatic advance is cancelled.
+
+The practice section keeps its tries, tempos and free-play sessions under `musicgame.practice` (up to 200 tries per exercise), the session under way under `musicgame.practiceSession`, and how it was last left under `musicgame.practicePrefs`.
 
 Expanded module sections are stored separately under `musicgame.modules`. Score resets preserve this preference.
 
@@ -202,6 +217,7 @@ Tests use Vitest and React Testing Library. They cover:
 - Review: Leitner scheduling, unscored sessions, Review these N and rebuilding questions from their IDs.
 - Audio: the synthesized reference tones are tuned within 1 cent; the microphone is released if audio setup fails.
 - Fretboard: pointer and keyboard selection, the frets shown where there is little room, its description for screen readers, and the written-pitch guitar mapping.
+- Exercises: every pattern adds up and is playable as marked, the named notes are those in the tab, the loop player keeps time and changes tempo without a jump, and what each try changes.
 - Storage: score and history compatibility, malformed records, invalid settings and blocked storage.
 - Navigation: Back, reload and dialogs in the browser history, and the error screen.
 - The menu's module sections, Stats resets, and where the focus goes in dialogs, between screens and between rounds.
@@ -216,7 +232,8 @@ How the notation looks is still checked by eye in a real browser, since jsdom ha
 src-tauri/               Desktop shell (Rust): tray, window lifecycle, autostart, icons
 scripts/render-icons.mjs Renders the desktop icons from their SVG sources
 src/
-  audio/                 Plucked-string synth, pitch detection and tuning math
+  audio/                 Plucked-string synth, the loop player of the exercises and metronome
+                         (loop.ts), pitch detection and tuning math
   desktop/               Desktop-only pieces: tray bridge, caption buttons, autostart setting
   curriculum.ts          Module order, game membership, upcoming topics and practice order
   components/            Shared UI, notation, keyboard, rhythm and fretboard diagrams
@@ -246,7 +263,10 @@ src/
                          chord shapes and harmonized scales
     timing.ts            When notes and rests start and end: meters, onsets, counts, rest rules,
                          playback schedules
-  store/                 Browser-local scores and safe storage access
+  practice/              Exercises and warm-ups: the pattern text and its tab, the pages, the
+                         metronome and free play
+    library/             The exercises, one file per section
+  store/                 Browser-local scores, answers and practice, and safe storage access
   styles.css, styles/    Design tokens (styles/base.css) and one stylesheet per screen
   test/                  Test environment setup and helpers
 ```
@@ -257,7 +277,7 @@ Games and lessons load on demand. VexFlow is imported with only its Bravura musi
 
 ## Current status
 
-All five modules are playable: 35 lesson/quiz pairs in Portuguese and English.
+All five modules are playable: 35 lesson/quiz pairs in Portuguese and English. Beside them, the [exercises and warm-ups](#exercises-and-warm-ups) have their first 38 exercises.
 - Module 1: ten reading-foundation topics.
 - Module 2: seven fretboard topics, from strings and tuning to staff, tab and rhythm.
 - Module 3: four triad topics.

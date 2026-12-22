@@ -1,6 +1,6 @@
 # Practice exercises: research (2026-12-22)
 
-Research for the [practice sessions proposal](ROADMAP.md#practice-sessions-warm-ups-and-exercises-proposed-2026-12-10): which exercises exist, what each is for, who uses them, and whether they work. Nothing here is built. The [questions at the end](#questions-before-building) need answers first.
+Research for the [practice section](ROADMAP.md#practice-sessions-warm-ups-and-exercises): which exercises exist, what each is for, who uses them, and whether they work. It was written before anything was built; what was made of it is in [design/PRACTICE.md](design/PRACTICE.md), and the user's answers to its questions are [at the end](#the-answers-2026-12-22).
 
 This is the summary of two rounds. The details, with exact tabs, fingers, tempos, faults and sources, are in three reports:
 
@@ -211,14 +211,14 @@ No study compares ways to divide a session. This follows what teachers do: a sho
 
 Next in line: the roll and the turn, shells through ii–V–I, fewer clicks, thirds in fifth position, and then whatever the player's style asks for.
 
-## Questions before building
+## The answers (2026-12-22)
 
-1. Which styles or songs are the goal? This decides what follows the first 16.
-2. What feels hardest now? A quick test for sweep: step 1 at 60 bpm and the step 4 warm-up. If both are clean, start at step 5.
-3. Pick only, or fingers too?
-4. How long is a usual session?
-5. Does the teacher have more sheets or assigned exercises, and do they agree with the fingers in the arpeggio path?
-6. The proposal's three open decisions: where the section lives (recommended: a header icon next to Reference), off-guitar stretches (recommended: none) and the free-play block (recommended: a timer with a note field).
+1. No style or song is the goal: general exercises, with styles as labels.
+2. The section is for everyone, so it covers every area instead of what one player finds hardest.
+3. With a pick and with the fingers.
+4. Sessions vary. How long an exercise takes is one of its labels.
+5. The teacher also sent Frank Gambale's *Chop Builder* booklet and assigned a pattern from its third round, on combining triplets and sixteenths. It is under copyright: only the idea is used (see [design/PRACTICE.md](design/PRACTICE.md#the-library)).
+6. The three recommendations were accepted: an icon next to Reference, no off-guitar stretches, and free play as a timer with notes.
 
 ## Limits of this research
 

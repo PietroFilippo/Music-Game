@@ -19,7 +19,7 @@ export const sectionOf = (technique: Technique): SectionId =>
 
 export const LEVELS = ['easy', 'medium', 'hard'] as const;
 export type Level = typeof LEVELS[number];
-/** Where a technique is heard most. An exercise without styles belongs to all of them. */
+/** Where a technique is heard most. An exercise without any is typical of none: it is for everyone. */
 export const STYLES = ['rock', 'metal', 'blues', 'jazz', 'funk', 'country', 'folk', 'classical'] as const;
 export type Style = typeof STYLES[number];
 /** What plays the strings: a pick, the fingers, either one, or both together. */
