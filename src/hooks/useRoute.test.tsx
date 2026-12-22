@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useRoute } from './useRoute';
 
@@ -81,11 +81,15 @@ describe('the screen in the browser history', () => {
     const view = render(<Screens />);
     go('claves');
     view.rerender(<Screens dialog />);
+    const push = vi.spyOn(window.history, 'pushState');
     await traverse(() => window.history.back());
     expect(backs).toBe(1);
     expect(shown()).toBe('claves');
-    expect(window.history.state).toEqual({ route: 'claves' });
     view.rerender(<Screens />);
+    await settled();
+    expect(window.history.state).toEqual({ route: 'claves' });
+    // Chrome would skip Home's entry on the next Back if this one had been added again.
+    expect(push).not.toHaveBeenCalled();
     await traverse(() => window.history.back());
     expect(shown()).toBe('menu');
   });
@@ -98,6 +102,7 @@ describe('the screen in the browser history', () => {
     await traverse(() => window.history.back());
     expect(backs).toBe(1);
     view.rerender(<Screens dialog />);
+    await settled();
     expect(window.history.state).toEqual({ dialog: true });
     await traverse(() => window.history.back());
     expect(backs).toBe(2);
@@ -105,6 +110,34 @@ describe('the screen in the browser history', () => {
     await settled();
     expect(window.history.state).toEqual({ first: true });
     expect(shown()).toBe('menu');
+  });
+
+  it('follows a screen picked while the browser returns to the entry of a closed dialog', async () => {
+    const view = render(<Screens />);
+    go('claves');
+    view.rerender(<Screens dialog />);
+    await traverse(() => window.history.back());
+    view.rerender(<Screens />);
+    go('stats');
+    await settled();
+    expect(shown()).toBe('stats');
+    expect(window.history.state).toEqual({ route: 'stats' });
+    go('menu');
+    await settled();
+    expect(shown()).toBe('menu');
+    expect(window.history.state).toBeNull();
+  });
+
+  it('does not stay on the entry of a dialog that is no longer open', async () => {
+    window.history.replaceState({ first: true }, '');
+    const view = render(<Screens />);
+    view.rerender(<Screens dialog />);
+    await traverse(() => window.history.back());
+    view.rerender(<Screens />);
+    await traverse(() => window.history.forward());
+    await settled();
+    expect(shown()).toBe('menu');
+    expect(window.history.state).toEqual({ first: true });
   });
 
   it('leaves no entry behind when a dialog over Home is closed in the app', async () => {
