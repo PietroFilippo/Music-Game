@@ -30,7 +30,8 @@ const MAX_BUFFERS = 48;
 let context: AudioContext | null | undefined;
 const buffers = new Map<string, AudioBuffer>();
 
-function audioContext(): AudioContext | null {
+/** The page's one audio context, awake; null where there is no Web Audio. */
+export function audioContext(): AudioContext | null {
   if (context === undefined) {
     const Context = window.AudioContext
       ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -87,7 +88,7 @@ const RELEASE = 0.03;
 // The samples of one pluck, cached: without `hold` it rings for SECONDS, as
 // feedback sounds and chords always have; a held note's buffer lasts at least
 // its length, rounded up so held notes share buffers.
-function pluckBuffer(ctx: AudioContext, midi: number, damping: number, hold?: number): AudioBuffer {
+export function pluckBuffer(ctx: AudioContext, midi: number, damping: number, hold?: number): AudioBuffer {
   const seconds = hold === undefined ? SECONDS : Math.max(SECONDS, Math.ceil((hold + RELEASE * 4) / HOLD_STEP) * HOLD_STEP);
   const key = hold === undefined ? `${midi}:${damping}` : `${midi}:${damping}:${seconds}`;
   let buffer = buffers.get(key);
@@ -105,7 +106,7 @@ function pluckBuffer(ctx: AudioContext, midi: number, damping: number, hold?: nu
 // One pluck of `buffer` at `at` into `out`. Without `hold` it fades out over
 // SECONDS; with `hold` it sounds for that many seconds (its written length)
 // and then stops, so a rest after it is silent.
-function pluck(ctx: AudioContext, out: AudioNode, buffer: AudioBuffer, at: number, gain: number, hold?: number): AudioBufferSourceNode {
+export function pluck(ctx: AudioContext, out: AudioNode, buffer: AudioBuffer, at: number, gain: number, hold?: number): AudioBufferSourceNode {
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   const amp = ctx.createGain();
@@ -134,6 +135,14 @@ let current: { stop: StopPlayback } | null = null;
 /** Stops whatever Listen is playing. */
 export function stopPlayback(): void {
   current?.stop();
+}
+
+/** Makes a playback made elsewhere (audio/loop.ts) the one that sounds now. Returns a function to call once it has stopped. */
+export function claimPlayback(stop: StopPlayback): () => void {
+  stopPlayback();
+  const playback = { stop };
+  current = playback;
+  return () => { if (current === playback) current = null; };
 }
 
 // Schedules plucks through one gain node, so the whole playback can be stopped.
@@ -178,12 +187,12 @@ export function playNotes(notes: number[], { spacing = 0, damping = 0.996, gain 
 }
 
 // The click on each count: a short, quiet, high pluck, louder on main beats and higher on a measure's first count.
-const CLICKS: Record<0 | 1 | 2, { midi: number; gain: number }> = {
+export const CLICKS: Record<0 | 1 | 2, { midi: number; gain: number }> = {
   0: { midi: 96, gain: 0.035 },
   1: { midi: 96, gain: 0.065 },
   2: { midi: 101, gain: 0.1 },
 };
-const CLICK = { damping: 0.9, length: 0.05 };
+export const CLICK = { damping: 0.9, length: 0.05 };
 
 /**
  * Plays notes in rhythm for Listen: each plucked at its start and held for its

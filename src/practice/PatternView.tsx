@@ -1,0 +1,371 @@
+import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useStringNames } from '../components/useStringNames';
+import { useI18n } from '../hooks/useI18n';
+import { TICKS_PER_QUARTER } from '../music/timing';
+import { layoutPattern, NAMES_ROOM, placeOf, type Chunk } from './layout';
+import { BAR_TICKS, BEATS, beamed, beatOf, degreeOf, isPlayed, placeBars, triplets, type Bar, type PatternEvent } from './pattern';
+import { staffHeight } from './staff-room';
+import { chordText } from './text';
+
+// The staff is drawn with VexFlow, which is large: it loads only when it is shown.
+const PatternStaff = lazy(() => import('./PatternStaff').then(m => ({ default: m.PatternStaff })));
+
+export interface PatternCursor {
+  /** Moves the play-along's line to a tick of the pattern, or hides it. */
+  move: (tick: number | null) => void;
+}
+
+interface Props {
+  bars: readonly Bar[];
+  /** What it is, for screen readers. */
+  label: string;
+  /** The written notes above the tab. */
+  staff?: boolean;
+  /** Marks how many notes each click holds. */
+  groups?: boolean;
+  /** The notes go on sounding over each other, marked "let ring". */
+  ring?: boolean;
+  cursor?: Ref<PatternCursor>;
+}
+
+// The rows of the drawing, from the top, in drawing units.
+const GAP = 14;
+const CHORDS = 20;
+const GROUPS = 20;
+const COUNTS = 20;
+const TRIPLETS = 13;
+const STEMS = 40;
+const STEM = 34;
+const STRINGS = 5 * GAP;
+const UNDER = 14;
+const ROW = 19;
+const BEAM = 4.5;
+
+const fretText = (event: PatternEvent, note: PatternEvent['notes'][number]) => {
+  if (note.dead) return 'x';
+  if (event.reach === '=') return `(${note.fret})`;
+  if (event.reach === 'v') return '~';
+  if (event.reach === 'r') return `r${note.fret}`;
+  return note.bend === undefined ? String(note.fret) : `${note.fret}b${note.bend}`;
+};
+
+/** Rests drawn like the printed ones, around their middle. */
+const RESTS: Partial<Record<PatternEvent['duration'], ReactNode>> = {
+  w: <rect x={-7} y={0} width={14} height={6} />,
+  h: <rect x={-7} y={-6} width={14} height={6} />,
+  q: <path d="M-4,-13 L4,-4 C0,0 0,3 5,9 C-1,6 -4,9 1,15 C-8,9 -6,3 0,5 L-5,-2 C-1,-6 -1,-9 -4,-13 Z" />,
+  '8': <><circle cx={-3} cy={-6} r={2.6} /><path d="M-4,-5 C-1,-2 3,-3 5,-8 L0,10" fill="none" stroke="currentColor" strokeWidth={1.6} /></>,
+  '16': (
+    <>
+      <circle cx={-3} cy={-6} r={2.6} /><circle cx={-5} cy={2} r={2.6} />
+      <path d="M-4,-5 C-1,-2 3,-3 5,-8 L-1,14 M-6,3 C-3,6 1,5 2,1" fill="none" stroke="currentColor" strokeWidth={1.6} />
+    </>
+  ),
+};
+
+/** A downstroke's bracket or an upstroke's V, as printed music writes them. */
+export function StrokeMark({ x, y, up }: { x: number; y: number; up: boolean }) {
+  return up
+    ? <path d={`M${x - 4},${y - 5} L${x},${y + 5} L${x + 4},${y - 5}`} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinejoin="round" />
+    : <path d={`M${x - 5},${y + 5} V${y - 5} H${x + 5} V${y + 5}`} fill="none" stroke="currentColor" strokeWidth={1.4} />;
+}
+
+/** The drawing units a container offers at its scale; undefined until measured, and in tests. */
+function useUnits(box: React.RefObject<HTMLElement | null>): number | undefined {
+  const [units, setUnits] = useState<number>();
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const scale = parseFloat(getComputedStyle(el).getPropertyValue('--pattern-scale')) || 1;
+      // Rounded, so dragging a window's edge does not lay the pattern out again at every step.
+      if (el.clientWidth > 0) setUnits(Math.floor(el.clientWidth / scale / 10) * 10);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    measure();
+    return () => observer.disconnect();
+  }, [box]);
+  return units;
+}
+
+/**
+ * A pattern to practice: tab with its rhythm, the counts, and the fingers and
+ * strokes to use, with the staff above it. It wraps by bars, or by beats on a
+ * phone. A play-along moves a line over it through `cursor`, without rendering.
+ */
+export function PatternView({ bars, label, staff = false, groups = false, ring = false, cursor }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const available = useUnits(box);
+  const events = useMemo(() => placeBars(bars), [bars]);
+  const { width, beatWidth, lines } = useMemo(() => layoutPattern(events, bars.length, available), [events, bars.length, available]);
+  const room = useMemo(() => (staff ? staffHeight(events, bars) : null), [staff, events, bars]);
+
+  const lineRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const cursorRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const shownLine = useRef(-1);
+  const move = useCallback((tick: number | null) => {
+    let on = -1;
+    lines.forEach((line, i) => {
+      const x = tick === null ? null : placeOf(line, tick, beatWidth);
+      if (x !== null) on = i;
+      const mark = cursorRefs.current[i];
+      if (!mark) return;
+      mark.style.opacity = x === null ? '0' : '1';
+      if (x !== null) mark.style.left = `${(x / width) * 100}%`;
+    });
+    // On a small screen a long pattern follows the line being played.
+    if (on !== shownLine.current && on >= 0 && lines.length > 1) {
+      const el = lineRefs.current[on];
+      const place = el?.getBoundingClientRect();
+      if (el && place && (place.top < 60 || place.bottom > window.innerHeight - 90)) {
+        const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        el.scrollIntoView?.({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+      }
+    }
+    shownLine.current = on;
+  }, [lines, beatWidth, width]);
+  useImperativeHandle(cursor, () => ({ move }), [move]);
+
+  return (
+    <div className="pattern" ref={box} role="img" aria-label={label}>
+      {lines.map((line, i) => (
+        <div key={line[0].from} className="pattern-line" ref={el => { lineRefs.current[i] = el; }}
+          style={{ width: `calc(${width}px * var(--pattern-scale, 1))` }}>
+          {room && (
+            <div className="pattern-staff" style={{ aspectRatio: `${width} / ${room.height}` }}>
+              <Suspense fallback={null}>
+                <PatternStaff events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} room={room} first={i === 0} />
+              </Suspense>
+            </div>
+          )}
+          <TabLine events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} first={i === 0} groups={groups} ring={ring} />
+          <span className="pattern-cursor" aria-hidden="true" ref={el => { cursorRefs.current[i] = el; }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+interface TabLineProps {
+  events: readonly PatternEvent[];
+  bars: readonly Bar[];
+  line: Chunk[];
+  width: number;
+  beatWidth: number;
+  first: boolean;
+  groups: boolean;
+  ring: boolean;
+}
+
+/** One line of tab, with everything written around it. */
+function TabLine({ events, bars, line, width, beatWidth, first, groups, ring }: TabLineProps) {
+  const { lang } = useI18n();
+  const names = useStringNames();
+  // The rows that this pattern uses, on every line of it: where each starts.
+  let y = 2;
+  const row = (used: boolean, height: number) => { const at = y; if (used) y += height; return at; };
+  const chordsY = row(events.some(e => e.chord), CHORDS) + 14;
+  const groupsY = row(groups, GROUPS) + 13;
+  const countsY = row(true, COUNTS) + 14;
+  const tripletsY = row(events.some(e => e.triplet), TRIPLETS) + 11;
+  const stemTop = row(true, STEMS);
+  const top = row(true, STRINGS + UNDER);
+  const strokesY = row(events.some(e => e.stroke), ROW) + 9;
+  const fingersY = row(events.some(e => e.finger), ROW) + 13;
+  const degreesY = row(bars.some(b => b.root), ROW) + 13;
+  const marksY = row(ring || events.some(e => e.palm), ROW) + 13;
+  const height = y + 2;
+  const stringY = (s: number) => top + s * GAP;
+  const stemBase = stemTop + STEM;
+
+  const at = (tick: number) => placeOf(line, tick, beatWidth)!;
+  const inLine = events.filter(e => placeOf(line, e.start, beatWidth) !== null);
+  const played = inLine.filter(isPlayed);
+  const attacks = played.filter(e => e.reach !== '=');
+  const beats = line.flatMap(c => Array.from({ length: (c.to - c.from) / TICKS_PER_QUARTER }, (_, i) => c.from + i * TICKS_PER_QUARTER));
+  const beams = beamed(inLine);
+  // What is written under a stretch of notes, with a dashed line to its end.
+  const end = line[line.length - 1].end;
+  const marks: { text: string; from: number; to: number }[] = ring ? [{ text: 'let ring', from: line[0].start, to: end - 12 }] : [];
+  inLine.forEach((e, i) => {
+    if (!e.palm) return;
+    const to = at(e.start) + 6;
+    if (inLine[i - 1]?.palm) marks[marks.length - 1].to = to;
+    else marks.push({ text: 'P.M.', from: at(e.start), to });
+  });
+
+  return (
+    <svg className="pattern-tab" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
+      {names.map((name, s) => (
+        <g key={s}>
+          <line x1={NAMES_ROOM} x2={end} y1={stringY(s)} y2={stringY(s)} className="pattern-string" strokeWidth={0.8 + s * 0.22} />
+          <text x={NAMES_ROOM - 7} y={stringY(s) + 4} textAnchor="end" className="pattern-name">{name}</text>
+        </g>
+      ))}
+      <line x1={NAMES_ROOM} x2={NAMES_ROOM} y1={stringY(0)} y2={stringY(5)} className="pattern-barline" />
+      {[...'TAB'].map((letter, i) => (
+        <text key={letter} x={NAMES_ROOM + 13} y={stringY(1) + 6 + i * 16} textAnchor="middle" className="pattern-clef">{letter}</text>
+      ))}
+      {first && [0, 1].map(i => (
+        <text key={i} x={NAMES_ROOM + 42} y={stringY(1) + 12 + i * 23} textAnchor="middle" className="pattern-meter">{BEATS}</text>
+      ))}
+      {line.filter(c => c.closes).map(c => (c.to === bars.length * BAR_TICKS ? (
+        // A repeat sign: the pattern goes round.
+        <g key={c.to} className="pattern-repeat">
+          <rect x={c.end - 3} y={stringY(0)} width={3} height={STRINGS} />
+          <rect x={c.end - 6.5} y={stringY(0)} width={1} height={STRINGS} />
+          <circle cx={c.end - 11} cy={stringY(2)} r={2} /><circle cx={c.end - 11} cy={stringY(3)} r={2} />
+        </g>
+      ) : <line key={c.to} x1={c.end} x2={c.end} y1={stringY(0)} y2={stringY(5)} className="pattern-barline" />))}
+
+      {inLine.filter(e => e.chord).map(e => <text key={e.start} x={at(e.start) - 5} y={chordsY} className="pattern-chord">{chordText(e.chord!, lang)}</text>)}
+
+      {/* How many notes each click holds. */}
+      {groups && beats.map(tick => {
+        const inside = attacks.filter(e => beatOf(e) === tick / TICKS_PER_QUARTER);
+        if (!inside.length) return null;
+        const [x1, x2] = [at(tick) - 6, at(tick) + beatWidth - 14];
+        const middle = (x1 + x2) / 2;
+        return (
+          <g key={tick} className="pattern-group">
+            <path d={`M${x1},${groupsY + 3} V${groupsY - 5} H${middle - 9} M${middle + 9},${groupsY - 5} H${x2} V${groupsY + 3}`} />
+            <text x={middle} y={groupsY} textAnchor="middle">{inside.length}</text>
+          </g>
+        );
+      })}
+
+      {/* The count: each beat's number, "e" or "&" halfway, and a dot for the notes in between. */}
+      {beats.map(tick => {
+        const beat = (tick / TICKS_PER_QUARTER) % BEATS + 1;
+        const here = events.find(e => e.start <= tick && tick < e.start + e.length);
+        const rest = !!here && !isPlayed(here);
+        const attack = here?.start === tick && !rest && here.reach !== '=';
+        return (
+          <text key={tick} x={at(tick)} y={countsY} textAnchor="middle" className={`pattern-count${attack ? ' on' : ''}`}>
+            {rest ? `(${beat})` : beat}
+          </text>
+        );
+      })}
+      {attacks.filter(e => e.start % TICKS_PER_QUARTER !== 0).map(e => (
+        <text key={e.start} x={at(e.start)} y={countsY} textAnchor="middle" className="pattern-count">
+          {e.start % TICKS_PER_QUARTER !== TICKS_PER_QUARTER / 2 ? '·' : lang === 'pt' ? 'e' : '&'}
+        </text>
+      ))}
+
+      {/* The rhythm: stems, flags and beams over the strings. */}
+      <g className="pattern-rhythm">
+        {played.filter(e => e.duration !== 'w').map(e => {
+          const x = at(e.start);
+          const alone = beams.some(group => group.length === 1 && group[0] === e);
+          return (
+            <g key={e.start}>
+              {/* A half note's stem is half as long, since a tab has no hollow heads. */}
+              <line x1={x} x2={x} y1={stemBase} y2={e.duration === 'h' ? stemTop + STEM / 2 : stemTop} strokeWidth={1.3} />
+              {e.dot && <circle cx={x + 5} cy={stemBase - 4} r={1.8} className="solid" />}
+              {alone && Array.from({ length: e.duration === '16' ? 2 : 1 }, (_, i) => (
+                <path key={i} d={`M${x},${stemTop + i * 8} c1,6 9,8 6,17`} fill="none" strokeWidth={1.8} />
+              ))}
+            </g>
+          );
+        })}
+        {beams.filter(group => group.length > 1).map(group => {
+          const x1 = at(group[0].start) - 0.6;
+          const x2 = at(group[group.length - 1].start) + 0.6;
+          // The second beam joins sixteenths next to each other; one alone gets a stub towards its neighbor.
+          const second = group.flatMap((e, i): [number, number][] => {
+            if (e.duration !== '16') return [];
+            const x = at(e.start);
+            if (group[i + 1]?.duration === '16') return [[x - 0.6, at(group[i + 1].start) + 0.6]];
+            if (group[i - 1]?.duration === '16') return [];
+            return [i > 0 ? [x - 9, x + 0.6] : [x - 0.6, x + 9]];
+          });
+          return (
+            <g key={group[0].start} className="solid">
+              <rect x={x1} y={stemTop} width={x2 - x1} height={BEAM} />
+              {second.map(([a, b]) => <rect key={a} x={a} y={stemTop + 7.5} width={b - a} height={BEAM} />)}
+            </g>
+          );
+        })}
+        {triplets(inLine).map(({ events: group, count, joined }) => {
+          const x1 = at(beatOf(group[0]) * TICKS_PER_QUARTER);
+          const x2 = x1 + (beatWidth * (count - 1)) / count;
+          const middle = (x1 + x2) / 2;
+          return (
+            <g key={group[0].start}>
+              {!joined && <path d={`M${x1},${tripletsY + 1} v-5 H${middle - 7} M${middle + 7},${tripletsY - 4} H${x2} v5`} fill="none" strokeWidth={1} />}
+              <text x={middle} y={tripletsY} textAnchor="middle" className="pattern-triplet">{count}</text>
+            </g>
+          );
+        })}
+      </g>
+
+      {/* A slur for a hammer-on or pull-off, a slanted line for a slide. */}
+      {played.filter(e => e.reach === 'h' || e.reach === 'p' || e.reach === 's').map(e => {
+        const [note] = e.notes;
+        const before = [...events].reverse().find(b => b.start < e.start && b.notes.some(n => n.string === note.string));
+        const x2 = at(e.start);
+        // Coming from the line before, it starts at the edge.
+        const x1 = before && inLine.includes(before) ? at(before.start) : x2 - 18;
+        const from = before?.notes.find(n => n.string === note.string)?.fret ?? 0;
+        const sy = stringY(note.string);
+        if (e.reach === 's') {
+          const slant = from < note.fret ? 4 : -4;
+          return <line key={e.start} x1={x1 + 9} x2={x2 - 9} y1={sy + slant} y2={sy - slant} className="pattern-slur" strokeWidth={1.6} />;
+        }
+        return (
+          <g key={e.start}>
+            <path d={`M${x1 + 3},${sy - 6} Q${(x1 + x2) / 2},${sy - 13} ${x2 - 3},${sy - 6}`} className="pattern-slur" strokeWidth={1.3} />
+            <text x={(x1 + x2) / 2} y={sy - 11} textAnchor="middle" className="pattern-reach">{e.reach}</text>
+          </g>
+        );
+      })}
+
+      {inLine.map(e => {
+        const x = at(e.start);
+        if (!isPlayed(e)) {
+          const whole = e.duration === 'w';
+          const restY = whole ? stringY(1) : e.duration === 'h' ? stringY(3) : stringY(2) + GAP / 2;
+          return <g key={e.start} className="pattern-rest" transform={`translate(${whole ? x + beatWidth * 1.5 : x} ${restY})`}>{RESTS[e.duration]}</g>;
+        }
+        return (
+          <g key={e.start}>
+            {e.notes.map(note => (
+              <text key={note.string} x={x} y={stringY(note.string) + 5} textAnchor="middle"
+                className={`pattern-fret${e.reach === '=' || e.reach === 'v' || note.dead ? ' quiet' : ''}`}>
+                {fretText(e, note)}
+              </text>
+            ))}
+            {e.vibrato && <path d={`M${x + 9},${stringY(e.notes[0].string)} q2,-5 4,0 t4,0 t4,0 t4,0`} className="pattern-slur" strokeWidth={1.5} />}
+            {/* A staccato dot. */}
+            {e.short && <circle cx={x} cy={stringY(5) + 9} r={1.8} className="pattern-dot" />}
+          </g>
+        );
+      })}
+
+      {inLine.filter(e => e.stroke).map(e => (e.stroke === 'D' || e.stroke === 'U' ? (
+        <g key={e.start} className="pattern-stroke"><StrokeMark x={at(e.start)} y={strokesY} up={e.stroke === 'U'} /></g>
+      ) : (
+        <text key={e.start} x={at(e.start)} y={strokesY + 5} textAnchor="middle" className="pattern-stroke-letter">{e.stroke}</text>
+      )))}
+      {inLine.filter(e => e.finger).map(e => (
+        <text key={e.start} x={at(e.start)} y={fingersY} textAnchor="middle" className="pattern-finger">{e.finger}</text>
+      ))}
+      {/* What each note is in its chord. */}
+      {attacks.map(e => {
+        const { root } = bars[e.bar];
+        if (!root || e.notes.length > 1 || e.notes[0].dead) return null;
+        const degree = degreeOf(e.notes[0], root);
+        return (
+          <text key={e.start} x={at(e.start)} y={degreesY} textAnchor="middle" className={`pattern-degree${degree === '1' ? ' root' : ''}`}>{degree}</text>
+        );
+      })}
+      {marks.map(({ text, from, to }) => (
+        <g key={from} className="pattern-mark">
+          <text x={from - 6} y={marksY}>{text}</text>
+          {to - from > text.length * 6 + 10 && <path d={`M${from + text.length * 6},${marksY - 4} H${to} v4`} strokeDasharray="4 4" />}
+        </g>
+      ))}
+    </svg>
+  );
+}

@@ -1,0 +1,89 @@
+import { TICKS_PER_QUARTER } from '../music/timing';
+import { BAR_TICKS, BEATS, notesPerBeat, type PatternEvent } from './pattern';
+
+// Where a pattern's notes go on the page. Every beat takes the same width, on
+// every line, so the distance between two numbers is the time between them:
+// three notes to a click stand wider apart than four, and the line of the
+// play-along moves at a steady speed. Bars that do not fit a line are split at
+// a beat, without a bar line there.
+
+/** Room at the left for the string names. */
+export const NAMES_ROOM = 26;
+/** Room for the clef, and for the clef and the time signature on the first line. */
+const HEAD = 38;
+const HEAD_FIRST = 60;
+/** From a bar line to the bar's first note, and from the end of the last beat to a line's end. */
+const BAR_PAD = 18;
+const END_PAD = 6;
+/** The least room a note takes, the least a beat takes, and the most a beat is stretched to. */
+const NOTE_ROOM = 24;
+const MIN_BEAT = 46;
+const MAX_BEAT = 132;
+/** A line may be drawn down to this share of its natural size before it is split. */
+const MIN_SHRINK = 0.88;
+/** Without a container to measure. */
+const DEFAULT_WIDTH = 640;
+
+export interface Chunk {
+  bar: number;
+  /** The ticks of the pattern it covers. */
+  from: number;
+  to: number;
+  /** Its left edge, the place of its first tick and its right edge. */
+  x: number;
+  start: number;
+  end: number;
+  /** Whether a bar line closes it. */
+  closes: boolean;
+}
+
+export interface PatternLayout {
+  width: number;
+  beatWidth: number;
+  lines: Chunk[][];
+}
+
+const beatsOf = (chunk: { from: number; to: number }) => (chunk.to - chunk.from) / TICKS_PER_QUARTER;
+
+export function layoutPattern(events: readonly PatternEvent[], bars: number, available = DEFAULT_WIDTH): PatternLayout {
+  const most = Math.max(1, ...Array.from({ length: bars }, (_, b) => notesPerBeat(events, b)).flat());
+  const natural = Math.max(MIN_BEAT, most * NOTE_ROOM);
+  const room = (beats: number, chunks: number, first: boolean) =>
+    NAMES_ROOM + (first ? HEAD_FIRST : HEAD) + chunks * BAR_PAD + beats * natural + END_PAD;
+  const limit = available / MIN_SHRINK;
+  // A bar stays whole where a line can hold it; otherwise it is split in halves, or into its beats.
+  const split = [1, 2, BEATS].find(parts => room(BEATS / parts, 1, true) <= limit) ?? BEATS;
+  const step = BAR_TICKS / split;
+  const pieces = Array.from({ length: bars * split }, (_, i) => ({
+    bar: Math.floor(i / split), from: i * step, to: (i + 1) * step, closes: (i + 1) % split === 0,
+  }));
+
+  const beatsIn = (line: typeof pieces) => line.reduce((sum, piece) => sum + beatsOf(piece), 0);
+  const lines: (typeof pieces)[] = [];
+  for (const piece of pieces) {
+    const last = lines[lines.length - 1];
+    if (last && room(beatsIn(last) + beatsOf(piece), last.length + 1, lines.length === 1) <= limit) last.push(piece);
+    else lines.push([piece]);
+  }
+  // One beat width for every line: as wide as the fullest line allows.
+  const beatWidth = Math.min(MAX_BEAT, ...lines.map((line, i) =>
+    natural + Math.max(0, available - room(beatsIn(line), line.length, i === 0)) / beatsIn(line)));
+  const placed = lines.map((line, i) => {
+    let x = NAMES_ROOM + (i === 0 ? HEAD_FIRST : HEAD);
+    return line.map((piece): Chunk => {
+      const start = x + BAR_PAD;
+      const end = start + beatsOf(piece) * beatWidth;
+      const chunk = { ...piece, x, start, end };
+      x = end;
+      return chunk;
+    });
+  });
+  const width = Math.ceil(Math.max(...placed.map(line => line[line.length - 1].end)) + END_PAD);
+  return { width, beatWidth, lines: placed };
+}
+
+/** The place of a tick on a line, or null when another line holds it. */
+export function placeOf(line: readonly Chunk[], tick: number, beatWidth: number): number | null {
+  const chunk = line.find(c => c.from <= tick && tick < c.to);
+  return chunk ? chunk.start + ((tick - chunk.from) / TICKS_PER_QUARTER) * beatWidth : null;
+}
