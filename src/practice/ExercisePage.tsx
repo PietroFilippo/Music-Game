@@ -246,8 +246,11 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
   const showTab = (to: boolean) => {
     setShown(to);
     see(true);
-    // The buttons that repeat one measure go with the tab.
-    if (!to && only !== null) loop(null);
+    // The buttons that repeat one measure go with the tab; a question about that measure can still be answered.
+    if (!to && only !== null) {
+      player.stop();
+      setOnly(null);
+    }
   };
   const changeKey = (to: number, byHand: boolean) => { again(); onPitch(to, byHand); };
   // The button of the line before is gone: the keyboard goes on from the one that plays the new line.
@@ -310,7 +313,7 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
       sight.current = to;
     }
     if (verdict === 'whole') setOnly(null);
-    setTold({ verdict, tempo: run.tempo, next: verdict === 'learned' ? sight.current : to });
+    setTold({ verdict, tempo: run.tempo, next: verdict === 'learned' ? sight.current : run.seen ? tempo : to });
     setAsk(null);
   };
   const loop = (measure: number | null) => {

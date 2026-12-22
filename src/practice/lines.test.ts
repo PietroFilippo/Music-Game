@@ -104,7 +104,10 @@ describe('the lines to read', () => {
         const signs = neededSigns(events, bars);
         const flagged = beamed(events).filter(group => group.length === 1).flat();
         for (const available of [230, 290, 330]) {
-          const { lines, beatWidth } = layoutPattern(events, 4, { available, reads: true, beat: staffBeat(events, signs) });
+          const { lines, beatWidth } = layoutPattern(events, 4, {
+            available, reads: true, beat: staffBeat(events, signs), keySigns: KEY_SIGNATURES[bars[0].key ?? 'C'].letters.length,
+            signs: signs.some((needed, i) => events[i].onset === 0 && needed.some(Boolean)),
+          });
           for (const line of lines) {
             const inside = events.map((e, i) => ({ x: placeOf(line, e.start, beatWidth), sign: signs[i].some(Boolean), flag: flagged.includes(e) })).filter(e => e.x !== null);
             // A head is about 12 wide, a sharp 10, and a flag 9 past its head.

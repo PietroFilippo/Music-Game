@@ -357,6 +357,16 @@ describe('an exercise', () => {
     click('Tab');
     click('Play along');
     expect(last.plan.length).toBe(4 * 192);
+    click('Stop');
+    // The question about a measure outlives its buttons, and the tempo told is the one the slider is at.
+    click('Tab');
+    click('Measure 2');
+    click('Play along');
+    fireEvent.change(screen.getByRole('slider', { name: 'Tempo' }), { target: { value: '61' } });
+    finish(50);
+    click('Tab');
+    click('Yes, clean');
+    expect(screen.getByText('That measure is ready. Now back to the whole pattern, at 61 bpm.')).toBeDefined();
   });
 
   it('says that a line has notes missed in the quizzes, and names them only with the tab', async () => {
