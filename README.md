@@ -155,7 +155,7 @@ npm run desktop:build   # a per-user installer in src-tauri/target/release/bundl
 npm run desktop:icons   # render the app and tray icons from src-tauri/icons/source/*.svg
 ```
 
-The installer is about 1.4 MB. It installs per user, without administrator rights.
+The installer is about 1.7 MB. It installs per user, without administrator rights.
 
 ## Settings and progress
 
