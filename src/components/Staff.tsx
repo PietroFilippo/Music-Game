@@ -12,13 +12,15 @@ interface Props {
   ottava?: boolean;
   /** A key signature after the clef. The note is drawn as `noteVexKey` says: give it a sign only where it needs one. */
   signature?: KeyId;
+  /** Draws the note in the accent colour. */
+  highlight?: boolean;
   width?: number;
   height?: number;
   /** Names the drawing for screen readers. */
   label?: string;
 }
 
-export function Staff({ clef = 'treble', noteVexKey, ottava = false, signature, width = 280, height = 140, label }: Props) {
+export function Staff({ clef = 'treble', noteVexKey, ottava = false, signature, highlight = false, width = 280, height = 140, label }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   // startDrawing copies the colour behind the drawing, so draw again after a theme change.
@@ -35,12 +37,12 @@ export function Staff({ clef = 'treble', noteVexKey, ottava = false, signature, 
     if (signature) stave.addKeySignature(signature);
     styleStave(stave).setContext(ctx).draw();
     if (noteVexKey) {
-      const note = inkNote(noteClef, noteVexKey);
+      const note = inkNote(noteClef, noteVexKey, highlight);
       drawNotes(ctx, stave, [note]);
       if (ottava) drawOttava(ctx, stave, [note], stave.getX() + stave.getWidth() - 12);
     }
     fitDrawing(el, width, height);
-  }, [clef, noteVexKey, ottava, signature, width, height, palette]);
+  }, [clef, noteVexKey, ottava, signature, highlight, width, height, palette]);
 
   return label
     ? <div className="vex-stave vex-staff" role="img" aria-label={label} ref={ref} />

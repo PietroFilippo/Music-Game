@@ -2,15 +2,15 @@
 
 Sight-reading practice for electric guitar, built with React, TypeScript, Vite and VexFlow. The exercise structure is inspired by [jogosdemusica.com.br](https://jogosdemusica.com.br); lessons and questions in this repository are written for this app.
 
-The course has five module sections. Each can be expanded independently, and the menu remembers the selection. A module starts expanded while it has topics not yet played; finished modules start collapsed. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4, and plans Module 5, reading on the guitar, whose topics 1–6 and 9 are built.
+The course has five module sections. On phones and narrow windows each can be expanded independently, and the menu remembers the selection; until then only the suggested topic's module is open. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4, and plans Module 5, reading on the guitar, whose topics 1–6 and 9 are built.
 
 ## Interface
 
 The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000 px wide, quizzes, lessons and results use two panes; narrower windows and phones get one column.
 
-- **Home** is a course board. A Continue band on top recommends the most recent topic if its last score was under 80%, otherwise the next unplayed topic, otherwise the weakest one. Unplayed topics come in order (`nextUnplayed` in `src/curriculum.ts`): Modules 1 and 2 first; then Module 5's reading topics alongside those of Modules 3 and 4, taking the next one from whichever side was not played most recently (reading first). Below it, every module has a progress ring, a due-for-review badge and its topics, each with Learn and Practice; Module 5 also lists its topics still to come. On wide windows the modules sit side by side (two columns from 1000 px, three from 1600 px; a last card alone in its row spans two columns and lists its topics in two) with every topic listed; in one column, modules whose topics have all been played start collapsed.
+- **Home** is a course board. On a first visit, before any quiz is finished, the band on top says what the app is and leads to the first lesson. After that it recommends the most recent topic if its last score was under 80%, otherwise the next unplayed topic, otherwise the weakest one: a topic not played yet offers its lesson first, one already played its quiz. Unplayed topics come in order (`nextUnplayed` in `src/curriculum.ts`): Modules 1 and 2 first; then Module 5's reading topics alongside those of Modules 3 and 4, taking the next one from whichever side was not played most recently (reading first). Below it, every module has a progress ring, a due-for-review badge and its topics, each with Learn and Practice; Module 5 also lists its topics still to come. On wide windows the modules sit side by side (two columns from 1000 px, three from 1600 px; a last card alone in its row spans two columns and lists its topics in two) with every topic listed; in one column, only the recommended topic's module starts open.
 - **Review weak spots:** once a module has answer history, its card offers Review weak spots with the number of questions due, or says "Nothing to review today" and when the next review comes. A session takes up to ten due questions across the module's topics, missed ones first, and does not change scores. When a topic stops asking a question (Module 4 changed its voicings on 2026-12-07), review counts, due dates and Stats leave that question's answers out; they appear a moment after start, once the question banks have loaded. The answers stay stored and exported, and count again if the question returns.
-- **Header icons** open the Reference, Stats, the Tuner and Settings.
+- **The header** opens the Reference, Stats, the Tuner and Settings: icons with their names from 1000 px, icons alone below.
 - **Reference** is for looking things up rather than practicing, in three views:
   - **Notes** labels every position from the open strings to fret 12, sharps and flats in a quieter style, with a switch to naturals only and to flat names. Pick a note name, or tap a position, to light up every place that note is played; a tapped position also shows its tab, its written note and a Listen button.
   - **Triads** and **Seventh chords** redraw the teacher's two handouts (*Arpejos de Tríades* and *Tétrades*) from any of twelve roots: rows of small diagrams as on the printed page, labeled with degrees, note names or plain dots (the root hollow, as printed). The selected shape is shown on the whole neck (a large diagram on phones), with its barre if the handout draws one, the chord formula, the notes it plays from the lowest up, and Listen buttons for the chord and the arpeggio. On tall wide windows it stays in view while the sheet scrolls; elsewhere, choosing a shape scrolls to it, and a button leads back to the shape on the sheet. Note names keep the letter of their degree, written with two signs when needed (B♭♭ is the ♭♭7 of C).
@@ -114,7 +114,7 @@ Notes between the naturals are spelled as common keys spell them (F♯, C♯, G�
 
 ## Tuner
 
-The tuner (wave icon on the home screen) checks standard tuning (E A D G B E, A = 440 Hz) through the microphone:
+The tuner (in the header of the home screen) checks standard tuning (E A D G B E, A = 440 Hz) through the microphone:
 - It names the nearest open string on a large readout and whether to tighten or loosen it.
 - It shows a cents meter with ticks; within ±5 cents counts as in tune. The readout keeps its size while idle, so nothing moves when listening starts.
 - Each open string can be played as a plucked reference tone, synthesized within 1 cent of the target. On wide screens the six strings are a list beside the readout, and the string being heard is outlined.
@@ -143,9 +143,9 @@ The installer is about 1.4 MB. It installs per user, without administrator right
 
 ## Settings and progress
 
-All settings live in one sheet, opened from the gear icon on the home screen or during a quiz.
+All settings live in one sheet, opened from the header of the home screen or during a quiz.
 
-- English (the default) or Portuguese; letter names, solfege, or both. The lessons of Modules 1 and 2 are written with letters in English and solfège in Portuguese, and switch to the other names when only those are chosen (Alphabetical Notation, which teaches both, always shows both).
+- English or Portuguese, starting with whichever the browser or Windows prefers (English when neither is); letter names, solfege, or both. The lessons of Modules 1 and 2 are written with letters in English and solfège in Portuguese, and switch to the other names when only those are chosen (Alphabetical Notation, which teaches both, always shows both).
 - Fixed note-name mapping: C = Dó/Do and B = Si (PT) / Ti (EN). Alphabetical Notation uses the question's requested format so the answer is not revealed by the notation preference.
 - Automatic advance after a right answer, with a configurable 0.5–2 second delay, or manual Continue. A miss or a timeout always waits for Continue, so its explanation can be read.
 - Untimed practice, or 15-second Easy, 8-second Medium, and 4-second Hard rounds. Difficulty changes the time limit, not the question bank. A timeout counts as incorrect and the next round receives a fresh timer. Rounds count down to a deadline, so a busy or throttled page cannot stretch them.
