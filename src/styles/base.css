@@ -142,6 +142,9 @@ html, body, #root {
   user-select: none;
 }
 
+/* Explanations can be selected, to copy them or look a word up; controls and drawings cannot. */
+.lesson-heading, .lesson-text, .question-prompt, .feedback-body p { -webkit-user-select: text; user-select: text; }
+
 button { font-family: inherit; cursor: pointer; }
 button:disabled { cursor: default; }
 button:focus-visible, select:focus-visible, input:focus-visible, [role='dialog']:focus-visible {
@@ -174,7 +177,7 @@ h1, h2, h3 { font-family: var(--font-display); }
 
 /* Layout. Below the two-pane width (1000 px) content is one column of up to
    880 px; screens with a two-pane layout lift the cap. */
-.page { min-height: 100vh; display: flex; flex-direction: column; width: 100%; }
+.page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; width: 100%; }
 .page-main {
   flex: 1; display: flex; flex-direction: column; gap: 14px;
   width: 100%; max-width: 880px; margin: 0 auto; padding: 4px var(--gutter) 24px;
