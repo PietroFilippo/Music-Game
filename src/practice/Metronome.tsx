@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { LoopPlan } from '../audio/loop';
 import { Icon } from '../components/Icon';
 import { useI18n } from '../hooks/useI18n';
+import { useInSession } from './in-session';
 import { CLICK_MODES, CLICKED } from './pattern';
 import { BEATS_IN_BAR, loadPrefs, savePrefs, SUBDIVISIONS, type MetronomePrefs } from './prefs';
 import { clampTempo } from './progress';
@@ -41,6 +42,7 @@ export function Metronome() {
   const player = usePlayer();
   const { playing } = player;
   const taps = useRef<number[]>([]);
+  useInSession(false, player.stop);
 
   const begin = (set: MetronomePrefs) => setSilent(!player.start(metronomePlan(set), { tempo: set.tempo, countIn: false }));
   const change = (patch: Partial<MetronomePrefs>) => {

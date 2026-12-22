@@ -21,6 +21,7 @@ const Tuner = lazy(() => import('./Tuner').then(m => ({ default: m.Tuner })));
 const Reference = lazy(() => import('./reference/Reference').then(m => ({ default: m.Reference })));
 const Practice = lazy(() => import('./practice/Practice').then(m => ({ default: m.Practice })));
 const ExercisePage = lazy(() => import('./practice/ExercisePage').then(m => ({ default: m.ExercisePage })));
+const SessionPage = lazy(() => import('./practice/SessionPage').then(m => ({ default: m.SessionPage })));
 const ReviewSession = lazy(() => import('./review/ReviewSession').then(m => ({ default: m.ReviewSession })));
 
 function Loading() {
@@ -108,7 +109,7 @@ export default function App() {
 
   return (
     <SettingsProvider>
-      <DesktopBridge onNavigate={openFromTray} screen={route} busy={!!Game || !!reviewModule || !!exercise} />
+      <DesktopBridge onNavigate={openFromTray} screen={route} busy={!!Game || !!reviewModule || !!exercise || route === 'session'} />
       <ErrorBoundary screen={route} onHome={route === 'menu' ? undefined : back}>
         <Suspense fallback={<Loading />}>
           {route === 'menu' && (
@@ -120,10 +121,11 @@ export default function App() {
               onNavigate={setRoute}
             />
           )}
-          {route === 'stats' && <Stats onBack={back} onStart={id => setRoute(`learn:${id}`)} />}
+          {route === 'stats' && <Stats onBack={back} onStart={id => setRoute(`learn:${id}`)} onOpenExercise={id => setRoute(`practice:${id}`)} />}
           {route === 'tuner' && <Tuner onBack={back} />}
           {route === 'reference' && <Reference onBack={back} />}
-          {route === 'practice' && <Practice from={exerciseIn(from)} onBack={back} onOpen={id => setRoute(`practice:${id}`)} />}
+          {route === 'practice' && <Practice from={exerciseIn(from)} onBack={back} onOpen={id => setRoute(`practice:${id}`)} onSession={() => setRoute('session')} />}
+          {route === 'session' && <SessionPage going={from === 'practice'} onExit={() => setRoute('practice')} />}
           {exercise && <ExercisePage key={route} id={exercise} onExit={() => setRoute('practice')} onOpen={id => setRoute(`practice:${id}`)} />}
           {Game && <QuizNavContext.Provider value={nav}><Game key={route} onExit={back} /></QuizNavContext.Provider>}
           {reviewModule && <ReviewSession key={route} moduleId={reviewModule} onExit={back} />}

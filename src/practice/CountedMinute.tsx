@@ -4,6 +4,8 @@ import { Icon } from '../components/Icon';
 import { focusIfLost } from '../hooks/screen';
 import { useI18n } from '../hooks/useI18n';
 import { practiceRecord, recordRun, settleRun, type PracticeRun } from '../store/practice';
+import type { Onward } from './ExercisePage';
+import { useInSession } from './in-session';
 import type { Exercise, Part } from './library';
 import { usePlayer } from './usePlayer';
 
@@ -18,12 +20,7 @@ export const clockPlan = (seconds: number): LoopPlan => ({
 });
 
 /** The controls of an exercise counted against the clock: how many chord changes fit in a minute. */
-export function CountedMinute({ exercise, part, next, onChoose }: {
-  exercise: Exercise;
-  part: Part;
-  next?: { name: string; open: () => void };
-  onChoose: () => void;
-}) {
+export function CountedMinute({ exercise, part, onward }: { exercise: Exercise; part: Part; onward: Onward }) {
   const { t } = useI18n();
   const { id } = exercise;
   const { seconds, goal } = exercise.count!;
@@ -36,13 +33,14 @@ export function CountedMinute({ exercise, part, next, onChoose }: {
   const [unsaved, setUnsaved] = useState(false);
   const best = practiceRecord(id)?.parts[part.id]?.best;
   const field = useRef<HTMLInputElement>(null);
-  const onward = useRef<HTMLButtonElement>(null);
+  const goOn = useRef<HTMLButtonElement>(null);
   const asked = useRef(false);
   useEffect(() => {
     if (ended) focusIfLost(field.current);
-    else if (asked.current) focusIfLost(onward.current);
+    else if (asked.current) focusIfLost(goOn.current);
     asked.current = !!ended;
   }, [ended]);
+  useInSession(!!playing || !!ended, player.stop);
 
   const begin = () => {
     setTold(null);
@@ -96,12 +94,12 @@ export function CountedMinute({ exercise, part, next, onChoose }: {
     <>
       {status}
       {reached && (
-        <button ref={onward} type="button" className="btn btn-primary btn-block" onClick={next?.open ?? onChoose}>
-          {next ? t('practice.nextPart', { name: next.name }) : t('practice.choose')} <Icon name="arrowRight" size={18} />
+        <button ref={goOn} type="button" className="btn btn-primary btn-block" onClick={onward.go}>
+          {onward.label} <Icon name="arrowRight" size={18} />
         </button>
       )}
       <div className="practice-buttons">
-        <button ref={reached ? undefined : onward} type="button" className={`btn ${reached ? 'btn-secondary' : 'btn-primary'}`} onClick={() => (playing ? player.stop() : begin())}>
+        <button ref={reached ? undefined : goOn} type="button" className={`btn ${reached ? 'btn-secondary' : 'btn-primary'}`} onClick={() => (playing ? player.stop() : begin())}>
           <Icon name={playing ? 'stop' : 'clock'} size={18} /> {t(playing ? 'practice.stop' : 'practice.count.start')}
         </button>
         {playing && (

@@ -1,12 +1,12 @@
 # Practice section: decisions
 
-The warm-ups and exercises behind the metronome icon on Home. The research they come from is in [PRACTICE-RESEARCH.md](../PRACTICE-RESEARCH.md); this page records what was built and why. Phase 1 was built on 2026-12-22.
+The warm-ups and exercises behind the metronome icon on Home. The research they come from is in [PRACTICE-RESEARCH.md](../PRACTICE-RESEARCH.md); this page records what was built and why. Phases 1 and 2 were built on 2026-12-22.
 
 ## What the user decided
 
 - **For everyone, not for one player's weak spots.** Every area of the guitar is covered, with a pick and with the fingers.
 - **Labels instead of one style.** Each exercise says its technique, level, time and the styles that use it most (rock, metal, blues, jazz, funk, country, folk, classical). An exercise that belongs to no style in particular has no style label, so filtering by a style shows only what is typical of it.
-- **Time is a label too.** Exercises take from 2 to 8 minutes; there is no fixed session length.
+- **Time is a label too.** Exercises take from 2 to 8 minutes; the timed sessions are a choice beside the list, not the way in.
 - **An icon next to Reference**, no off-guitar stretches, and free play is a clock with a place for notes.
 - **A search bar** over the list.
 
@@ -35,6 +35,15 @@ The user reads the numbers of a tab and not the staff, which hides the differenc
 - "Pick one for me" is random, weighted toward what was not practiced lately; the last three are left out. It picks from what the search and the filters leave.
 - Left out on purpose: streaks, points, minutes as an achievement, reminders, and any promise about preventing injuries.
 
+## Sessions
+
+- **The division** follows what teachers and publishers do for short sessions ([EVIDENCE.md, part 2](../practice/EVIDENCE.md)); no study compares ways to divide one. In minutes, for 10, 20 and 30: warm-up 2, 3, 4; the skill 5, 6, 8; another skill 0, 4, 6; music 3, 7, 12. The skill of a 30-minute session is two exercises, unless the first is a long one.
+- **The plan is built backward.** The skill comes first; the warm-up is the gentle side of it where there is one, and the other skill comes from the neck or rhythm after hands and chords, and the other way round. Nothing is above the level asked for. The first time, that is "easy": a hard sweep is no welcome.
+- **It moves on by itself,** since the hands are busy, but not in the middle of a try: when the time is up it waits for the try and its answer, 90 seconds at most.
+- **Its clock counts practice, not time.** Pausing, leaving the screen, closing the page or a sleeping computer stops it. Going on takes one tap; after a reload it waits for that tap.
+- **The end** lists the tries and the tempo to go on from, and asks for a note. That note is what the next session opens with. A session under half a minute leaves nothing behind.
+- **Stats** shows time in the last 7 and 30 days as plain numbers, and a chart per part with a point for each day practiced. Points are evenly spaced, so a week without playing does not show as a hole.
+
 ## Sound
 
 Everything is synthesized (`src/audio/`), like the rest of the app. `loop.ts` schedules a moment ahead of the audio clock, so the time does not drift and a tempo change is heard at the next note. Recorded in Chrome and measured on 2026-12-22: pitches within 1 cent (5 at the end of a bend), rhythm as written, no clipping.
@@ -45,5 +54,4 @@ Measured in Chrome with the processor slowed down four times (2026-12-22). Stave
 
 ## Next
 
-- Phase 2: sessions of 10, 20 or 30 minutes that move from one exercise to the next, and the history of tempos in Stats.
-- Phase 3: drills made from the course (sight-reading lines, rhythm lines, scales and arpeggios in any key).
+- Phase 3: drills made from the course (sight-reading lines, rhythm lines, scales and arpeggios in any key), and with them a reading block in the sessions.

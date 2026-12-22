@@ -203,7 +203,7 @@ Planned 2026-12-08. Module 1 reads natural notes on the staff (E4–G5) and coun
 - **Review.** Two reviewers (music and teaching, code) checked the phase; the first recomputed all 311 questions from the drawings and found no wrong answers, and the points of both are fixed.
 - **First visit.** Home now greets a learner with no finished quiz: what the app is, the first lesson as the main button and a note on the staff beside its place on the neck. The app starts in the browser's language when that is Portuguese or English. See [REDESIGN.md, 7.1](design/REDESIGN.md).
 
-**Next:** phase 2 of the [practice section](#practice-sessions-warm-ups-and-exercises) or [Module 6](#module-6-reading-real-charts-proposed); learner and real-instrument testing of all five modules.
+**Next:** phase 3 of the [practice section](#practice-sessions-warm-ups-and-exercises) or [Module 6](#module-6-reading-real-charts-proposed); learner and real-instrument testing of all five modules.
 
 ## Module 6: reading real charts (proposed)
 
@@ -222,7 +222,7 @@ A section outside the course for what to play on the guitar: warm-ups and exerci
 
 **Phases:**
 1. **Built (2026-12-22).** 38 exercises in six sections with labels (technique, level, time, style), search and filters, "Pick one for me", the exercise page with Listen and Play along, best clean tempos, a metronome, and free play with notes. The screen stays awake while something plays.
-2. **Next.** Sessions of 10, 20 or 30 minutes as timed blocks (warm-up → technique → fretboard → reading or rhythm → free play) that move on by themselves; the tempo history of each exercise and minutes practiced in Stats, with no streaks that punish a missed day.
+2. **Built (2026-12-22).** Sessions of 10, 20 or 30 minutes as timed blocks (warm-up, one skill, another one from the neck or rhythm, music) that move on by themselves, with a note for next time; in Stats, the tempo history of each exercise and the time practiced lately, with no streaks. A reading block waits for the drills of phase 3.
 3. **Later.** Drills generated from the course: a random first-position melody to sight-read with the click, rhythm lines on muted strings, scales and arpeggios in any key from the Reference shapes; the random pick leaning toward weak spots in the answer history.
 4. **Research.** Feedback through the microphone, first pitch on slow single-note exercises with the tuner's detection, later timing; depends on the tuner's tests on real guitars.
 

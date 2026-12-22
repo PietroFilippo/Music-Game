@@ -7,16 +7,19 @@ import { FreePlay } from './FreePlay';
 import type { PracticeId } from './ids';
 import { Metronome } from './Metronome';
 import { loadPrefs, savePrefs, VIEWS, type View } from './prefs';
+import { SessionSetup } from './SessionSetup';
 
 interface Props {
   /** The exercise the learner comes back from: the list goes on from its place. */
   from?: PracticeId | null;
   onBack: () => void;
   onOpen: (id: PracticeId) => void;
+  /** Opens the timed session under way. */
+  onSession: () => void;
 }
 
-/** The practice section: exercises to choose from, a metronome, and free play. */
-export function Practice({ from = null, onBack, onOpen }: Props) {
+/** The practice section: exercises to choose from, timed sessions, a metronome, and free play. */
+export function Practice({ from = null, onBack, onOpen, onSession }: Props) {
   const { t } = useI18n();
   const [view, setView] = useState<View>(() => (from ? 'exercises' : loadPrefs().view));
   // The way back to an exercise's place is taken once, not every time the list is shown again.
@@ -35,6 +38,7 @@ export function Practice({ from = null, onBack, onOpen }: Props) {
           ))}
         </div>
         {view === 'exercises' && <ExerciseList from={returned} onOpen={onOpen} />}
+        {view === 'session' && <SessionSetup onStart={onSession} />}
         {view === 'metronome' && <Metronome />}
         {view === 'free' && <FreePlay />}
       </main>

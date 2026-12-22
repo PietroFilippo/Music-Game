@@ -168,6 +168,8 @@ describe('an exercise', () => {
     finish();
     click('Yes, clean');
     expect(screen.getByText(/^That measure is ready/)).toBeDefined();
+    // Marked, so the part's history leaves it out.
+    expect(allPractice().exercises).toMatchObject({ 'finger-pairs': { runs: [{ measure: 2 }] } });
     expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
     expect(practiceRecord('finger-pairs')!.parts.pairs.best).toBeUndefined();
   });

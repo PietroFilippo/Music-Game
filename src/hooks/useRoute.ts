@@ -4,9 +4,9 @@ import { isPracticeId, type PracticeId } from '../practice/ids';
 import { GAME_IDS, type GameId } from '../types';
 import { pageScroll, scrollPage } from './screen';
 
-export type Route = 'menu' | 'stats' | 'tuner' | 'reference' | 'practice' | GameId | `learn:${GameId}` | `review:${string}` | `practice:${PracticeId}`;
+export type Route = 'menu' | 'stats' | 'tuner' | 'reference' | 'practice' | 'session' | GameId | `learn:${GameId}` | `review:${string}` | `practice:${PracticeId}`;
 
-const SCREENS: readonly string[] = ['menu', 'stats', 'tuner', 'reference', 'practice'];
+const SCREENS: readonly string[] = ['menu', 'stats', 'tuner', 'reference', 'practice', 'session'];
 const isGame = (id: string) => (GAME_IDS as readonly string[]).includes(id);
 
 // A history entry outlives the build that wrote it, so only screens this one has are followed.
@@ -30,7 +30,7 @@ const routeOf = (state: unknown): Route => {
 };
 
 // Dialogs open over a screen, the newest last: Back closes the top one instead of leaving the screen.
-// An exercise counts as one too: it opens over the list it was chosen from.
+// An exercise or a timed session counts as one too: it opens over the practice section.
 // Over Home, the first entry, an open dialog gets an entry of its own for Back to leave.
 const dialogs: (() => void)[] = [];
 let settleHistory: (() => void) | null = null;

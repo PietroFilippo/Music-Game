@@ -1,13 +1,17 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Icon } from './components/Icon';
 import { ScreenTitle } from './components/ScreenTitle';
 import { COURSE_MODULES } from './curriculum';
 import { useI18n } from './hooks/useI18n';
 import { dueItems, hasAnyHistory, hasAttempts, historyChecked, resetAttempts } from './store/attempts';
-import { resetExercises } from './store/practice';
+import type { PracticeId } from './practice/ids';
+import { allPractice, resetExercises } from './store/practice';
 import { getScore, resetAllScores, resetScore } from './store/scores';
 import { GAME_IDS, type GameId, type PlayRecord } from './types';
+
+// It brings the exercises with it, so it loads only for who has practiced some.
+const PracticeStats = lazy(() => import('./practice/PracticeStats').then(m => ({ default: m.PracticeStats })));
 
 const LOW_SCORE = 60;
 
@@ -20,9 +24,10 @@ interface Props {
   onBack: () => void;
   /** Opens the course's first topic from the empty state; without it, that button goes back to Home. */
   onStart?: (id: GameId) => void;
+  onOpenExercise?: (id: PracticeId) => void;
 }
 
-export function Stats({ onBack, onStart }: Props) {
+export function Stats({ onBack, onStart, onOpenExercise = () => {} }: Props) {
   const { t } = useI18n();
   const [pending, setPending] = useState<GameId | 'all' | null>(null);
   const [, setVersion] = useState(0);
@@ -38,6 +43,8 @@ export function Stats({ onBack, onStart }: Props) {
   const due = Object.fromEntries(COURSE_MODULES.map(m => [m.id, checked ? dueItems(m.games).length : 0]));
   const totalDue = Object.values(due).reduce((sum, n) => sum + n, 0);
   const firstTopic = COURSE_MODULES[0].games[0];
+  const { exercises, sessions, freePlay } = allPractice();
+  const practiced = sessions.length > 0 || freePlay.length > 0 || Object.values(exercises).some(record => record.runs.length > 0);
 
   // A score in the readout face; "—" where there is none, and "low" under scores below 60 %.
   const num = (value: number | null | undefined, { percent = true, low = false } = {}) =>
@@ -126,11 +133,14 @@ export function Stats({ onBack, onStart }: Props) {
                 </section>
               ))}
             </div>
-            <div className="stats-reset-all">
-              <button type="button" className="btn btn-danger" onClick={() => setPending('all')}>{t('stats.resetAll')}</button>
-              <p>{t('stats.resetHint')}</p>
-            </div>
           </>
+        )}
+        {practiced && <Suspense fallback={null}><PracticeStats onOpen={onOpenExercise} /></Suspense>}
+        {anyHistory && (
+          <div className="stats-reset-all">
+            <button type="button" className="btn btn-danger" onClick={() => setPending('all')}>{t('stats.resetAll')}</button>
+            <p>{t('stats.resetHint')}</p>
+          </div>
         )}
       </main>
       {pending && (

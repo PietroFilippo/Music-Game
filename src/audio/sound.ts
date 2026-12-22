@@ -4,7 +4,7 @@ import type { TimedClick, TimedNote } from '../music/timing';
 // (Karplus–Strong), so the app ships no audio files. The same pluck can strum
 // chords when later modules need them.
 
-export type SoundEffect = 'correct' | 'wrong' | 'complete';
+export type SoundEffect = 'correct' | 'wrong' | 'complete' | 'next';
 
 interface Pattern {
   notes: number[]; // MIDI numbers, played in order
@@ -20,6 +20,8 @@ const EFFECTS: Record<SoundEffect, Pattern> = {
   wrong: { notes: [53, 52], spacing: 0.12, damping: 0.97, gain: 0.3 },
   // An E major arpeggio across the strings.
   complete: { notes: [52, 59, 64, 68, 71, 76], spacing: 0.08, damping: 0.997, gain: 0.16 },
+  // Two high notes, a fourth up, for a player who is looking at the guitar: a session moves on.
+  next: { notes: [76, 81], spacing: 0.16, damping: 0.997, gain: 0.22 },
 };
 
 const SECONDS = 1.2;

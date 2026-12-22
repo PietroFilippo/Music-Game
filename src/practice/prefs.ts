@@ -1,10 +1,11 @@
 import { readStored, writeStored } from '../store/storage';
-import { LEVELS, STYLES } from './library/types';
+import { LEVELS, SECTION_IDS, STYLES } from './library/types';
 import { CLICK_MODES, type ClickMode } from './pattern';
 import { AREAS, NO_FILTERS, PLAYED_WITH, TIMES, type Filters } from './pick';
+import { LENGTHS, type PlanChoices, type SessionLength } from './plan';
 import { clampTempo } from './progress';
 
-export const VIEWS = ['exercises', 'metronome', 'free'] as const;
+export const VIEWS = ['exercises', 'session', 'metronome', 'free'] as const;
 export type View = typeof VIEWS[number];
 
 export const BEATS_IN_BAR = [2, 3, 4, 5, 6, 7] as const;
@@ -20,6 +21,8 @@ export interface MetronomePrefs {
   accent: boolean;
 }
 
+export interface SessionPrefs extends PlanChoices { length: SessionLength }
+
 /** How the practice section was last left, so it reopens the same way. */
 export interface PracticePrefs {
   view: View;
@@ -29,12 +32,15 @@ export interface PracticePrefs {
   /** Whether a play-along sounds the notes too, or only the clicks. */
   notes: boolean;
   metronome: MetronomePrefs;
+  /** The last timed session asked for. */
+  session: SessionPrefs;
 }
 
 const KEY = 'musicgame.practicePrefs';
 const DEFAULTS: PracticePrefs = {
   view: 'exercises', filters: NO_FILTERS, staff: true, notes: false,
   metronome: { tempo: 80, beats: 4, subdivision: 1, on: 'every', accent: true },
+  session: { length: 20, section: null, level: 'easy', hands: null },
 };
 
 type Saved<T> = Partial<Record<keyof T, unknown>>;
@@ -47,6 +53,7 @@ export function loadPrefs(): PracticePrefs {
   const filters = fields<Filters>(saved.filters);
   const metronome = fields<MetronomePrefs>(saved.metronome);
   const usual = DEFAULTS.metronome;
+  const session = fields<SessionPrefs>(saved.session);
   return {
     view: oneOf(saved.view, VIEWS, DEFAULTS.view),
     filters: {
@@ -61,6 +68,10 @@ export function loadPrefs(): PracticePrefs {
       subdivision: oneOf(metronome.subdivision, SUBDIVISIONS, usual.subdivision),
       on: oneOf(metronome.on, CLICK_MODES, usual.on),
       accent: flag(metronome.accent, usual.accent),
+    },
+    session: {
+      length: oneOf(session.length, LENGTHS, DEFAULTS.session.length), section: oneOf(session.section, SECTION_IDS, null),
+      level: oneOf(session.level, LEVELS, DEFAULTS.session.level), hands: oneOf(session.hands, PLAYED_WITH, null),
     },
   };
 }

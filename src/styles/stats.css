@@ -19,6 +19,32 @@
 .stats-tile b { font-size: 28px; font-weight: 600; line-height: 1.1; }
 .stats-tile span { font-size: var(--t-1); color: var(--muted); }
 
+/* Practice on the guitar, under the course */
+.stats-practice { display: flex; flex-direction: column; gap: var(--s3); }
+.stats-practice h2 { font-size: var(--t2); font-weight: 700; }
+.stats-practice .stats-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stats-practice .stats-tile b { font-size: clamp(20px, 5.4vw, 28px); }
+.practice-histories { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
+@media (min-width: 1000px) {
+  .practice-histories { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+}
+.practice-history summary { position: relative; display: flex; flex-direction: column; gap: 2px; padding-right: 32px; cursor: pointer; list-style: none; }
+.practice-history summary::-webkit-details-marker { display: none; }
+.practice-history summary .ic { position: absolute; right: 0; top: 50%; margin-top: -9px; color: var(--muted); }
+.practice-history[open] summary .ic { transform: rotate(180deg); }
+.practice-history-part { margin-top: var(--s4); }
+.card .practice-history-part h3 { margin: 0; font-size: var(--t0); font-weight: 600; }
+.practice-history > .btn { margin-top: var(--s3); }
+.practice-chart { width: 100%; }
+.practice-chart-said { font-size: 14px; color: var(--fg-2); }
+.practice-chart svg { display: block; max-width: 100%; touch-action: pan-y; }
+.practice-chart text { font: 500 12px/1 var(--font-readout); fill: var(--muted); }
+.practice-chart-grid { stroke: var(--line-strong); stroke-width: 1; }
+.practice-chart-goal { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 5 4; }
+.practice-chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; opacity: 0.75; }
+.practice-chart circle { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+.practice-chart circle.clean { fill: var(--accent); }
+
 .stats-modules { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-items: start; }
 @media (min-width: 1000px) {
   .stats-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); }

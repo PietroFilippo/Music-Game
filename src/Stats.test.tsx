@@ -7,7 +7,7 @@ import { dueItems, getAttempts, recordAttempt, setAskedTest } from './store/atte
 
 // Stats on its own: every stored answer is to a question the course asks.
 beforeEach(() => setAskedTest(() => true));
-import { addFreePlay, allPractice, saveTempo } from './store/practice';
+import { addFreePlay, allPractice, keepSession, recordRun, saveTempo } from './store/practice';
 import { getScore, recordScore } from './store/scores';
 
 function showStats(props: { onBack?: () => void; onStart?: (id: string) => void } = {}) {
@@ -113,6 +113,23 @@ describe('stats resets and reviews', () => {
     expect(getAttempts('oitavas')).toEqual({});
     expect(screen.queryByText(/due for review/)).toBeNull();
     expect(button('Start with Module 1')).toBeDefined();
+  });
+});
+
+describe('practice on the guitar', () => {
+  it('shows the time lately and the tempo of each exercise, before any quiz too', async () => {
+    const ago = (days: number, minutes = 0) => new Date(Date.now() - days * 86_400_000 - minutes * 60_000).toISOString();
+    recordRun('swing', { at: ago(20), part: 'triplets', tempo: 60, clean: true, seconds: 20 });
+    keepSession({ at: ago(1), from: ago(1, 25), seconds: 1200, minutes: 20, exercises: ['swing'], note: '' });
+    addFreePlay({ at: ago(10), seconds: 3600, note: '' });
+    showStats();
+    const practice = within(await screen.findByRole('region', { name: 'On the guitar' }, { timeout: 10_000 }));
+    const tile = (label: string) => practice.getByText(label).parentElement!.querySelector('b')!.textContent;
+    expect(tile('in the last 7 days')).toBe('20 min');
+    expect(tile('in the last 30 days')).toBe('1 h 20');
+    expect(tile('exercises practiced')).toBe('1/38');
+    expect(practice.getByText(/^\d+ \w+: 60 bpm$/, { selector: 'li' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Start with Module 1' })).toBeDefined();
   });
 });
 

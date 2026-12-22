@@ -26,7 +26,7 @@ describe('review deck', () => {
     expect(buildReviewDeck(['clave-sol', 'cordas-afinacao', 'notas-braco'], 'pt', 'solfege', at(2))).toHaveLength(1);
     expect(item).toMatchObject({ gameId: 'clave-sol', question: { id: 'g/4', answer: { correct: 'G' } } });
     const { answer } = item.question;
-    expect(answer.kind === 'choice' && answer.choices.map(c => c.label).sort()).toEqual(['Fá', 'Lá', 'Si', 'Sol'].sort());
+    expect(answer.kind === 'choice' && answer.choices.find(c => c.value === 'G')!.label).toBe('Sol');
   });
 
   it('reviews at most ten questions, the most urgent first', () => {

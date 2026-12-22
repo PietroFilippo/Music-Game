@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addFreePlay, allPractice, lastPracticed, mergePractice, parsePractice, practiceRecord, recordRun, removeFreePlay, resetExercises, saveTempo, settleRun, type PracticeRun,
+  addFreePlay, allPractice, keepSession, lastPracticed, mergePractice, parsePractice, practicedSince, practiceRecord, recordRun, removeFreePlay, removeSession,
+  resetExercises, saveTempo, settleRun, type PracticeRun, type PracticeSession,
 } from './practice';
 import { buildExport, checkImport } from './transfer';
 
 const run = (at: string, extra: Partial<PracticeRun> = {}): PracticeRun => ({ at: `2026-12-${at}T10:00:00.000Z`, part: 'wait', tempo: 60, clean: null, seconds: 20, ...extra });
+const session = (day: string, extra: Partial<PracticeSession> = {}): PracticeSession =>
+  ({ at: `2026-12-${day}T10:20:00.000Z`, from: `2026-12-${day}T09:50:00.000Z`, seconds: 1200, minutes: 20, exercises: ['swing'], note: '', ...extra });
 
 describe('what was practiced', () => {
   it('keeps a try, then what the player says of it', () => {
@@ -36,23 +39,44 @@ describe('what was practiced', () => {
   });
 
   it('reads only what is well formed', () => {
-    expect(parsePractice('no')).toEqual({ exercises: {}, freePlay: [] });
+    expect(parsePractice('no')).toEqual({ exercises: {}, freePlay: [], sessions: [] });
     expect(parsePractice({
       exercises: { 'sweep-three': { parts: { wait: { tempo: 'x', best: 50 }, odd: 3 }, runs: [run('02'), { at: 'never' }, run('01'), null, run('02')] }, unknown: { parts: {}, runs: [] } },
       freePlay: [{ at: 'bad', seconds: 1, note: '' }, { at: '2026-12-01T10:00:00Z', seconds: 90, note: 'ok' }],
+      sessions: [session('02', { exercises: ['swing', 'gone' as 'swing'] }), { ...session('03'), from: 'then' }, session('01')],
     })).toEqual({
       exercises: { 'sweep-three': { parts: { wait: { best: 50 } }, runs: [run('01'), run('02')] } },
       freePlay: [{ at: '2026-12-01T10:00:00.000Z', seconds: 90, note: 'ok' }],
+      sessions: [session('01'), session('02')],
     });
   });
 
-  it('clears the exercises and keeps the free-play notes', () => {
+  it('clears the exercises and keeps the sessions and free play', () => {
     recordRun('swing', run('01'));
+    keepSession(session('01'));
     addFreePlay({ at: '2026-12-01T10:00:00.000Z', seconds: 90, note: 'a riff' });
     resetExercises();
-    expect(allPractice()).toEqual({ exercises: {}, freePlay: [{ at: '2026-12-01T10:00:00.000Z', seconds: 90, note: 'a riff' }] });
+    expect(allPractice()).toEqual({ exercises: {}, freePlay: [{ at: '2026-12-01T10:00:00.000Z', seconds: 90, note: 'a riff' }], sessions: [session('01')] });
+    removeSession(session('01').at);
+    expect(allPractice().sessions).toEqual([]);
     removeFreePlay('2026-12-01T10:00:00.000Z');
     expect(allPractice().freePlay).toEqual([]);
+  });
+
+  it('writes the note of a session over the one before', () => {
+    keepSession(session('01'));
+    keepSession(session('01', { note: 'slower' }));
+    expect(allPractice().sessions).toEqual([session('01', { note: 'slower' })]);
+  });
+
+  it('counts the time of a try once, inside its session or alone', () => {
+    // At 10:00, within the session of the first; the second is alone.
+    recordRun('swing', run('01'));
+    recordRun('swing', run('02', { seconds: 30 }));
+    keepSession(session('01'));
+    addFreePlay({ at: '2026-12-02T12:00:00.000Z', seconds: 90, note: '' });
+    expect(practicedSince(new Date('2026-11-01'))).toBe(1200 + 30 + 90);
+    expect(practicedSince(new Date('2026-12-02T00:00:00Z'))).toBe(30 + 90);
   });
 
   it('never plays a damaged tempo, and trusts no name every object has', () => {
@@ -98,12 +122,14 @@ describe('what was practiced', () => {
 
   it('travels in an export', () => {
     recordRun('swing', run('01'));
+    keepSession(session('02', { note: 'next: 70' }));
     const text = JSON.stringify(buildExport('en'));
     localStorage.clear();
     const check = checkImport(text);
-    expect(check).toMatchObject({ ok: true, plays: 0, answers: 0, practice: 1 });
+    expect(check).toMatchObject({ ok: true, plays: 0, answers: 0, practice: 2 });
     if (check.ok) check.apply();
     expect(lastPracticed('swing')).toBe(run('01').at);
+    expect(allPractice().sessions).toEqual([session('02', { note: 'next: 70' })]);
     // An export from before the practice section.
     expect(checkImport(JSON.stringify({ app: 'musicgame', version: 1, scores: {}, attempts: {} }))).toMatchObject({ ok: true, practice: 0 });
   });

@@ -1,9 +1,9 @@
-import { memo, useEffect, useState } from 'react';
-import { ConfirmDialog } from '../components/ConfirmDialog';
+import { useEffect, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { useI18n } from '../hooks/useI18n';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { addFreePlay, allPractice, MAX_NOTE, removeFreePlay, type FreePlay as Entry } from '../store/practice';
+import { addFreePlay, allPractice, MAX_NOTE, removeFreePlay } from '../store/practice';
+import { Past } from './Past';
 import { clock, elapsed, finishFailed, loadSession, LONGEST, NEW_SESSION, saveSession, SESSION_KEY, sessionFailed, type Session } from './session';
 
 /** Playing with no exercise: a clock and a place for notes, kept with the sessions before. */
@@ -60,41 +60,7 @@ export function FreePlay() {
             onChange={e => change({ ...session, note: e.target.value })} />
         </label>
       </section>
-      <Past entries={allPractice().freePlay} />
+      <Past entries={allPractice().freePlay} onRemove={removeFreePlay} />
     </div>
   );
 }
-
-/** The sessions before, the newest first. Apart from the clock, which draws its part of the screen four times a second. */
-const Past = memo(function Past({ entries }: { entries: readonly Entry[] }) {
-  const { t, lang } = useI18n();
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const dates = new Intl.DateTimeFormat(lang === 'pt' ? 'pt-BR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  return (
-    <section className="card practice-past" aria-labelledby="practice-past">
-      <h2 id="practice-past">{t('practice.free.past')}</h2>
-      {entries.length === 0 ? <p className="muted">{t('practice.free.none')}</p> : (
-        <ul>
-          {[...entries].reverse().map(entry => {
-            const date = dates.format(new Date(entry.at));
-            return (
-              <li key={entry.at}>
-                <div>
-                  <p><b className="readout">{clock(entry.seconds * 1000)}</b> <span className="label">{date}</span></p>
-                  {entry.note && <p className="practice-past-note">{entry.note}</p>}
-                </div>
-                <button type="button" className="ibtn" aria-label={t('practice.free.delete', { date })} onClick={() => setDeleting(entry.at)}>
-                  <Icon name="trash" size={18} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {deleting && (
-        <ConfirmDialog title={t('practice.free.deleteTitle')} note={t('practice.free.deleteNote')} cancelLabel={t('practice.cancel')} confirmLabel={t('practice.delete')}
-          onCancel={() => setDeleting(null)} onConfirm={() => { removeFreePlay(deleting); setDeleting(null); }} />
-      )}
-    </section>
-  );
-});

@@ -29,7 +29,7 @@ The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000
 - **Lessons:** in two panes, the step list, explanation and Previous/Next are on the left and the diagram, fretboard and Listen buttons in a panel on the right; in windows up to 800 px high the step list is a row of numbers, so the text has room. In one column, there is a step strip and a sticky Previous/Next bar. The ← and → keys change steps (inside the fretboard explorer they move its cursor).
 - **Notation** is drawn in the app's colors, without a white card: staff lines in a quiet grey, notes in the text color, a highlighted note in the theme's accent color with a ring and a bold label. Tabs draw their six lines like the fretboard's strings, named E B G D A E from string 1 at the top (or in solfège), with the played string lit. Staves grow with the room they have, about twice as large in the lesson panel.
 - **Back and reload:** the browser's Back button (the back gesture on phones) closes an open dialog, or returns to Home from any screen, where it was scrolled to; reloading keeps the screen, starting its quiz or lesson again. If a screen fails, a message offers Home or a reload instead of a blank page, and saved progress is untouched.
-- **Stats** shows totals (plays, average, topics played, due for review) and one table per module; scores under 60% are marked "low".
+- **Stats** shows totals (plays, average, topics played, due for review) and one table per module; scores under 60% are marked "low". With exercises practiced, it also shows the time on the guitar in the last 7 and 30 days and, for each exercise, a chart of the tempo of each part day by day with its goal: a filled point is a clean try, a hollow one not yet. There are no streaks and no targets for time.
 - **Phones:** a selectable fretboard splits into frets 0–6 and 7–12, so each fret is a large touch target, and a staff to read stays in view above both halves. Wherever a neck is drawn narrower than 500 px (phones, lesson cards side by side), it shows only the frets around its notes, numbered, so the labels stay readable.
 
 ## Module 1
@@ -120,6 +120,7 @@ The metronome icon on Home opens 38 exercises in six sections: fretting hand, pi
 
 - **The list** shows what each exercise is for and its labels: technique, level, time, warm-up, and the styles that use it most. A search and filters narrow it, and are kept for the next visit (the search only while an exercise is open). **Pick one for me** chooses at random from what is listed, more often what was not practiced lately, and leaves out the last three.
 - **An exercise** has one or more parts, each with a tab that shows the rhythm above the numbers (count, beams, and how many notes each click holds where that is the point) and the strokes, fingers and chord degrees below, with the staff above it if wanted. Listen plays it; Play along counts in and loops it for about 20 seconds with a line that follows the sound, with only the clicks or with the notes too, whole or one measure at a time. It then asks whether it was clean: the tempo goes up a little after a clean try and down after two misses. The best clean tempo of each part is kept. *Two chords, one minute* counts chord changes against the clock instead.
+- **Session** plans 10, 20 or 30 minutes to follow: a warm-up, one skill, another one (from 20 minutes) and music, with the time of each block in proportion to how teachers divide a short session. Choose the skill, the level and whether you play with a pick or the fingers; it proposes the exercises, again leaning toward what was not practiced lately, and any of them can be swapped before it starts. It then moves on by itself, with a sound and the next block's name, but lets a try and its question finish first. It can be paused, skipped ahead or left: it waits where it was. At the end it lists what was practiced and keeps a note for next time, shown before the next session.
 - **Metronome:** 30–240 bpm, 2–7 beats, up to four clicks a beat, tap tempo, and clicks on 2 and 4 or only on 1.
 - **Free play** is a clock and a place for notes. The clock goes on while another screen is open, for three hours at most.
 - The screen stays awake while something plays, where the browser allows it. The app does not listen to the guitar here: the player says how a try went.
@@ -262,7 +263,7 @@ src/
     timing.ts            When notes and rests start and end: meters, onsets, counts, rest rules,
                          playback schedules
   practice/              Exercises and warm-ups: the pattern text and its tab, the pages, the
-                         metronome and free play
+                         timed sessions, the metronome and free play
     library/             The exercises, one file per section
   store/                 Browser-local scores, answers and practice, and safe storage access
   styles.css, styles/    Design tokens (styles/base.css) and one stylesheet per screen

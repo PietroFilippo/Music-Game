@@ -3,8 +3,8 @@ import { clampTempo } from '../practice/progress';
 import { PROGRESS_CHANGED, readStored, writeStored } from './storage';
 
 // What was practiced: for each exercise, the tempo each of its parts goes on
-// from, its best clean tempo and its last tries; and the free-play sessions
-// with their notes. It is the player who says whether a try was clean.
+// from, its best clean tempo and its last tries; the timed sessions and the
+// free play, with their notes. It is the player who says whether a try was clean.
 
 const KEY = 'musicgame.practice';
 /** The storage key, so other tabs' changes can be noticed. */
@@ -23,6 +23,8 @@ export interface PracticeRun {
   seconds: number;
   /** Chord changes in a counted exercise. */
   count?: number;
+  /** The measure it stayed on, from 1, when it was not the whole part. */
+  measure?: number;
 }
 export interface PartRecord {
   /** Where to go on from. */
@@ -32,7 +34,21 @@ export interface PartRecord {
 }
 export interface ExerciseRecord { parts: Record<string, PartRecord>; runs: PracticeRun[] }
 export interface FreePlay { at: string; seconds: number; note: string }
-export interface PracticeLog { exercises: Partial<Record<PracticeId, ExerciseRecord>>; freePlay: FreePlay[] }
+/** A timed session, known by when it ended. */
+export interface PracticeSession {
+  at: string;
+  /** When it began: a try between the two belongs to it. */
+  from: string;
+  /** Time practiced, without the pauses. */
+  seconds: number;
+  /** The length it was planned for. */
+  minutes: number;
+  /** What was practiced, in order. */
+  exercises: PracticeId[];
+  /** For the next time. */
+  note: string;
+}
+export interface PracticeLog { exercises: Partial<Record<PracticeId, ExerciseRecord>>; freePlay: FreePlay[]; sessions: PracticeSession[] }
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const isAmount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -51,6 +67,7 @@ function parseRun(value: unknown): PracticeRun[] {
     at: dateOf(value.at), part: value.part, tempo: value.tempo, seconds: value.seconds,
     clean: typeof value.clean === 'boolean' ? value.clean : null,
     ...(isAmount(value.count) && { count: value.count }),
+    ...(isAmount(value.measure) && { measure: value.measure }),
   }];
 }
 
@@ -65,7 +82,7 @@ function parseParts(value: unknown): Record<string, PartRecord> {
 
 /** The well-formed part of saved or imported data: it may be edited, damaged, or from another version. */
 export function parsePractice(saved: unknown): PracticeLog {
-  const log: PracticeLog = { exercises: {}, freePlay: [] };
+  const log: PracticeLog = { exercises: {}, freePlay: [], sessions: [] };
   if (!isObject(saved)) return log;
   if (isObject(saved.exercises)) {
     for (const [id, record] of Object.entries(saved.exercises)) {
@@ -78,10 +95,19 @@ export function parsePractice(saved: unknown): PracticeLog {
       isObject(entry) && isDate(entry.at) && isAmount(entry.seconds) && typeof entry.note === 'string'
         ? [{ at: dateOf(entry.at), seconds: entry.seconds, note: entry.note.slice(0, MAX_NOTE) }] : [])));
   }
+  if (Array.isArray(saved.sessions)) {
+    log.sessions = inOrder(saved.sessions.flatMap((entry): PracticeSession[] => (
+      isObject(entry) && isDate(entry.at) && isDate(entry.from) && isAmount(entry.seconds) && isAmount(entry.minutes) && Array.isArray(entry.exercises)
+        ? [{
+          at: dateOf(entry.at), from: dateOf(entry.from), seconds: entry.seconds, minutes: entry.minutes,
+          exercises: entry.exercises.filter((id): id is PracticeId => typeof id === 'string' && isPracticeId(id)),
+          note: typeof entry.note === 'string' ? entry.note.slice(0, MAX_NOTE) : '',
+        }] : [])));
+  }
   return log;
 }
 
-const NOTHING: PracticeLog = { exercises: {}, freePlay: [] };
+const NOTHING: PracticeLog = { exercises: {}, freePlay: [], sessions: [] };
 // The checked log by the saved value it came from: the same object as long as nothing was saved since.
 const checked = new WeakMap<object, PracticeLog>();
 
@@ -149,7 +175,26 @@ export function removeFreePlay(at: string): boolean {
   const log = allPractice();
   return save({ ...log, freePlay: log.freePlay.filter(entry => entry.at !== at) });
 }
-/** Forgets every try and tempo; the free-play sessions stay. */
+/** Adds a session, or replaces it when its note changes. */
+export function keepSession(entry: PracticeSession): boolean {
+  const log = allPractice();
+  return save({ ...log, sessions: inOrder([...log.sessions, { ...entry, note: entry.note.slice(0, MAX_NOTE) }]) });
+}
+export function removeSession(at: string): boolean {
+  const log = allPractice();
+  return save({ ...log, sessions: log.sessions.filter(entry => entry.at !== at) });
+}
+
+/** Seconds practiced since a moment: the sessions, the free play, and the tries outside a session. */
+export function practicedSince(since: Date, log = allPractice()): number {
+  const from = since.toISOString();
+  const sum = (entries: readonly { at: string; seconds: number }[]) => entries.reduce((total, { at, seconds }) => total + (at >= from ? seconds : 0), 0);
+  const alone = Object.values(log.exercises).flatMap(record => record.runs)
+    .filter(run => !log.sessions.some(session => run.at >= session.from && run.at <= session.at));
+  return sum(log.sessions) + sum(log.freePlay) + sum(alone);
+}
+
+/** Forgets every try and tempo; the sessions and the free play stay. */
 export const resetExercises = (): boolean => save({ ...allPractice(), exercises: {} });
 
 const settled = (run: PracticeRun) => run.clean !== null || run.count !== undefined;
@@ -163,7 +208,7 @@ function isLater(theirs: PracticeRun[], mine: PracticeRun[], part: string): bool
 }
 
 /**
- * Adds an imported log to this one: tries and sessions are joined by date, the
+ * Adds an imported log to this one: tries, sessions and free play are joined by date, the
  * best result keeps the higher value, and a part goes on from the tempo of
  * whoever practiced it last. `changes` counts what the import adds or updates.
  */
@@ -188,6 +233,7 @@ export function mergePractice(current: PracticeLog, incoming: PracticeLog): { me
     exercises[id] = { parts, runs };
   }
   const freePlay = inOrder([...incoming.freePlay, ...current.freePlay]);
-  changes += freePlay.length - current.freePlay.length;
-  return { merged: { exercises, freePlay }, changes };
+  const sessions = inOrder([...incoming.sessions, ...current.sessions]);
+  changes += freePlay.length - current.freePlay.length + sessions.length - current.sessions.length;
+  return { merged: { exercises, freePlay, sessions }, changes };
 }

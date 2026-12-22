@@ -3,6 +3,7 @@
 .practice-main { gap: var(--s4); }
 /* The list is a grid of cards across the window, like Home; the rest keeps to the middle. */
 .practice-views { width: 100%; max-width: 560px; align-self: center; }
+.practice-views button { padding-inline: 4px; font-size: clamp(13px, 3.6vw, 15px); white-space: nowrap; }
 .practice-text, .practice-purpose, .practice-pattern-head p, .practice-past-note { -webkit-user-select: text; user-select: text; }
 
 /* Labels: technique, level, time, styles */
@@ -200,9 +201,48 @@
 .practice-past li > div { min-width: 0; }
 .practice-past-note { margin-top: 2px; line-height: 1.5; color: var(--fg-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* A timed session: what it holds before it starts */
+.practice-session .practice-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.practice-last-note { padding: 10px 14px; border-left: 3px solid var(--accent); border-radius: 4px 10px 10px 4px; background: var(--bg-sunken); }
+.practice-plan { margin: 0; padding: 0; list-style: none; }
+.practice-plan li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: var(--s2); padding: 12px 0; border-top: 1px solid var(--line); }
+.practice-plan-time { align-self: start; font-size: 14px; font-weight: 600; color: var(--accent); line-height: 20px; }
+.practice-plan-what { display: flex; flex-direction: column; gap: 3px; line-height: 1.3; }
+.practice-before-this { display: flex; flex-direction: column; gap: var(--s4); }
+
+/* The session under way: its clock stays in view, over the exercise */
+.practice-timed-bar {
+  position: sticky; top: var(--topbar-h, 56px); z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px var(--s3);
+  padding: 8px var(--gutter) 10px; background: var(--bg); border-bottom: 1px solid var(--line-strong);
+}
+.practice-timed-what { min-width: 0; line-height: 1.35; }
+.practice-timed-next { overflow: hidden; font-size: 14px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.practice-timed-clock { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.practice-timed-clock .readout { font-size: var(--t3); font-weight: 700; line-height: 1.1; }
+.practice-timed-clock .label:empty { display: none; }
+.practice-timed-buttons { grid-column: 1 / -1; display: flex; gap: 10px; }
+.practice-timed-buttons .btn { flex: 1; white-space: nowrap; }
+.practice-timed-blocks { grid-column: 1 / -1; display: flex; gap: 4px; }
+.practice-timed-blocks span { flex: 1 1 0; height: 5px; border-radius: 3px; background: var(--line-strong); }
+.practice-timed-blocks .done { background: var(--accent-strong); }
+.practice-timed-blocks .now { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.practice-block-title { font-family: var(--font-display); font-size: var(--t2); font-weight: 700; line-height: 1.25; outline: none; }
+.practice-waits { opacity: 0.45; }
+.practice-timed .pattern-line { scroll-margin-top: calc(var(--topbar-h, 56px) + 132px); }
+.practice-music { display: flex; flex-direction: column; gap: var(--s3); line-height: 1.55; -webkit-user-select: text; user-select: text; }
+.card.practice-music h3 { margin: 0 0 4px; }
+.practice-over { width: 100%; max-width: 640px; align-self: center; }
+.practice-over h2 { outline: none; }
+.practice-over-list { margin: 0; padding: 0; list-style: none; }
+.practice-over-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--s3); padding: 10px 0; border-top: 1px solid var(--line); }
+.practice-over-list span { color: var(--fg-2); }
+
 @media (min-width: 640px) {
   .pattern { --pattern-scale: 1.1; }
-  .practice-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .practice-filters, .practice-session .practice-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .practice-timed-bar { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .practice-timed-buttons { grid-column: auto; }
+  .practice-timed .pattern-line { scroll-margin-top: calc(var(--topbar-h, 56px) + 84px); }
   .practice-choice:first-child { grid-column: auto; }
   .practice-ask { flex-direction: row; align-items: center; justify-content: space-between; }
   .practice-ask .actions .btn, .practice-number { flex: none; }

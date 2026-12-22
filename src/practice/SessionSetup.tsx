@@ -1,0 +1,140 @@
+import { useState } from 'react';
+import { Icon } from '../components/Icon';
+import { useI18n } from '../hooks/useI18n';
+import { allPractice, lastPracticed, removeSession } from '../store/practice';
+import { useProse } from './ExercisePage';
+import type { PracticeId } from './ids';
+import { exerciseOf, LEVELS, SECTION_IDS } from './library';
+import { Past } from './Past';
+import { PLAYED_WITH } from './pick';
+import { canSwap, LENGTHS, planSession, swapBlock, type Block } from './plan';
+import { loadPrefs, savePrefs, type SessionPrefs } from './prefs';
+import { closeTimed, loadTimed, minutesLeft, saveTimed, startTimed } from './timed';
+
+const plan = (choices: SessionPrefs) => planSession(choices.length, choices, { last: lastPracticed });
+
+/** Chooses how long to practice and what, and shows the session before it starts. */
+export function SessionSetup({ onStart }: { onStart: () => void }) {
+  const { t } = useI18n();
+  const say = useProse();
+  const [choices, setChoices] = useState(() => loadPrefs().session);
+  const [blocks, setBlocks] = useState(() => plan(choices));
+  // What was offered in each block before the exercise it has now.
+  const [skipped, setSkipped] = useState<Record<number, PracticeId[]>>({});
+  const [paused, setPaused] = useState(loadTimed);
+  const [failed, setFailed] = useState(false);
+  const { sessions } = allPractice();
+  const titleOf = (id: PracticeId) => say(exerciseOf(id).title);
+  const note = sessions.at(-1)?.note;
+
+  const change = (patch: Partial<SessionPrefs>) => {
+    const to = { ...choices, ...patch };
+    setChoices(to);
+    savePrefs({ session: to });
+    setBlocks(plan(to));
+    setSkipped({});
+  };
+  const swap = (index: number) => {
+    const before = [...(skipped[index] ?? []), blocks[index].id!];
+    setSkipped({ ...skipped, [index]: before });
+    setBlocks(swapBlock(blocks, index, choices, before, { last: lastPracticed }));
+  };
+  const start = () => {
+    saveTimed(startTimed(choices.length, blocks));
+    onStart();
+  };
+  const end = () => {
+    setFailed(!closeTimed(paused!));
+    setPaused(null);
+    // The exercises just practiced give way to others.
+    setBlocks(plan(choices));
+  };
+
+  return (
+    <div className="practice-free">
+      {paused ? (
+        <section className="card hero practice-session" aria-labelledby="practice-paused">
+          <div>
+            <h2 id="practice-paused">{t('practice.session.paused')}</h2>
+            <p>{t('practice.session.pausedLeft', { block: t(`practice.block.${paused.blocks[paused.index].kind}`), n: minutesLeft(paused) })}</p>
+          </div>
+          <div className="practice-buttons">
+            <button type="button" className="btn btn-primary" onClick={onStart}><Icon name="play" size={18} /> {t('practice.free.resume')}</button>
+            <button type="button" className="btn btn-secondary" onClick={end}>{t('practice.session.end')}</button>
+          </div>
+        </section>
+      ) : (
+        <section className="card practice-session" aria-label={t('practice.view.session')}>
+          <p className="practice-free-intro">{t('practice.session.intro')}</p>
+          {note && (
+            <div className="practice-last-note">
+              <p className="label">{t('practice.session.lastNote')}</p>
+              <p className="practice-past-note">{note}</p>
+            </div>
+          )}
+          <div className="setting">
+            <div className="setting-label" aria-hidden="true">{t('practice.session.length')}</div>
+            <div className="segmented" role="group" aria-label={t('practice.session.length')}>
+              {LENGTHS.map(n => (
+                <button key={n} type="button" aria-pressed={n === choices.length} onClick={() => change({ length: n })}>{t('practice.minutes', { n })}</button>
+              ))}
+            </div>
+          </div>
+          <div className="practice-filters">
+            <Choice label={t('practice.session.focus')} value={choices.section ?? ''}
+              options={[['', t('practice.session.anySkill')], ...SECTION_IDS.map(id => [id, t(`practice.section.${id}`)] as const)]}
+              onChange={v => change({ section: SECTION_IDS.find(id => id === v) ?? null })} />
+            <Choice label={t('practice.filter.level')} value={choices.level} options={LEVELS.map(l => [l, t(`practice.level.${l}`)] as const)}
+              onChange={v => change({ level: LEVELS.find(l => l === v)! })} />
+            <Choice label={t('practice.filter.hands')} value={choices.hands ?? ''}
+              options={[['', t('practice.filter.any')], ...PLAYED_WITH.map(h => [h, t(`practice.with.${h}`)] as const)]}
+              onChange={v => change({ hands: PLAYED_WITH.find(h => h === v) ?? null })} />
+          </div>
+          <ol className="practice-plan" aria-label={t('practice.session.plan')}>
+            {blocks.map((block, i) => (
+              <PlanRow key={i} block={block} title={block.id ? titleOf(block.id) : t('practice.block.music')}
+                about={block.id ? say(exerciseOf(block.id).purpose) : t('practice.music.about')} onSwap={canSwap(blocks, i, choices) ? () => swap(i) : undefined} />
+            ))}
+          </ol>
+          <button type="button" className="btn btn-primary btn-block" onClick={start}><Icon name="play" size={18} /> {t('practice.session.start')}</button>
+        </section>
+      )}
+      <div className="practice-before-this">
+        <p role="status" className="practice-said">{failed && t('practice.saveFailed')}</p>
+        <Past entries={sessions.map(s => ({ ...s, about: s.exercises.map(titleOf).join(' · ') }))} onRemove={removeSession} />
+      </div>
+    </div>
+  );
+}
+
+function PlanRow({ block, title, about, onSwap }: { block: Block; title: string; about: string; onSwap?: () => void }) {
+  const { t } = useI18n();
+  return (
+    <li>
+      <span className="practice-plan-time readout">{t('practice.minutes', { n: block.minutes })}</span>
+      <span className="practice-plan-what">
+        {block.id && <span className="label">{t(`practice.block.${block.kind}`)}</span>}
+        <b>{title}</b>
+        <span className="practice-row-purpose">{about}</span>
+      </span>
+      {onSwap && (
+        <button type="button" className="ibtn" aria-label={t('practice.session.swap', { name: title })} title={t('practice.session.swapHint')} onClick={onSwap}>
+          <Icon name="dice" size={18} />
+        </button>
+      )}
+    </li>
+  );
+}
+
+function Choice({ label, value, options, onChange }: {
+  label: string; value: string; options: readonly (readonly [value: string, text: string])[]; onChange: (value: string) => void;
+}) {
+  return (
+    <label className="practice-choice">
+      <span className="label">{label}</span>
+      <select value={value} onChange={e => onChange(e.target.value)}>
+        {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+      </select>
+    </label>
+  );
+}
