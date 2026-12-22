@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { playNotes, playTimed, type StopPlayback } from '../audio/sound';
 import { useI18n } from '../hooks/useI18n';
 import { timingInSeconds, type RhythmTiming } from '../music/timing';
+import { Icon } from './Icon';
 
 interface Props {
   /** Sounding pitches (MIDI numbers), in order. */
@@ -38,7 +39,7 @@ export function HearButton({ notes = [], spacing = 0.6, rhythm, label, keepPlayi
   };
   const button = (
     <button type="button" className="hear-button" onClick={play} aria-describedby={description ? describedBy : undefined}>
-      <span aria-hidden="true">▶</span> {label ?? t('lesson.listen')}
+      <Icon name="sound" size={18} /> {label ?? t('lesson.listen')}
     </button>
   );
   if (!description) return button;

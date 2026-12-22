@@ -1,6 +1,7 @@
 /* The practice section: the list of exercises, an exercise's page with its
    pattern, the metronome and free play (docs/design/PRACTICE.md). */
 .practice-main { gap: var(--s4); }
+/* The list is a grid of cards across the window, like Home; the rest keeps to the middle. */
 .practice-views { width: 100%; max-width: 560px; align-self: center; }
 .practice-text, .practice-purpose, .practice-pattern-head p, .practice-past-note { -webkit-user-select: text; user-select: text; }
 
@@ -208,6 +209,7 @@
 }
 @media (min-width: 1000px) {
   .practice-main { max-width: 1480px; padding-bottom: var(--s5); }
+  .practice .practice-main:has(> .practice-sections) { max-width: none; }
   .pattern { --pattern-scale: 1.2; --pattern-scale-max: 1.5; }
   .pattern-line { scroll-margin-bottom: 104px; }
   .practice-pick { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s5); padding: 18px 22px; }

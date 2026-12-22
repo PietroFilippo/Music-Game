@@ -25,7 +25,7 @@ function open(id: 'armaduras' | 'acidentes-compasso', language: 'pt' | 'en', not
     drawings: () => screen.getAllByRole('img').map(e => e.getAttribute('aria-label')!),
     // The lines only: the neck is an image too, an SVG with its own labels.
     names: () => screen.getAllByRole('img').filter(e => e.tagName === 'DIV').map(e => e.textContent).filter(Boolean),
-    listens: () => screen.getAllByRole('button').filter(b => b.className === 'hear-button').map(b => b.textContent!.replace('▶', '').trim()),
+    listens: () => screen.getAllByRole('button').filter(b => b.className === 'hear-button').map(b => b.textContent!.trim()),
   };
 }
 

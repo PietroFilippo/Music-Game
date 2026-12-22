@@ -17,7 +17,7 @@ function open(language: 'pt' | 'en') {
   const copy = () => document.querySelector('main .lesson-text')!;
   const written = () => [...copy().querySelectorAll('[aria-hidden="true"]')].map(e => e.textContent);
   const spoken = () => [...copy().querySelectorAll('.visually-hidden')].map(e => e.textContent);
-  const listens = () => screen.getAllByRole('button', { name: /^(Listen|Ouvir)/ }).map(b => b.textContent!.replace('▶', '').trim());
+  const listens = () => screen.getAllByRole('button', { name: /^(Listen|Ouvir)/ }).map(b => b.textContent!.trim());
   return { next, copy, written, spoken, listens };
 }
 

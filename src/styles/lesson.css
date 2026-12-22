@@ -1,6 +1,6 @@
 /* Lessons (REDESIGN.md 7.2). LessonShell renders one of two layouts: from the
    two-pane width (1000 px, TWO_PANE) a step list and the text on the left and a
-   visual panel on the right; below it one centered column with a segment strip
+   visual panel on the right; below it one column with a segment strip
    and a sticky Previous/Next bar. */
 .lesson-heading { font-size: var(--t3); letter-spacing: -0.3px; line-height: 1.25; }
 .lesson-copy { max-width: 62ch; margin: 0 auto; font-size: var(--t0); line-height: 1.65; color: var(--fg-2); }
@@ -30,6 +30,9 @@
   flex: 1; display: flex; flex-direction: column; gap: var(--s3);
   width: 100%; max-width: 880px; margin: 0 auto; padding: 0 var(--gutter) var(--s4); text-align: center;
 }
+/* The text reads from the left, like every other text in the app; the visuals under it are centered. */
+.lesson-body > .label, .lesson-body > .lesson-heading, .lesson-body > .lesson-text { width: 100%; max-width: 640px; margin: 0 auto; text-align: left; }
+.lesson-body > .lesson-text > .lesson-copy { max-width: none; }
 .lesson-body > .lesson-visual { margin-top: var(--s2); }
 .bottombar {
   position: sticky; bottom: 0; z-index: 2; display: flex; gap: 10px; margin-top: auto;
@@ -100,7 +103,7 @@
 .rhythm-reference figure { margin: 0; width: 140px; }
 .rhythm-reference figcaption { font-size: 14px; line-height: 1.5; }
 .note-sequence { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; font-size: 23px; font-weight: 600; color: var(--accent); }
-.hear-button { min-height: var(--tap-sm); padding: 8px 16px; border-radius: 999px; border: 1px solid var(--outline); background: var(--surface); color: var(--fg); font-size: 15px; }
+.hear-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--tap-sm); padding: 8px 16px; border-radius: 999px; border: 1px solid var(--outline); background: var(--surface); color: var(--fg); font-size: 15px; }
 .hear-button:hover { border-color: var(--accent); }
 .lesson-panel .hear-button { background: var(--elevated); }
 .interval-table { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; width: 100%; max-width: 640px; }

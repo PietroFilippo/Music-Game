@@ -49,7 +49,7 @@
 .tuner-string-play { display: none; }
 
 @media (min-width: 1000px) {
-  .tuner-main { max-width: 1200px; margin: 0; }
+  .tuner-main { max-width: 1200px; }
   .tuner { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--s5); align-items: start; max-width: none; text-align: left; }
   .tuner-left { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .tuner-intro { font-size: var(--t0); }

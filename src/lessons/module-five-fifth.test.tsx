@@ -31,7 +31,7 @@ function open(language: 'pt' | 'en', notation: 'letter' | 'solfege' = 'letter') 
     }
   };
   const copy = () => document.querySelector('main .lesson-text')!.textContent!;
-  const listens = () => screen.getAllByRole('button', { name: /^(Listen|Ouvir)/ }).map(b => b.textContent!.replace('▶', '').trim());
+  const listens = () => screen.getAllByRole('button', { name: /^(Listen|Ouvir)/ }).map(b => b.textContent!.trim());
   return { next, copy, listens };
 }
 
