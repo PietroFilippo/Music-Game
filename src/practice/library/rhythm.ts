@@ -20,7 +20,7 @@ export const RHYTHM: Exercise[] = [
     },
     how: [
       { pt: 'O clique não muda. Só muda quantas notas cabem nele: o número em cima de cada um.', en: 'The click never changes. Only the number of notes inside it does: the number above each one.' },
-      { pt: 'Diga em voz alta: “um”, “um-e”, “um-tri-pla”, “um-e-e-a”.', en: 'Say it aloud: “one”, “one-and”, “one-trip-let”, “one-e-and-a”.' },
+      { pt: 'Diga em voz alta: “um”, “um-e”, “um-tri-pla”, “um-i-e-a”.', en: 'Say it aloud: “one”, “one-and”, “one-trip-let”, “one-e-and-a”.' },
       { pt: 'Bata o pé em cada clique.', en: 'Tap your foot on every click.' },
     ],
     parts: [
@@ -33,13 +33,13 @@ export const RHYTHM: Exercise[] = [
       },
       {
         id: 'two-three', name: { pt: 'De duas para três', en: 'From two to three' }, tempo: { start: 50, goal: 80 }, notes: 'C D E', groups: true,
-        note: { pt: 'A troca mais difícil. As tercinas são iguais: nada de duas rápidas e uma longa.', en: 'The hardest change. The three are equal: not two quick ones and a long one.' },
+        note: { pt: 'A troca mais difícil. As três notas da tercina são iguais: nada de duas rápidas e uma longa.', en: 'The hardest change. The three are equal: not two quick ones and a long one.' },
         bars: [bar('8*4 8t*6', '3/5 3/7 2/5 3/7 3/5 3/7 2/5 3/5 3/7 2/5', { fingers: '1 3 1 3 1 3 1 1 3 1', strokes: 'D U' })],
       },
     ],
     done: {
-      pt: 'Duas voltas inteiras a 72 sem tropeçar no compasso de três.',
-      en: 'Twice all the way around at 72 without stumbling on the measure of three.',
+      pt: 'Duas voltas inteiras a 80 sem tropeçar no compasso de três.',
+      en: 'Twice all the way around at 80 without stumbling on the measure of three.',
     },
     faults: [
       { fault: { pt: 'A tercina sai desigual.', en: 'The triplet is uneven.' }, fix: { pt: 'Largue a guitarra e bata palmas primeiro.', en: 'Put the guitar down and clap it first.' } },
@@ -79,8 +79,8 @@ export const RHYTHM: Exercise[] = [
       },
     ],
     done: {
-      pt: 'As três versões a 70, trocando de uma para outra sem parar.',
-      en: 'All three versions at 70, moving from one to the next without stopping.',
+      pt: 'As três versões a 80, trocando de uma para outra sem parar.',
+      en: 'All three versions at 80, moving from one to the next without stopping.',
     },
     faults: [
       { fault: { pt: 'Todos os grupos ficam com o mesmo ritmo.', en: 'Every group ends up with the same rhythm.' }, fix: { pt: 'Volte para uma nota só e acentue a que cai no clique.', en: 'Go back to one note, and accent the one that lands on the click.' } },
@@ -99,15 +99,15 @@ export const RHYTHM: Exercise[] = [
     how: [
       { pt: 'A frase é a mesma; o clique vai sumindo: em todos os tempos, só no 2 e no 4, só no 1.', en: 'The phrase stays the same while the click disappears: on every beat, on 2 and 4, on 1 only.' },
       { pt: 'A contagem de entrada sempre marca os quatro tempos.', en: 'The count-in always gives you all four beats.' },
-      { pt: 'Mais devagar é mais difícil: depois tente a 60.', en: 'Slower is harder: try it at 60 afterward.' },
+      { pt: 'Quanto mais devagar, mais difícil: há mais silêncio entre um clique e outro.', en: 'The slower it goes, the harder it is: there is more silence between the clicks.' },
     ],
     parts: [
       { id: 'every', name: { pt: 'Em todos os tempos', en: 'On every beat' }, tempo: { start: 80, goal: 100 }, notes: 'A C D', bars: PULSE },
       {
-        id: 'two-four', name: { pt: 'No 2 e no 4', en: 'On 2 and 4' }, tempo: { start: 80, goal: 100 }, notes: 'A C D', clicks: 'two-four', bars: PULSE,
+        id: 'two-four', name: { pt: 'No 2 e no 4', en: 'On 2 and 4' }, tempo: { start: 70, goal: 90 }, notes: 'A C D', clicks: 'two-four', bars: PULSE,
         note: { pt: 'O clique vira a caixa da bateria.', en: 'The click becomes the snare drum.' },
       },
-      { id: 'one', name: { pt: 'Só no 1', en: 'On 1 only' }, tempo: { start: 80, goal: 100 }, notes: 'A C D', clicks: 'one', bars: PULSE },
+      { id: 'one', name: { pt: 'Só no 1', en: 'On 1 only' }, tempo: { start: 60, goal: 80 }, notes: 'A C D', clicks: 'one', bars: PULSE },
     ],
     done: {
       pt: 'Com o clique só no 1, ele cai junto com a sua nota oito vezes seguidas.',
@@ -126,6 +126,7 @@ export const RHYTHM: Exercise[] = [
       pt: 'Manter o ritmo com um braço que desce e sobe o tempo todo, mesmo sem tocar.',
       en: 'Keep the rhythm with an arm that goes down and up all the time, even when it misses the strings.',
     },
+    before: ['change-on-click'],
     how: [
       { pt: 'Para baixo nos números, para cima entre eles. O braço nunca para.', en: 'Down on the numbers, up between them. The arm never stops.' },
       { pt: 'No tempo 3, o braço desce sem tocar nas cordas: o acorde continua soando.', en: 'On beat 3 the arm goes down without touching the strings: the chord keeps ringing.' },
@@ -134,6 +135,7 @@ export const RHYTHM: Exercise[] = [
     parts: [
       {
         id: 'muted', name: { pt: 'Cordas abafadas', en: 'Muted strings' }, tempo: { start: 60, goal: 100 },
+        note: { pt: 'Deite os dedos da mão do braço sobre as seis cordas, sem apertar.', en: 'Lay the fretting fingers across all six strings without pressing.' },
         bars: [bar('8*8', '[mmmmmm]*8', { strokes: 'D U' })],
       },
       {
@@ -142,6 +144,7 @@ export const RHYTHM: Exercise[] = [
       },
       {
         id: 'song', name: { pt: 'Na música: quatro acordes', en: 'In music: four chords' }, tempo: { start: 60, goal: 96 }, grips: [G, D, Em, C],
+        note: { pt: 'No último toque para cima, os dedos já podem estar saindo: algumas cordas soltas ali são normais.', en: 'On the last upstroke your fingers may already be leaving: a few open strings there are normal.' },
         bars: [G, D, Em, C].map(c => strum(c.chart, c.name)),
       },
     ],
@@ -157,7 +160,7 @@ export const RHYTHM: Exercise[] = [
   },
   {
     id: 'sixteenth-hits', technique: 'sixteenths', level: 'medium', styles: ['funk', 'rock'], minutes: 5, hands: 'pick',
-    title: { pt: 'Semicolcheias de funk', en: 'Sixteenth-note funk hand' },
+    title: { pt: 'Semicolcheias de funk', en: 'Funk sixteenths' },
     purpose: {
       pt: 'Manter semicolcheias constantes e colocar o acorde onde você quiser.',
       en: 'Keep steady sixteenths going, and place the chord wherever you want.',
@@ -183,11 +186,12 @@ export const RHYTHM: Exercise[] = [
       },
       {
         id: 'groove', name: { pt: 'Na música', en: 'In music' }, tempo: { start: 56, goal: 84 }, notes: 'A C D E F#',
+        note: { pt: 'Am e D7(9) têm as mesmas três notas agudas: deite o dedo 3 nelas e só acrescente o 2 e o 1.', en: 'Am and D9 share the same three high notes: lay finger 3 across them, and just add fingers 2 and 1.' },
         bars: [
           bar('16*16', '[xxx555] [xxxmmm]*4 [xxx555] [xxxmmm] [xxx555] [xxxmmm]*2 [xxx555] [xxxmmm]*4 [xxx555]', { strokes: 'D U', chords: 'Am' }),
           bar('16*16', '[x54555] [xmmmmm]*4 [x54555] [xmmmmm] [x54555] [xmmmmm]*2 [x54555] [xmmmmm]*4 [x54555]', { strokes: 'D U', chords: 'D9' }),
         ],
-        grips: [{ name: 'Am', chart: 'xxx555', fingers: 'xxx111' }, { name: 'D9', chart: 'x54555', fingers: 'x21333' }],
+        grips: [{ name: 'Am', chart: 'xxx555', fingers: 'xxx333' }, { name: 'D9', chart: 'x54555', fingers: 'x21333' }],
       },
     ],
     done: {
@@ -198,7 +202,7 @@ export const RHYTHM: Exercise[] = [
       { fault: { pt: 'O acorde soa demais.', en: 'The chord rings too long.' }, fix: { pt: 'Aperte e solte no mesmo gesto. A corda abafada seguinte faz o resto.', en: 'Press and release in one gesture. The next muted stroke does the rest.' } },
       { fault: { pt: 'Um harmônico soa na casa 5.', en: 'A harmonic rings at fret 5.' }, fix: { pt: 'Encoste dois dedos ao abafar, ou suba tudo uma casa.', en: 'Touch with two fingers when muting, or move everything up a fret.' } },
     ],
-    music: { pt: 'Dois compassos de Am, dois de D9, com uma bateria. Um acorde por clique já basta.', en: 'Two measures of Am, two of D9, over drums. One hit per click is already enough.' },
+    music: { pt: 'Dois compassos de Am, dois de D7(9), com uma bateria. Um acorde por clique já basta.', en: 'Two measures of Am, two of D9, over drums. One hit per click is already enough.' },
   },
   {
     id: 'swing', technique: 'swing', level: 'medium', styles: ['jazz', 'blues'], minutes: 4, hands: 'any',
@@ -225,7 +229,7 @@ export const RHYTHM: Exercise[] = [
         id: 'line', name: { pt: 'Uma frase, clique no 2 e no 4', en: 'A line, with the click on 2 and 4' }, tempo: { start: 80, goal: 120 }, notes: 'C D E F G A B', clicks: 'two-four',
         bars: [
           bar('qt 8t qt 8t qt 8t qt 8t', '3/5 3/7 2/5 2/6 2/8 2/6 2/5 3/7', { fingers: '1 3 1 2 4 2 1 3', strokes: 'D U' }),
-          bar('qt 8t qt 8t h', '3/5 3/4 4/7 4/5 3/5', { fingers: '1 1 3 1 1', strokes: 'D U' }),
+          bar('qt 8t qt 8t h', '3/5 4/9 4/7 4/5 3/7', { fingers: '1 4 3 1 3', strokes: 'D U' }),
         ],
       },
       {
@@ -235,13 +239,13 @@ export const RHYTHM: Exercise[] = [
       },
     ],
     done: {
-      pt: 'Doze compassos a 110 em que dá vontade de bater o pé.',
-      en: 'Twelve measures at 110 that make you want to tap your foot.',
+      pt: 'Doze compassos a 120 em que dá vontade de bater o pé.',
+      en: 'Twelve measures at 120 that make you want to tap your foot.',
     },
     faults: [
       { fault: { pt: 'Soa saltitante e duro.', en: 'It sounds jerky and stiff.' }, fix: { pt: 'A nota curta está curta demais. Volte às três notas iguais.', en: 'The short note is too short. Go back to the three equal notes.' } },
       { fault: { pt: 'O swing fica exagerado quando acelera.', en: 'The swing is too strong at fast tempos.' }, fix: { pt: 'Acima de 200, toque as duas quase iguais.', en: 'Above 200, play the two almost equal.' } },
     ],
-    music: { pt: 'Grave os acordes de “Acordes de três notas” e toque a frase por cima.', en: 'Record the chords of “Three-note shells” and play the line over them.' },
+    music: { pt: 'Grave os acordes de “Shell voicings” e toque a frase por cima.', en: 'Record the chords of “Three-note shells” and play the line over them.' },
   },
 ];

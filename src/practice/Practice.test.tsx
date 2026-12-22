@@ -106,7 +106,7 @@ describe('an exercise', () => {
     click('Yes, clean');
     expect(screen.getByText('Clean at 60 bpm. Now a little faster: 64.')).toBeDefined();
     expect(practiceRecord('sweep-three')).toMatchObject({ parts: { wait: { tempo: 64, best: 60 } }, runs: [{ clean: true }] });
-    for (const told of ['That is fine. Once more, at the same tempo.', 'Slower now: 58 bpm. Slow and clean gets there sooner.']) {
+    for (const told of ['That is fine. Once more, at the same tempo.', 'Slower now: 58 bpm. What counts is getting it clean.']) {
       click('Play along');
       finish();
       click('Not yet');

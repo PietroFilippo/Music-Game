@@ -6,7 +6,7 @@ const G: Grip = { name: 'G', chart: '320003', fingers: '21---3' };
 const C: Grip = { name: 'C', chart: 'x32010', fingers: 'x32-1-' };
 const D: Grip = { name: 'D', chart: 'xx0232', fingers: 'xx-132' };
 const A: Grip = { name: 'A', chart: 'x02220', fingers: 'x-123-' };
-const Em: Grip = { name: 'Em', chart: '022000', fingers: '-23---' };
+const Em: Grip = { name: 'Em', chart: '022000', fingers: '-12---' };
 const Am: Grip = { name: 'Am', chart: 'x02210', fingers: 'x-231-' };
 export const OPEN = { G, C, D, A, Em, Am };
 
@@ -14,7 +14,7 @@ const change = (from: Grip, to: Grip) => [bar('h h', `[${from.chart}] [${to.char
 
 export const CHORDS: Exercise[] = [
   {
-    id: 'two-chords', technique: 'open-chords', level: 'easy', styles: ['rock', 'folk', 'country'], minutes: 3, hands: 'any',
+    id: 'two-chords', technique: 'open-chords', level: 'easy', styles: ['rock', 'folk', 'country'], minutes: 5, hands: 'any',
     title: { pt: 'Dois acordes, um minuto', en: 'Two chords, one minute' },
     purpose: {
       pt: 'Deixar a troca entre dois acordes rápida e automática.',
@@ -33,6 +33,7 @@ export const CHORDS: Exercise[] = [
       },
       {
         id: 'em-g', name: { pt: 'Em e G', en: 'Em and G' }, tempo: { start: 60, goal: 120 }, grips: [Em, G], bars: change(Em, G),
+        note: { pt: 'O dedo 1 fica na corda 5.', en: 'Finger 1 stays on string 5.' },
       },
       {
         id: 'g-d', name: { pt: 'G e D', en: 'G and D' }, tempo: { start: 60, goal: 120 }, grips: [G, D], bars: change(G, D),
@@ -40,6 +41,14 @@ export const CHORDS: Exercise[] = [
       },
       {
         id: 'd-a', name: { pt: 'D e A', en: 'D and A' }, tempo: { start: 60, goal: 120 }, grips: [D, A], bars: change(D, A),
+        note: { pt: 'O dedo 3 não sai da corda 2: desliza da casa 3 para a 2.', en: 'Finger 3 stays on string 2, sliding from fret 3 to 2.' },
+      },
+      {
+        id: 'c-g', name: { pt: 'C e G', en: 'C and G' }, tempo: { start: 60, goal: 120 }, grips: [C, G], bars: change(C, G),
+      },
+      {
+        id: 'em-c', name: { pt: 'Em e C', en: 'Em and C' }, tempo: { start: 60, goal: 120 }, grips: [Em, C], bars: change(Em, C),
+        note: { pt: 'O dedo 2 fica na corda 4.', en: 'Finger 2 stays on string 4.' },
       },
     ],
     done: {
@@ -79,8 +88,8 @@ export const CHORDS: Exercise[] = [
       },
     ],
     done: {
-      pt: 'Quatro voltas a 80 sem atrasar nenhum tempo 1.',
-      en: 'Four times around at 80 without a late beat 1.',
+      pt: 'Quatro voltas a 90 sem atrasar nenhum tempo 1.',
+      en: 'Four times around at 90 without a late beat 1.',
     },
     faults: [
       { fault: { pt: 'A mão do ritmo espera o acorde.', en: 'The strumming hand waits for the chord.' }, fix: { pt: 'Deixe-a seguir, mesmo sobre cordas soltas. O tempo vale mais que o acorde.', en: 'Let it go on, even over open strings. The beat matters more than the chord.' } },
@@ -113,7 +122,7 @@ export const CHORDS: Exercise[] = [
         ],
       },
       {
-        id: 'eighths', name: { pt: 'Em colcheias', en: 'In eighths' }, tempo: { start: 70, goal: 120 }, notes: 'A B D E',
+        id: 'eighths', name: { pt: 'Em colcheias', en: 'In eighths' }, tempo: { start: 70, goal: 100 }, notes: 'A B D E',
         bars: [
           bar('8*8', '[577xxx]*4 [x577xx]*4', { strokes: 'D', chords: 'A5 -*3 D5' }),
           bar('8*8', '[x799xx]*4 [577xxx]*4', { strokes: 'D', chords: 'E5 -*3 A5' }),
@@ -125,6 +134,10 @@ export const CHORDS: Exercise[] = [
         bars: [
           bar('q 8 8 8r 8 q', '[577xxx]*3 [8.10.10.x.x.x] [x577xx]', { strokes: 'D', chords: 'A5 -*3 C5 D5' }),
           bar('q 8 8 8r 8 q', '[577xxx]*3 [355xxx] [577xxx]', { strokes: 'D', chords: 'A5 -*3 G5 A5' }),
+        ],
+        grips: [
+          { name: 'A5', chart: '577xxx', fingers: '134xxx' }, { name: 'C5', chart: '8.10.10.x.x.x', fingers: '134xxx' },
+          { name: 'D5', chart: 'x577xx', fingers: 'x134xx' }, { name: 'G5', chart: '355xxx', fingers: '134xxx' },
         ],
       },
     ],
@@ -154,6 +167,7 @@ export const CHORDS: Exercise[] = [
     parts: [
       {
         id: 'press', name: { pt: 'Apertar e soltar', en: 'Press and release' }, tempo: { start: 50, goal: 70 }, notes: 'A B C# D E F# G#',
+        note: { pt: 'Em D e E, a ponta do dedo 1 encosta na corda 6 e a parte de baixo dele abafa a 1.', en: 'In D and E, the tip of finger 1 touches string 6 and its underside mutes string 1.' },
         grips: [
           { name: 'A', chart: '577655', fingers: '134211' }, { name: 'D', chart: 'x5777x', fingers: 'x1234x' }, { name: 'E', chart: 'x7999x', fingers: 'x1234x' },
         ],
@@ -206,6 +220,7 @@ export const CHORDS: Exercise[] = [
     parts: [
       {
         id: 'major', name: { pt: 'G em três lugares', en: 'G in three places' }, tempo: { start: 50, goal: 72 }, notes: 'B D G',
+        note: { pt: 'Na ordem: primeira inversão, segunda inversão e posição fundamental, com o {G} no baixo.', en: 'In order: first inversion, second inversion and root position, with {G} in the bass.' },
         bars: [
           bar('h h', '[xxx433] [xxx787]', { strokes: 'D', chords: 'G -' }),
           bar('h h', '[x.x.x.12.12.10] [xxx787]', { strokes: 'D' }),
@@ -227,7 +242,7 @@ export const CHORDS: Exercise[] = [
       },
       {
         id: 'nearest', name: { pt: 'O acorde mais próximo', en: 'The nearest chord' }, tempo: { start: 60, goal: 80 }, notes: 'A B C D E F# G',
-        note: { pt: 'G, C, D e G sem sair das casas 2 a 5. De G para C a corda 1 fica; de D para G, a corda 2.', en: 'G, C, D and G without leaving frets 2 to 5. From G to C string 1 stays; from D to G, string 2.' },
+        note: { pt: 'G, C, D e G sem sair das casas 2 a 5. De G para C, o dedo 1 fica na corda 1; de D para G, a nota da corda 2 é a mesma, mas passa do dedo 3 para o 1.', en: 'G, C, D and G without leaving frets 2 to 5. From G to C finger 1 stays on string 1; from D to G the note on string 2 is the same, but passes from finger 3 to 1.' },
         bars: [
           bar('q*4', '[xxx433]*4', { strokes: 'D', chords: 'G' }), bar('q*4', '[xxx553]*4', { strokes: 'D', chords: 'C' }),
           bar('q*4', '[xxx232]*4', { strokes: 'D', chords: 'D' }), bar('q*4', '[xxx433]*4', { strokes: 'D', chords: 'G' }),
@@ -243,20 +258,20 @@ export const CHORDS: Exercise[] = [
     },
     faults: [
       { fault: { pt: 'Você só reconhece a forma, não o acorde.', en: 'You know the shape but not the chord.' }, fix: { pt: 'Toque a fundamental sozinha antes de cada forma.', en: 'Play the root alone before each shape.' } },
-      { fault: { pt: 'As cordas graves soam junto.', en: 'The low strings sound too.' }, fix: { pt: 'Abafe com a ponta dos dedos do braço e com a palma da outra mão.', en: 'Mute them with the tips of the fretting fingers and the palm of the other hand.' } },
+      { fault: { pt: 'As cordas graves soam junto.', en: 'The low strings sound too.' }, fix: { pt: 'Abafe com a ponta dos dedos da mão do braço e com a palma da outra mão.', en: 'Mute them with the tips of the fretting fingers and the palm of the other hand.' } },
     ],
     music: { pt: 'Troque os acordes abertos de uma música por estas formas pequenas.', en: 'Swap the open chords of a song for these small shapes.' },
   },
   {
     id: 'shells', technique: 'shells', level: 'medium', styles: ['jazz', 'blues', 'funk'], minutes: 5, hands: 'any',
-    title: { pt: 'Acordes de três notas: II–V–I', en: 'Three-note shells: ii–V–I' },
+    title: { pt: 'Shell voicings: II–V–I', en: 'Three-note shells: ii–V–I' },
     purpose: {
       pt: 'Ouvir as terças e as sétimas se moverem de um acorde para o outro.',
       en: 'Hear the thirds and sevenths move from one chord to the next.',
     },
     before: ['sevenths'],
     how: [
-      { pt: 'Cada acorde tem só fundamental, terça e sétima.', en: 'Each chord has only the root, the third and the seventh.' },
+      { pt: 'Shell voicing é a tétrade sem a quinta: só fundamental, terça e sétima.', en: 'A shell is a seventh chord without its fifth: only root, third and seventh.' },
       { pt: 'Ouça as cordas 4 e 3: o {C} desce para {B}, depois o {F} desce para {E}.', en: 'Listen to strings 4 and 3: {C} falls to {B}, then {F} falls to {E}.' },
       { pt: 'Solte a pressão depois de cada toque, para os quatro tempos ficarem curtos e iguais.', en: 'Release the pressure after each strum, so all four beats are short and equal.' },
     ],
@@ -268,12 +283,12 @@ export const CHORDS: Exercise[] = [
           bar('q*4', '[x324xx].*4', { strokes: 'D', chords: 'Cmaj7' }), bar('q*4', '[x324xx].*4', { strokes: 'D', chords: 'Cmaj7' }),
         ],
         grips: [
-          { name: 'Dm7', chart: 'x535xx', fingers: 'x314xx' }, { name: 'G7', chart: '3x34xx', fingers: '1x23xx' }, { name: 'Cmaj7', chart: 'x324xx', fingers: 'x214xx' },
+          { name: 'Dm7', chart: 'x535xx', fingers: 'x213xx' }, { name: 'G7', chart: '3x34xx', fingers: '1x23xx' }, { name: 'Cmaj7', chart: 'x324xx', fingers: 'x214xx' },
         ],
       },
       {
         id: 'teacher', name: { pt: 'Com a quinta', en: 'With the fifth' }, tempo: { start: 56, goal: 80 }, notes: 'A B C D E F G',
-        note: { pt: 'Três formações da folha “Formação dos acordes”, na Consulta.', en: 'Three voicings from the “Seventh-chord voicings” sheet in Reference.' },
+        note: { pt: 'Três formações da folha “Formação dos acordes no braço”, na Consulta.', en: 'Three voicings from the “Seventh-chord voicings” sheet in Reference.' },
         bars: [
           bar('h h', '[x5756x]*2', { strokes: 'D', chords: 'Dm7' }), bar('h h', '[3x343x]*2', { strokes: 'D', chords: 'G7' }),
           bar('h h', '[x3545x]*2', { strokes: 'D', chords: 'Cmaj7' }), bar('w', '[x3545x]', { strokes: 'D' }),
@@ -283,7 +298,7 @@ export const CHORDS: Exercise[] = [
         ],
       },
       {
-        id: 'ninths', name: { pt: 'Um dedo a mais: nonas', en: 'One finger more: ninths' }, tempo: { start: 56, goal: 84 }, notes: 'B C D E F G',
+        id: 'ninths', name: { pt: 'Mais um dedo: nonas e décima terceira', en: 'One more finger: ninths and a thirteenth' }, tempo: { start: 56, goal: 84 }, notes: 'B C D E F G',
         note: { pt: 'O acorde de três notas mais uma na corda 2.', en: 'The three-note chord plus one note on string 2.' },
         bars: [
           bar('q*4', '[x5355x].*4', { strokes: 'D', chords: 'Dm9' }), bar('q*4', '[3x345x].*4', { strokes: 'D', chords: 'G13' }),
@@ -315,7 +330,7 @@ export const CHORDS: Exercise[] = [
     how: [
       { pt: 'Oitavas: dedos 1 e 4. A parte de baixo do dedo 1 abafa a corda do meio (x) e a ponta, a corda ao lado.', en: 'Octaves: fingers 1 and 4. The underside of finger 1 mutes the string in the middle (x), and its tip the string beside it.' },
       { pt: 'Toque através da corda abafada, sem tentar desviar dela.', en: 'Strum through the muted string instead of trying to avoid it.' },
-      { pt: 'Terças: mesma casa quando é maior, uma casa de diferença quando é menor.', en: 'Thirds: the same fret when major, one fret apart when minor.' },
+      { pt: 'Terças nas cordas 3 e 2: mesma casa quando é maior, uma casa de diferença quando é menor.', en: 'Thirds on strings 3 and 2: the same fret when major, one fret apart when minor.' },
     ],
     parts: [
       {
@@ -324,10 +339,13 @@ export const CHORDS: Exercise[] = [
         bars: [
           bar('q*4', '5/3+4/x+3/5 5/5+4/x+3/7 5/7+4/x+3/9 5/8+4/x+3/10', { fingers: '1+4', strokes: 'D' }),
           bar('q*4', '4/5+3/x+2/8 4/7+3/x+2/10 4/9+3/x+2/12 4/10+3/x+2/13', { fingers: '1+4', strokes: 'D' }),
+          bar('q*4', '4/10+3/x+2/13 4/9+3/x+2/12 4/7+3/x+2/10 4/5+3/x+2/8', { fingers: '1+4', strokes: 'D' }),
+          bar('q*4', '5/8+4/x+3/10 5/7+4/x+3/9 5/5+4/x+3/7 5/3+4/x+3/5', { fingers: '1+4', strokes: 'D' }),
         ],
       },
       {
         id: 'thirds', name: { pt: 'Terças em duas cordas', en: 'Thirds on two strings' }, tempo: { start: 60, goal: 84 }, notes: 'A B C D E F G',
+        note: { pt: '1+1: o dedo 1 deitado nas duas cordas. 3+2: o 3 na corda 3, o 2 na corda 2.', en: '1+1: finger 1 flat across both strings. 3+2: finger 3 on string 3, finger 2 on string 2.' },
         bars: [
           bar('q*4', '3/5+2/5 3/7+2/6 3/9+2/8 3/10+2/10', { fingers: '1+1 3+2 3+2 1+1', strokes: 'D' }),
           bar('q*4', '3/12+2/12 3/10+2/10 3/9+2/8 3/7+2/6', { fingers: '1+1 1+1 3+2 3+2', strokes: 'D' }),
@@ -335,12 +353,12 @@ export const CHORDS: Exercise[] = [
       },
     ],
     done: {
-      pt: 'A 84, as duas notas soam juntas e a corda do meio só estala.',
-      en: 'At 84, both notes sound together and the string between them only clicks.',
+      pt: 'A 88, as duas notas soam juntas e a corda do meio só estala.',
+      en: 'At 88, both notes sound together and the string between them only clicks.',
     },
     faults: [
       { fault: { pt: 'A corda do meio soa.', en: 'The middle string rings.' }, fix: { pt: 'Deite um pouco mais o dedo 1.', en: 'Flatten finger 1 a little more.' } },
-      { fault: { pt: 'A abertura muda no caminho.', en: 'The spread changes on the way.' }, fix: { pt: 'Trave a mão e olhe só para o dedo 1.', en: 'Lock the hand, and watch only finger 1.' } },
+      { fault: { pt: 'A abertura muda no caminho.', en: 'The spread changes on the way.' }, fix: { pt: 'Mantenha a distância entre os dedos e olhe só para o dedo 1.', en: 'Keep the distance between the fingers, and watch only finger 1.' } },
     ],
     music: { pt: 'Toque uma melodia que você conhece em notas simples e depois em oitavas.', en: 'Play a melody you know in single notes, then in octaves.' },
   },

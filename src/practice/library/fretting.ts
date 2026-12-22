@@ -15,8 +15,8 @@ export const FRETTING: Exercise[] = [
       en: 'Find the least force that sounds a clean note, and silence the strings that should not ring.',
     },
     how: [
-      { pt: 'Encoste o dedo 3 na corda, sem apertar, e toque: o som sai mudo.', en: 'Touch the string with finger 3 without pressing, and play: the sound is dead.' },
-      { pt: 'Aperte um pouco mais a cada toque, até a nota sair limpa. Pare nesse ponto: é toda a força de que ela precisa.', en: 'Press a little more on each stroke until the note is clean. Stop there: that is all the force it needs.' },
+      { pt: 'Encoste os dedos 1, 2 e 3 na corda, sem apertar, e toque: o som sai mudo. Com um dedo só, a casa 7 solta um harmônico.', en: 'Touch the string with fingers 1, 2 and 3 without pressing, and play: the sound is dead. With a single finger, fret 7 rings as a harmonic.' },
+      { pt: 'Aperte o dedo 3 um pouco mais a cada toque, até a nota sair limpa. Pare nesse ponto: é toda a força de que ela precisa.', en: 'Press finger 3 a little more on each stroke until the note is clean. Stop there: that is all the force it needs.' },
       { pt: 'Em “Uma nota, seis cordas”, toque as seis cordas e ouça só uma. A ponta do dedo 3 encosta na corda 4, a parte de baixo dos dedos abafa as cordas 2 e 1, e a lateral da outra mão, as cordas 6 e 5.', en: 'In “One note, six strings”, strum all six and hear only one. The tip of finger 3 touches string 4, the underside of the fingers mutes strings 2 and 1, and the side of the other hand mutes strings 6 and 5.' },
     ],
     parts: [
@@ -36,7 +36,7 @@ export const FRETTING: Exercise[] = [
     },
     faults: [
       { fault: { pt: 'Trasteja com qualquer força.', en: 'It buzzes at any pressure.' }, fix: { pt: 'Leve o dedo para mais perto do traste, sem apertar mais. Se continuar, a guitarra pode precisar de regulagem.', en: 'Move the finger closer to the fret instead of pressing harder. If it goes on, the guitar may need a setup.' } },
-      { fault: { pt: 'Uma corda solta soa.', en: 'An open string rings.' }, fix: { pt: 'Toque cada corda sozinha para achar qual é e veja que dedo consegue encostar nela.', en: 'Play each string alone to find which one, then see which finger can touch it.' } },
+      { fault: { pt: 'Uma corda solta soa.', en: 'An open string rings.' }, fix: { pt: 'Toque cada corda sozinha para achar qual é e veja que dedo consegue encostar nela. Se for um harmônico, encoste dois dedos em vez de um.', en: 'Play each string alone to find which one, then see which finger can touch it. If it is a harmonic, touch with two fingers instead of one.' } },
     ],
     music: { pt: 'Repita o primeiro passo no meio de uma música difícil: é quando a mão volta a apertar.', en: 'Repeat the first step halfway through a hard song: that is when the hand starts squeezing again.' },
   },
@@ -63,11 +63,14 @@ export const FRETTING: Exercise[] = [
       {
         id: 'order', name: { pt: 'Outra ordem: 1-3-2-4', en: 'Another order: 1-3-2-4' }, tempo: { start: 50, goal: 80 },
         note: { pt: 'Há 24 ordens com quatro dedos. Troque de ordem quando esta ficar fácil: 1-4-2-3, 2-1-4-3…', en: 'Four fingers have 24 orders. Change when this one gets easy: 1-4-2-3, 2-1-4-3…' },
-        bars: [6, 4, 2].map(s => bar('8*8', [s, s - 1].flatMap(n => [7, 9, 8, 10].map(f => `${n}/${f}`)).join(' '), { fingers: '1 3 2 4', strokes: 'D U' })),
+        bars: [
+          ...[6, 4, 2].map(s => bar('8*8', [s, s - 1].flatMap(n => [7, 9, 8, 10].map(f => `${n}/${f}`)).join(' '), { fingers: '1 3 2 4', strokes: 'D U' })),
+          ...[1, 3, 5].map(s => bar('8*8', [s, s + 1].flatMap(n => [10, 8, 9, 7].map(f => `${n}/${f}`)).join(' '), { fingers: '4 2 3 1', strokes: 'D U' })),
+        ],
       },
       {
         id: 'spider', name: { pt: 'Aranha em duas cordas', en: 'Spider on two strings' }, tempo: { start: 50, goal: 80 },
-        note: { pt: 'A corda muda a cada nota. Solte cada dedo quando o seguinte tocar.', en: 'The string changes on every note. Release each finger as the next one plays.' },
+        note: { pt: 'A corda muda a cada nota dentro de cada grupo de quatro. Solte cada dedo quando o seguinte tocar.', en: 'Within each group of four, the string changes on every note. Release each finger as the next one plays.' },
         bars: [bar('8*8', '5/7 4/8 5/9 4/10 4/7 5/8 4/9 5/10', { fingers: '1 2 3 4', strokes: 'D U' })],
       },
       {
@@ -89,10 +92,10 @@ export const FRETTING: Exercise[] = [
       { fault: { pt: 'O dedo mínimo foge das cordas.', en: 'The little finger flies away.' }, fix: { pt: 'Repita só os dedos 3 e 4, devagar, olhando para ele.', en: 'Repeat only fingers 3 and 4, slowly, watching it.' } },
       { fault: { pt: 'O polegar aperta o braço.', en: 'The thumb squeezes the neck.' }, fix: { pt: 'Toque uma volta sem encostar o polegar e depois devolva-o, leve.', en: 'Play once around without the thumb, then put it back lightly.' } },
     ],
-    music: { pt: 'Dois ou três minutos bastam. A escala na quinta posição usa a mesma mão, já com notas de música.', en: 'Two or three minutes are enough. The fifth-position scale uses the same hand, with real music in it.' },
+    music: { pt: 'Dois ou três minutos bastam. A escala na quinta posição usa a mesma mão, já com som de música.', en: 'Two or three minutes are enough. The fifth-position scale uses the same hand, with real music in it.' },
   },
   {
-    id: 'finger-pairs', technique: 'legato', level: 'medium', styles: ['rock', 'metal', 'blues'], minutes: 4, hands: 'pick', warmup: true,
+    id: 'finger-pairs', technique: 'legato', level: 'medium', styles: ['rock', 'metal', 'blues'], minutes: 4, hands: 'pick',
     title: { pt: 'Ligados em pares', en: 'Hammer-on and pull-off pairs' },
     purpose: {
       pt: 'Tocar notas sem a palheta (hammer-ons e pull-offs) com o mesmo volume das palhetadas.',
@@ -139,7 +142,7 @@ export const FRETTING: Exercise[] = [
       en: 'With your eyes closed, you cannot tell the picked note from the slurred ones.',
     },
     faults: [
-      { fault: { pt: 'O pull-off quase não soa.', en: 'The pull-off is almost silent.' }, fix: { pt: 'O dedo está só levantando. Puxe a corda um pouco para baixo ao sair, com o dedo 1 firme.', en: 'The finger is only lifting. Pull the string down a little as it leaves, with finger 1 still.' } },
+      { fault: { pt: 'O pull-off quase não soa.', en: 'The pull-off is almost silent.' }, fix: { pt: 'O dedo está só levantando. Puxe a corda um pouco para baixo ao sair, com o dedo de trás firme.', en: 'The finger is only lifting. Pull the string down a little as it leaves, with the finger behind it still.' } },
       { fault: { pt: 'A palhetada soa muito mais forte.', en: 'The picked note is much louder.' }, fix: { pt: 'Palhete mais leve em vez de martelar mais forte.', en: 'Pick lighter instead of hammering harder.' } },
     ],
     music: { pt: 'Toque a frase sobre um acorde Am. Depois mantenha o ritmo e troque as notas.', en: 'Play the phrase over an Am chord. Then keep the rhythm and change the notes.' },
@@ -179,9 +182,9 @@ export const FRETTING: Exercise[] = [
     },
     faults: [
       { fault: { pt: 'A nota antes da mudança sai curta.', en: 'The note before the shift is cut short.' }, fix: { pt: 'Repita só {G} e {A}, segurando o {G} até o clique.', en: 'Repeat only {G} and {A}, holding the {G} until the click.' } },
-      { fault: { pt: 'O slide some no caminho ou passa da casa.', en: 'The slide dies on the way, or goes past the fret.' }, fix: { pt: 'Pressão demais trava e de menos apaga a nota: procure o meio, olhando para a chegada.', en: 'Too much pressure sticks and too little kills the note: find the middle, looking at the target.' } },
+      { fault: { pt: 'O slide some no caminho ou passa da casa.', en: 'The slide dies on the way, or goes past the fret.' }, fix: { pt: 'Pressão demais trava e pressão de menos apaga a nota: procure o meio, olhando para a chegada.', en: 'Too much pressure sticks and too little kills the note: find the middle, looking at the target.' } },
     ],
-    music: { pt: 'As duas partes já são frases. Toque uma e responda com três outras notas da mesma corda.', en: 'Both parts are already phrases. Play one, then answer it with three other notes on the same string.' },
+    music: { pt: 'As duas partes já são frases. Toque uma e responda com três outras notas.', en: 'Both parts are already phrases. Play one, then answer it with three other notes.' },
   },
   {
     id: 'bend-to-target', technique: 'bends', level: 'medium', styles: ['blues', 'rock', 'country'], minutes: 5, hands: 'pick',
@@ -194,7 +197,7 @@ export const FRETTING: Exercise[] = [
     how: [
       { pt: 'Toque primeiro a nota-alvo, na outra corda, e guarde o som.', en: 'First play the target note, on the other string, and keep its sound in mind.' },
       { pt: '9b10 quer dizer: toque a casa 9 e empurre a corda até soar como a casa 10. Depois volte (r) sem palhetar.', en: '9b10 means: play fret 9 and push the string until it sounds like fret 10. Then come back (r) without picking.' },
-      { pt: 'Os dedos 1 e 2 empurram junto com o 3. O pulso gira, como numa maçaneta; os dedos quase não se movem.', en: 'Fingers 1 and 2 push along with finger 3. The wrist turns like a door handle; the fingers hardly move.' },
+      { pt: 'Os dedos 1 e 2 empurram junto com o 3. O pulso gira, como numa maçaneta; os dedos quase não se movem. Nas cordas 1, 2 e 3, empurre para cima, em direção ao teto.', en: 'Fingers 1 and 2 push along with finger 3. The wrist turns like a door handle; the fingers hardly move. On strings 1, 2 and 3, push up, toward the ceiling.' },
     ],
     parts: [
       {
@@ -210,7 +213,7 @@ export const FRETTING: Exercise[] = [
       },
       {
         id: 'unison', name: { pt: 'Bend em uníssono', en: 'Unison bend' }, tempo: { start: 50, goal: 70 }, notes: 'E',
-        note: { pt: 'As duas cordas juntas: suba a corda 3 até a ondulação entre as duas notas sumir.', en: 'Both strings together: raise string 3 until the wobble between the two notes is gone.' },
+        note: { pt: 'As duas cordas juntas: suba a corda 3 até a ondulação entre as duas notas sumir. O dedo 1 segura a corda 2 sem empurrar: aqui só o 2 ajuda o 3.', en: 'Both strings together: raise string 3 until the wobble between the two notes is gone. Finger 1 holds string 2 without pushing: here only finger 2 helps finger 3.' },
         bars: [bar('h h', '3/7b9+2/5 3/7b9+2/5', { fingers: '3+1', strokes: 'D' })],
       },
       {

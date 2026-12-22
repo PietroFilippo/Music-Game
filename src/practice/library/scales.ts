@@ -43,7 +43,7 @@ export const SCALES: Exercise[] = [
     },
     before: ['one-finger-per-fret'],
     how: [
-      { pt: 'Um dedo por casa, da 5 à 8. O dedo 1 recua até a casa 4 para o {B} e volta.', en: 'One finger per fret, from 5 to 8. Finger 1 reaches back to fret 4 for {B}, then returns.' },
+      { pt: 'Um dedo por casa, da 5 à 8. Para o {B}, o dedo 4 estica até a casa 9 da corda 4 e volta.', en: 'One finger per fret, from 5 to 8. For {B}, finger 4 stretches to fret 9 on string 4, then returns.' },
       { pt: 'Diga o nome das notas enquanto toca.', en: 'Name the notes as you play.' },
       { pt: 'Quando a escala ficar fácil, passe para as terças e os grupos de quatro: é aí que ela começa a soar como música.', en: 'When the scale gets easy, move on to thirds and groups of four: that is where it starts to sound like music.' },
     ],
@@ -51,25 +51,26 @@ export const SCALES: Exercise[] = [
       {
         id: 'scale', name: { pt: 'Subir e descer', en: 'Up and down' }, tempo: { start: 60, goal: 92 }, notes: 'C D E F G A B',
         bars: [
-          bar('8*8', '6/8 5/5 5/7 5/8 4/5 4/7 3/4 3/5', { fingers: '4 1 3 4 1 3 1 1', strokes: 'D U' }),
+          bar('8*8', '6/8 5/5 5/7 5/8 4/5 4/7 4/9 3/5', { fingers: '4 1 3 4 1 3 4 1', strokes: 'D U' }),
           bar('8*5 8 q', '3/7 2/5 2/6 2/8 1/5 1/7 1/8', { fingers: '3 1 2 4 1 3 4', strokes: 'D U' }),
-          bar('8*8', '1/7 1/5 2/8 2/6 2/5 3/7 3/5 3/4', { fingers: '3 1 4 2 1 3 1 1', strokes: 'D U' }),
+          bar('8*8', '1/7 1/5 2/8 2/6 2/5 3/7 3/5 4/9', { fingers: '3 1 4 2 1 3 1 4', strokes: 'D U' }),
           bar('8*5 q.', '4/7 4/5 5/8 5/7 5/5 6/8', { fingers: '3 1 4 3 1 4', strokes: 'D U' }),
         ],
       },
       {
         id: 'thirds', name: { pt: 'Terças', en: 'Thirds' }, tempo: { start: 50, goal: 76 }, notes: 'C D E F G A B',
-        note: { pt: 'Cada nota e, em seguida, a que está dois graus acima.', en: 'Each note, then the one two steps above it.' },
+        note: { pt: 'Cada nota e, em seguida, a que está dois graus acima.', en: 'Each note, then the one two scale notes above it.' },
         bars: [
           bar('8*8', '6/8 5/7 5/5 5/8 5/7 4/5 5/8 4/7', { fingers: '4 3 1 4 3 1 4 3', strokes: 'D U' }),
-          bar('8*6 q', '4/5 3/4 4/7 3/5 3/4 3/7 3/5', { fingers: '1 1 3 1 1 3 1', strokes: 'D U' }),
+          bar('8*6 q', '4/5 4/9 4/7 3/5 4/9 3/7 3/5', { fingers: '1 4 3 1 4 3 1', strokes: 'D U' }),
         ],
       },
       {
         id: 'fours', name: { pt: 'Grupos de quatro', en: 'Groups of four' }, tempo: { start: 46, goal: 66 }, notes: 'C D E F G A B', groups: true,
         note: { pt: 'Quatro notas a partir de cada grau.', en: 'Four notes from each degree in turn.' },
         bars: [
-          bar('16*16', '6/8 5/5 5/7 5/8 5/5 5/7 5/8 4/5 5/7 5/8 4/5 4/7 5/8 4/5 4/7 3/4', { fingers: '4 1 3 4 1 3 4 1 3 4 1 3 4 1 3 1', strokes: 'D U' }),
+          bar('16*16', '6/8 5/5 5/7 5/8 5/5 5/7 5/8 4/5 5/7 5/8 4/5 4/7 5/8 4/5 4/7 4/9', { fingers: '4 1 3 4 1 3 4 1 3 4 1 3 4 1 3 4', strokes: 'D U' }),
+          bar('16*12 q', '4/5 4/7 4/9 3/5 4/7 4/9 3/5 3/7 4/9 3/5 3/7 2/5 3/5', { fingers: '1 3 4 1 3 4 1 3 4 1 3 1 1', strokes: 'D U' }),
         ],
       },
       {
@@ -98,10 +99,10 @@ export const SCALES: Exercise[] = [
       pt: 'Cobrir muitas notas com um desenho regular para as duas mãos.',
       en: 'Cover a wide range with one regular pattern for both hands.',
     },
-    before: ['one-finger-per-fret', 'alternate-one-string'],
+    before: ['one-finger-per-fret', 'alternate-one-string', 'finger-pairs'],
     how: [
       { pt: 'Uma corda por clique: três notas em cada uma.', en: 'One string per click, with three notes on each.' },
-      { pt: 'O dedo 1 pode soltar quando o 4 toca. Ninguém precisa segurar as três.', en: 'Finger 1 may let go when finger 4 plays. Nobody has to hold all three.' },
+      { pt: 'O dedo 1 pode soltar quando o 4 toca. Não é preciso segurar as três.', en: 'Finger 1 may let go when finger 4 plays. You don’t have to hold all three.' },
       { pt: 'Se a mão repuxar nas cordas graves, suba o desenho duas casas. Pare se doer.', en: 'If the low strings strain the hand, move the pattern up two frets. Stop if it hurts.' },
     ],
     parts: [
@@ -111,14 +112,15 @@ export const SCALES: Exercise[] = [
       },
       {
         id: 'legato', name: { pt: 'Uma palhetada por corda', en: 'One pick per string' }, tempo: { start: 50, goal: 80 }, notes: 'G A B C D E',
+        note: { pt: 'Na descida, os dedos 1 e 2 já estão na corda antes de o 4 sair.', en: 'Coming down, fingers 1 and 2 are already on the string before 4 leaves.' },
         bars: [bar('8t*12', '2/8 h2/10 h2/12 1/8 h1/10 h1/12 1/12 p1/10 p1/8 2/12 p2/10 p2/8', { fingers: '1 2 4 1 2 4 4 2 1 4 2 1', strokes: 'D - -' })],
       },
       {
         id: 'six-strings', name: { pt: 'Seis cordas em {A} maior', en: 'Six strings in {A} major' }, tempo: { start: 50, goal: 76 }, notes: 'A B C# D E F# G#',
         bars: [
           bar('8t*12', '6/5 6/7 6/9 5/5 5/7 5/9 4/6 4/7 4/9 3/6 3/7 3/9', { fingers: '1 2 4', strokes: 'D U' }),
-          bar('8t*12', '2/7 2/9 2/10 1/7 1/9 1/10 1/9 1/7 2/10 2/9 2/7 3/9', { fingers: '1 3 4 1 3 4 3 1 4 3 1 4', strokes: 'D U' }),
-          bar('8t*11 8tr', '3/7 3/6 4/9 4/7 4/6 5/9 5/7 5/5 6/9 6/7 6/5', { fingers: '2 1 4 2 1 4 2 1 4 2 1', strokes: 'D U' }),
+          bar('8t*12', '2/7 2/9 2/10 1/7 1/9 1/10 1/10 1/9 1/7 2/10 2/9 2/7', { fingers: '1 3 4 1 3 4 4 3 1 4 3 1', strokes: 'D U' }),
+          bar('8t*12', '3/9 3/7 3/6 4/9 4/7 4/6 5/9 5/7 5/5 6/9 6/7 6/5', { fingers: '4 2 1', strokes: 'D U' }),
         ],
       },
     ],
@@ -139,6 +141,7 @@ export const SCALES: Exercise[] = [
       pt: 'Ligar duas posições da pentatônica no meio de uma frase, sem parar.',
       en: 'Connect two pentatonic boxes in the middle of a line, without stopping.',
     },
+    before: ['slides'],
     how: [
       { pt: 'Primeiro toque a caixa inteira, até não pensar mais nela.', en: 'First play the whole box until you no longer think about it.' },
       { pt: 'Depois suba e, na corda 3, deslize o dedo 3 da casa 7 para a 9: você já está na caixa seguinte.', en: 'Then go up and, on string 3, slide finger 3 from fret 7 to 9: you are now in the next box.' },
@@ -157,7 +160,7 @@ export const SCALES: Exercise[] = [
         id: 'slide', name: { pt: 'Da caixa 1 à 2', en: 'From box 1 to box 2' }, tempo: { start: 60, goal: 88 }, notes: 'A C D E G',
         bars: [
           bar('8*8', '6/5 6/8 5/5 5/7 4/5 4/7 3/5 3/7', { fingers: '1 4 1 3 1 3 1 3', strokes: 'D U' }),
-          bar('8*4 h', 's3/9 2/8 2/10 1/8 1/10', { fingers: '3 2 4 2 4', strokes: '- D U D U' }),
+          bar('8*4 h', 's3/9 2/8 2/10 1/8 1/10', { fingers: '3 2 4 2 4', strokes: '- U D U D' }),
           bar('8*8', '1/10 1/8 2/10 2/8 3/9 s3/7 3/5 4/7', { fingers: '4 2 4 2 3 3 1 3', strokes: 'D U D U D - D U' }),
           bar('8*4 h', '4/5 5/7 5/5 6/8 6/5', { fingers: '1 3 1 4 1', strokes: 'D U D U D' }),
         ],
@@ -211,8 +214,8 @@ export const SCALES: Exercise[] = [
     },
     faults: [
       { fault: { pt: 'Não sobra silêncio.', en: 'There is no silence.' }, fix: { pt: 'Solte o ar em cada pausa e só volte a tocar depois.', en: 'Breathe out on every rest, and play again only after that.' } },
-      { fault: { pt: 'Toda frase começa no tempo 1.', en: 'Every phrase starts on beat 1.' }, fix: { pt: 'Comece logo depois do tempo 2.', en: 'Start just after beat 2.' } },
+      { fault: { pt: 'Toda frase começa no tempo 1.', en: 'Every phrase starts on beat 1.' }, fix: { pt: 'Comece no “e” do 2.', en: 'Start on the “&” of 2.' } },
     ],
-    music: { pt: 'É a forma do blues: diga, repita e responda.', en: 'It is the form of the blues: say it, repeat it, answer it.' },
+    music: { pt: 'No blues, a pergunta costuma vir duas vezes antes da resposta: diga, repita e responda.', en: 'In a blues the question often comes twice before the answer: say it, repeat it, answer it.' },
   },
 ];

@@ -20,9 +20,9 @@ export const ARPEGGIOS: Exercise[] = [
       en: 'Know where the root, third and fifth of a chord are on the neck.',
     },
     how: [
-      { pt: 'Toque uma nota por clique e diga o grau em voz alta: 1, 3, 5. Os graus estão embaixo da tablatura.', en: 'Play one note per click and say its degree aloud: 1, 3, 5. The degrees are under the tab.' },
+      { pt: 'Diga o grau de cada nota em voz alta: 1, 3, 5 (na menor, 1, ♭3, 5). Os graus estão embaixo da tablatura.', en: 'Say each note’s degree aloud: 1, 3, 5 (1, ♭3, 5 in the minor shape). The degrees are under the tab.' },
       { pt: 'Solte cada nota antes da seguinte: é um arpejo, não um acorde.', en: 'Release each note before the next one: it is an arpeggio, not a chord.' },
-      { pt: 'Quando souber a forma de cor, passe para outra. As dez formas do professor estão na Consulta.', en: 'When you know the shape by heart, move on to another. The teacher’s ten shapes are in Reference.' },
+      { pt: 'Quando souber a forma de cor, passe para outra. As dez formas, cinco maiores e cinco menores, estão na Consulta.', en: 'When you know the shape by heart, move on to another. All ten shapes, five major and five minor, are in Reference.' },
     ],
     parts: [
       {
@@ -45,10 +45,10 @@ export const ARPEGGIOS: Exercise[] = [
       },
       {
         id: 'joined', name: { pt: 'Duas formas ligadas', en: 'Two shapes joined' }, tempo: { start: 60, goal: 80 }, notes: 'A C# E',
-        note: { pt: 'As formas E e D se encontram na corda 3: o dedo 3 desliza da casa 6 para a 9.', en: 'The E and D shapes meet on string 3: finger 3 slides from fret 6 to 9.' },
+        note: { pt: 'As formas E e D se encontram na corda 3: o dedo 2 desliza da casa 6 para a 9.', en: 'The E and D shapes meet on string 3: finger 2 slides from fret 6 to 9.' },
         bars: [
-          bar('8*8', '6/5 5/4 5/7 4/7 3/6 s3/9 2/10 1/9', { fingers: '2 1 4 4 3 3 4 3', strokes: 'D U', chords: 'A -*7', root: 'A' }),
-          bar('8*8', '1/9 2/10 3/9 s3/6 4/7 5/7 5/4 6/5', { fingers: '3 4 3 3 4 4 1 2', strokes: 'D U', root: 'A' }),
+          bar('8*8', '6/5 5/4 5/7 4/7 3/6 s3/9 2/10 1/9', { fingers: '2 1 4 4 2 2 4 3', strokes: 'D U', chords: 'A -*7', root: 'A' }),
+          bar('8*8', '1/9 2/10 3/9 s3/6 4/7 5/7 5/4 6/5', { fingers: '3 4 2 2 4 4 1 2', strokes: 'D U', root: 'A' }),
         ],
       },
     ],
@@ -70,7 +70,7 @@ export const ARPEGGIOS: Exercise[] = [
       en: 'Hear and see that the third decides whether a chord is major or minor.',
     },
     how: [
-      { pt: 'Dois dedos ficam; só um se move, uma casa.', en: 'Two fingers stay; only one moves, by one fret.' },
+      { pt: 'Só uma nota muda, uma casa para trás. As outras duas ficam onde estão.', en: 'Only one note changes, one fret back. The other two stay where they are.' },
       { pt: 'Diga “maior” ou “menor” ao tocar a terça.', en: 'Say “major” or “minor” as you play the third.' },
       { pt: 'Faça o mesmo nas três regiões do braço.', en: 'Do the same in all three places on the neck.' },
     ],
@@ -101,21 +101,21 @@ export const ARPEGGIOS: Exercise[] = [
         note: { pt: 'Agora a quinta também se move: sobe na aumentada e desce na diminuta.', en: 'Now the fifth moves too: up for the augmented triad, down for the diminished one.' },
         bars: [
           bar('8*8', '3/9 2/10 1/9 2/10 3/9 2/10 1/9 2/10', { fingers: '2 4 3 4', strokes: 'D U', chords: 'A -*7', root: 'A' }),
-          bar('8*8', '3/10 2/10 1/9 2/10 3/10 2/10 1/9 2/10', { fingers: '2 3 1 3', strokes: 'D U', chords: 'Aaug -*7', root: 'A', respell: 'f=e#' }),
+          bar('8*8', '3/10 2/10 1/9 2/10 3/10 2/10 1/9 2/10', { fingers: '3 4 1 4', strokes: 'D U', chords: 'Aaug -*7', root: 'A', respell: 'f=e#' }),
           bar('8*8', '3/9 2/10 1/8 2/10 3/9 2/10 1/8 2/10', { fingers: '2 4 1 4', strokes: 'D U', chords: 'Am -*7', root: 'A' }),
           bar('8*8', '3/8 2/10 1/8 2/10 3/8 2/10 1/8 2/10', { fingers: '1 4 2 4', strokes: 'D U', chords: 'Adim -*7', root: 'A', flats: true }),
         ],
       },
     ],
     done: {
-      pt: 'De olhos fechados, você diz se é maior ou menor só pelo som.',
-      en: 'With your eyes closed, you can tell major from minor by the sound alone.',
+      pt: 'Grave os acordes fora de ordem e ouça depois: você diz qual é maior e qual é menor.',
+      en: 'Record the chords in mixed order and listen later: you can tell major from minor.',
     },
     faults: [
       { fault: { pt: 'A mão inteira se move.', en: 'The whole hand moves.' }, fix: { pt: 'Troque sem tocar, dez vezes, olhando os dois dedos que ficam.', en: 'Change without playing, ten times, watching the two fingers that stay.' } },
-      { fault: { pt: 'Uma corda apaga a outra.', en: 'One string mutes another.' }, fix: { pt: 'Fique na ponta dos dedos, sem deitá-los.', en: 'Stay on your fingertips, without laying the fingers flat.' } },
+      { fault: { pt: 'Uma corda apaga a outra.', en: 'One string mutes another.' }, fix: { pt: 'Fique na ponta dos dedos. Na terceira parte é o contrário: o dedo 1 deita e segura as cordas na mesma casa.', en: 'Stay on your fingertips. The third part is the opposite: finger 1 lies flat and holds the strings at the same fret.' } },
     ],
-    music: { pt: 'Pegue uma música em tom maior e toque um dos acordes menor: ouça o que muda.', en: 'Take a song in a major key and make one of its chords minor: hear what changes.' },
+    music: { pt: 'Pegue uma música em tom maior e troque um dos acordes maiores pelo menor: ouça o que muda.', en: 'Take a song in a major key and make one of its chords minor: hear what changes.' },
   },
   {
     id: 'sevenths', technique: 'sevenths', level: 'medium', styles: ['jazz', 'blues', 'funk'], minutes: 5, hands: 'pick',
@@ -217,7 +217,7 @@ export const ARPEGGIOS: Exercise[] = [
     how: [
       { pt: 'Uma palhetada para baixo nas três cordas e uma para cima na volta.', en: 'One downstroke across the three strings, and one upstroke back.' },
       { pt: 'Solte cada dedo assim que a nota seguinte tocar.', en: 'Release each finger as soon as the next note plays.' },
-      { pt: 'Teste: pare em qualquer nota e toque todas as cordas. Só ela deve soar.', en: 'Test: stop on any note and strum all the strings. Only that note should sound.' },
+      { pt: 'A lateral da mão da palheta repousa nas cordas 6, 5 e 4. Teste: pare em qualquer nota e toque todas as cordas. Só ela deve soar.', en: 'The side of the picking hand rests on strings 6, 5 and 4. Test: stop on any note and strum all the strings. Only that note should sound.' },
     ],
     parts: [
       {
@@ -234,9 +234,9 @@ export const ARPEGGIOS: Exercise[] = [
         bars: [sweep('3/9 2/10 1/8', '2 4 1', 'A', 'Am'), sweep('3/9 2/10 1/9', '2 4 3', 'A', 'A')],
       },
       {
-        id: 'roll', name: { pt: 'Rolar o dedo', en: 'The roll' }, tempo: { start: 50, goal: 80 }, notes: 'A C# E',
+        id: 'roll', name: { pt: 'Rolar o dedo', en: 'The roll' }, tempo: { start: 50, goal: 80 }, notes: 'A C# D E F#',
         note: { pt: 'Um dedo toca duas cordas na mesma casa. Comece na ponta e deite o dedo para a corda seguinte, sem prender as duas.', en: 'One finger plays two strings at the same fret. Start on the tip, then flatten the finger onto the next string, without holding both.' },
-        bars: [sweep('3/6 2/5 1/5', '2 1 1', 'A', 'A'), sweep('3/14 2/14 1/12', '3 3 1', 'A', 'A')],
+        bars: [sweep('3/11 2/10 1/10', '2 1 1', 'D', 'D'), sweep('3/14 2/14 1/12', '3 3 1', 'A', 'A')],
       },
       {
         id: 'speeds', name: { pt: 'Duas velocidades', en: 'Two speeds' }, tempo: { start: 50, goal: 70 }, notes: 'A C E', groups: true,
@@ -248,7 +248,7 @@ export const ARPEGGIOS: Exercise[] = [
         id: 'progression', name: { pt: 'Na música: I–IV–V–I', en: 'In music: I–IV–V–I' }, tempo: { start: 50, goal: 80 }, notes: 'A B C# D E F# G#',
         bars: [
           sweep('3/9 2/10 1/9', '2 4 3', 'A', 'A'), sweep('3/11 2/10 1/10', '2 1 1', 'D', 'D'),
-          sweep('3/9 2/9 1/7', '3 3 1', 'E', 'E'), lastSweep('3/9 2/10 1/9', '2 4 3', 'A', 'A'),
+          sweep('3/9 2/9 1/7', '2 3 1', 'E', 'E'), lastSweep('3/9 2/10 1/9', '2 4 3', 'A', 'A'),
         ],
       },
     ],
@@ -269,11 +269,11 @@ export const ARPEGGIOS: Exercise[] = [
       pt: 'Mudar de direção na corda 1 sem perder o ritmo.',
       en: 'Change direction on string 1 without losing the rhythm.',
     },
-    before: ['sweep-three'],
+    before: ['sweep-three', 'finger-pairs'],
     how: [
       { pt: 'Na corda 1: para baixo na nota grave, para cima na aguda, pull-off e siga voltando.', en: 'On string 1: down on the lower note, up on the higher one, pull off, and keep going back.' },
       { pt: 'A palheta já está indo para cima quando a volta começa: não é preciso saltar.', en: 'The pick is already moving up when the way back starts: no jump is needed.' },
-      { pt: 'Faça a virada sozinha até as três notas ficarem iguais.', en: 'Play the turn alone until its three notes are equal.' },
+      { pt: 'Repita só a virada até as três notas ficarem iguais.', en: 'Play the turn alone until its three notes are equal.' },
     ],
     parts: [
       {
@@ -331,11 +331,12 @@ export const ARPEGGIOS: Exercise[] = [
       },
       {
         id: 'five-minor', name: { pt: 'Cinco cordas, menor', en: 'Five strings, minor' }, tempo: { start: 50, goal: 80 }, notes: 'A C E',
-        note: { pt: 'O hammer-on na corda 5 põe a fundamental no clique.', en: 'The hammer-on on string 5 puts the root on the click.' },
+        note: { pt: 'O hammer-on na corda 5 põe a fundamental no clique. O dedo 3 rola entre as cordas 4 e 3.', en: 'The hammer-on on string 5 puts the root on the click. Finger 3 rolls between strings 4 and 3.' },
         bars: [bar('8t*12', '5/12 h5/15 4/14 3/14 2/13 1/12 1/12 2/13 3/14 4/14 5/15 p5/12', { fingers: '1 4 3 3 2 1 1 2 3 3 4 1', strokes: 'D - D*4 U*5 -', chords: 'Am -*11', root: 'A' })],
       },
       {
         id: 'six', name: { pt: 'Seis cordas', en: 'Six strings' }, tempo: { start: 40, goal: 60 }, notes: 'A C# E',
+        note: { pt: 'O dedo 4 toca as cordas 6 e 5 na casa 12: role o dedo.', en: 'Finger 4 plays strings 6 and 5 at fret 12: roll it.' },
         bars: [bar('16*15 16r', '6/9 h6/12 5/12 4/11 3/9 2/10 1/9 1/12 p1/9 2/10 3/9 4/11 5/12 6/12 p6/9',
           { fingers: '1 4 4 3 1 2 1 4 1 2 1 3 4 4 1', strokes: 'D - D*5 U - U*5 -', chords: 'A -*15', root: 'A' })],
       },
@@ -348,6 +349,6 @@ export const ARPEGGIOS: Exercise[] = [
       { fault: { pt: 'As cordas do meio saem apressadas.', en: 'The middle strings rush.' }, fix: { pt: 'Acentue a nota que cai no segundo clique.', en: 'Accent the note that falls on the second click.' } },
       { fault: { pt: 'As cordas graves ficam soando.', en: 'The low strings keep ringing.' }, fix: { pt: 'Traga a palma junto com a palheta na volta.', en: 'Bring the palm along with the pick on the way back.' } },
     ],
-    music: { pt: 'Um arpejo longo por frase já basta. Termine numa nota segurada com vibrato.', en: 'One long arpeggio per phrase is enough. End on a held note with vibrato.' },
+    music: { pt: 'Um arpejo longo por frase já basta. Termine numa nota longa, com vibrato.', en: 'One long arpeggio per phrase is enough. End on a held note with vibrato.' },
   },
 ];

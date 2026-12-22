@@ -99,9 +99,10 @@ export const PICKING: Exercise[] = [
       pt: 'Controlar quanto a palma abafa, da nota aberta à bem seca.',
       en: 'Control how much the palm mutes, from an open note to a very dry one.',
     },
+    before: ['power-chords'],
     how: [
       { pt: 'Apoie a lateral da mão nas cordas bem onde elas encontram a ponte.', en: 'Rest the side of your hand on the strings right where they meet the bridge.' },
-      { pt: 'Um ou dois milímetros mudam o som: mais para a frente abafa mais, mais para trás abafa menos.', en: 'A millimeter or two changes the sound: further forward mutes more, further back mutes less.' },
+      { pt: 'Um ou dois milímetros mudam o som: em direção ao braço abafa mais, em direção à ponte abafa menos.', en: 'A millimeter or two changes the sound: toward the neck mutes more, toward the bridge mutes less.' },
       { pt: 'P.M. no desenho marca as notas abafadas. Só para baixo.', en: 'P.M. in the tab marks the muted notes. Downstrokes only.' },
     ],
     parts: [
@@ -110,7 +111,7 @@ export const PICKING: Exercise[] = [
         bars: [bar('8*8', '5/0*8', { strokes: 'D' }), bar('8*8', '5/0_*8', { strokes: 'D' })],
       },
       {
-        id: 'accents', name: { pt: 'Acordes soltos entre notas abafadas', en: 'Chords ringing between muted notes' }, tempo: { start: 60, goal: 100 }, notes: 'A C D E G',
+        id: 'accents', name: { pt: 'Acordes soando entre notas abafadas', en: 'Chords ringing between muted notes' }, tempo: { start: 60, goal: 100 }, notes: 'A C D E G',
         note: { pt: 'Levante a palma só para os acordes.', en: 'Lift the palm only for the chords.' },
         bars: [
           bar('8*8', '5/0_*2 [x022xx] 5/0_*2 [x022xx] 5/0_*2', { strokes: 'D', chords: '-*2 A5 -*2 A5 -*2' }),
@@ -187,7 +188,7 @@ export const PICKING: Exercise[] = [
       en: 'Play separate strings without having to cross over with the pick.',
     },
     how: [
-      { pt: 'A palheta toca as cordas graves; o dedo médio (m) e o anelar (a) puxam as agudas.', en: 'The pick plays the lower string; the middle (m) and ring (a) fingers pluck the higher ones.' },
+      { pt: 'A palheta toca a corda mais grossa; o dedo médio (m) e o anelar (a) puxam as agudas.', en: 'The pick plays the lower string; the middle (m) and ring (a) fingers pluck the higher ones.' },
       { pt: 'Segure o acorde inteiro e deixe tudo soar.', en: 'Hold the whole chord and let everything ring.' },
       { pt: 'Puxe com a polpa do dedo, sem estalar a corda.', en: 'Pluck with the pad of the finger, without snapping the string.' },
     ],
@@ -276,8 +277,8 @@ export const PICKING: Exercise[] = [
     before: ['finger-pairs'],
     how: [
       { pt: 'Bata na casa marcada com T usando o dedo médio, para não largar a palheta.', en: 'Tap the fret marked T with your middle finger, so you can keep hold of the pick.' },
-      { pt: 'Saia puxando a corda de leve para o lado: a casa 5, já apertada, soa. Depois martele a 8.', en: 'Leave by pulling the string slightly sideways: fret 5, already held, sounds. Then hammer fret 8.' },
-      { pt: 'Encoste a palma nas cordas graves e a parte de baixo dos outros dedos nas agudas.', en: 'Rest the palm on the low strings, and the underside of the other fingers on the high ones.' },
+      { pt: 'Enquanto a nota batida soa, levante o dedo 4. Saia puxando a corda de leve para o lado: a casa 5, já apertada, soa. Depois martele a 8.', en: 'While the tapped note sounds, lift finger 4. Leave by pulling the string slightly sideways: fret 5, already held, sounds. Then hammer fret 8.' },
+      { pt: 'Encoste a palma nas cordas 6 a 3 e deixe a ponta do dedo 1 tocar de leve na corda 2.', en: 'Rest the palm on strings 6 to 3, and let the tip of finger 1 lightly touch string 2.' },
     ],
     parts: [
       {
