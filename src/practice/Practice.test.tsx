@@ -14,17 +14,19 @@ vi.mock('./PatternStaff', () => ({ PatternStaff: () => <div>Staff</div> }));
 vi.mock('../components/WelcomePicture', () => ({ WelcomePicture: () => null }));
 let last: { plan: LoopPlan; options: LoopOptions; stop: ReturnType<typeof vi.fn>; tempo: ReturnType<typeof vi.fn> };
 let sound = true;
+let slowest = 0;
 vi.mock('../audio/loop', () => ({
   startLoop: (plan: LoopPlan, options: LoopOptions) => {
     if (!sound) return null;
     let on = true;
-    const end = (finished: boolean, laps: number) => { if (on) { on = false; options.onEnd?.({ finished, laps, seconds: laps * 4 }); } };
-    last = { plan, options, stop: vi.fn(() => end(false, 1)), tempo: vi.fn() };
+    slowest = options.tempo;
+    const end = (finished: boolean, laps: number) => { if (on) { on = false; options.onEnd?.({ finished, laps, seconds: laps * 4, tempo: slowest }); } };
+    last = { plan, options, stop: vi.fn(() => end(false, 1)), tempo: vi.fn((to: number) => { slowest = Math.min(slowest, to); }) };
     return { stop: last.stop, setTempo: last.tempo, setNotes: vi.fn(), position: () => (on ? { tick: 0, lap: 0 } : null) };
   },
 }));
 /** The playback gets to its end. */
-const finish = () => act(() => { last.options.onEnd!({ finished: true, laps: last.options.laps!, seconds: 20 }); });
+const finish = () => act(() => { last.options.onEnd!({ finished: true, laps: last.options.laps!, seconds: 20, tempo: slowest }); });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const rows = () => [...document.querySelectorAll('.practice-row-title')].map(e => e.textContent);
@@ -92,6 +94,14 @@ describe('the list of exercises', () => {
     const row = await screen.findByRole('button', { name: 'Three-string sweep' });
     expect(document.activeElement).toBe(row);
     expect(rows()).toHaveLength(4);
+    // A search left behind does not come back with another exercise.
+    click('Metronome');
+    click('Exercises');
+    openRow('Palm muting');
+    await screen.findByRole('heading', { name: 'Palm muting', level: 1 });
+    act(() => { window.history.back(); });
+    const muting = await screen.findByRole('button', { name: 'Palm muting' });
+    expect(document.activeElement).toBe(muting);
     act(() => { window.history.back(); });
     expect(await screen.findByRole('button', { name: 'Exercises and warm-ups' })).toBeDefined();
   });
@@ -143,7 +153,7 @@ describe('an exercise', () => {
     expect(practiceRecord('sweep-three')!.runs[0].tempo).toBe(50);
     click('Skip');
     click('Play along');
-    act(() => { last.options.onEnd!({ finished: false, laps: 0, seconds: 0 }); });
+    act(() => { last.options.onEnd!({ finished: false, laps: 0, seconds: 0, tempo: slowest }); });
     expect(practiceRecord('sweep-three')!.runs).toHaveLength(1);
   });
 
@@ -168,10 +178,15 @@ describe('an exercise', () => {
     expect(screen.queryByText('Was it clean?')).toBeNull();
   });
 
-  it('says when a result could not be saved', async () => {
+  it('says when a result could not be saved, also where there is room for what was there before', async () => {
     await openExercise('sweep-three');
     click('Play along');
-    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    const { setItem } = Storage.prototype;
+    const room = localStorage.getItem('musicgame.practice')!.length;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (value.length > room) throw new Error('full');
+      setItem.call(this, key, value);
+    });
     finish();
     click('Yes, clean');
     expect(screen.getByText(/^Could not save/)).toBeDefined();

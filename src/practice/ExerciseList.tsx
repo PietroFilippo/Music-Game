@@ -30,7 +30,7 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
   const { settings } = useSettings();
   const say = (text: Text) => prose(text, lang, settings.notation);
   const [filters, setFilters] = useState(() => loadPrefs().filters);
-  const [search, setSearch] = useState(() => (from ? lastSearch : ''));
+  const [search, setSearch] = useState(() => (lastSearch = from ? lastSearch : ''));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [picked, setPicked] = useState<PracticeId[]>([]);

@@ -21,9 +21,12 @@ describe('choosing an exercise', () => {
     expect(ids({ area: 'sweep' })).toEqual(['sweep-motion', 'sweep-three', 'sweep-turn', 'sweep-long']);
     expect(ids({ area: 'arpeggios', level: 'hard', style: 'metal' })).toEqual(['sweep-turn', 'sweep-long']);
     expect(ids({ time: 'long' })).toContain('sweep-long');
+    expect(ids({ time: 'long' })).not.toContain('pressure');
+    expect(ids({ time: 'short' })).toContain('pressure');
     expect(ids({ hands: 'fingers' })).toContain('thumb-and-fingers');
     expect(ids({ hands: 'fingers' })).not.toContain('alternate-one-string');
     expect(ids({ hands: 'pick' })).not.toContain('thumb-and-fingers');
+    expect(ids({ warmup: true })).toContain('pressure');
     expect(ids({ warmup: true })).not.toContain('sweep-long');
   });
 
@@ -123,9 +126,13 @@ describe('texts and pictures', () => {
     const bars = [bar('8t*3 8 8 q qr', '3/14 2/13 1/0 3/7b9 r3/7 [xx0232]', { chords: 'Am -*4 D' }), bar('q. 8 h', '6/3 h6/5 [mmxxxx]')];
     expect(describeBars(bars, say, 'en')).toEqual([
       'Measure 1. 1: Am: string 3 fret 14, string 2 fret 13, string 1 open; 2: string 3 fret 7, bent to sound like 9, release the bend, string 3 fret 7; 3: D: string 4 open + string 3 fret 2 + string 2 fret 3 + string 1 fret 2; 4: rest.',
-      'Measure 2. 1: string 6 fret 3; 2 &: hammer-on string 6 fret 5; 3: string 6 muted + string 5 muted.',
+      'Measure 2. 1: string 6 fret 3; 2 &: hammer-on string 6 fret 5; 3: strings 6 to 5 muted.',
     ]);
     expect(describeBars([bar('16 8. q h', '1/5 1/7 1/8 1/5')], say, 'en')[0]).toContain('1, part 2 of 4: string 1 fret 7');
+    // How it is played, and strums that repeat said once.
+    expect(describeBars([bar('8 8 q hr', '6/3_ h6/5~ [xmmmmm]', { fingers: '1 3 -', strokes: 'D - U' })], say, 'en')[0])
+      .toBe('Measure 1. 1: string 6 fret 3 (down, finger 1, palm muted), hammer-on string 6 fret 5 (finger 3, with vibrato); 2: strings 5 to 1 muted (up); 3: rest.');
+    expect(describeBars([bar('q*4', '[320003]*4')], say, 'en')[0]).toMatch(/fret 3; 2: the same; 3: the same; 4: the same\.$/);
     expect(describeGrip({ name: 'C', chart: 'x32010', fingers: 'x32-1-' }, say)).toBe('From string 6 to 1: x 3 2 0 1 0. Fingers: - 3 2 - 1 -.');
   });
   it('draws a grip with its fingers, its bar and the strings left out', () => {

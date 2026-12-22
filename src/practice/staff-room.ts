@@ -30,9 +30,13 @@ export function writtenKeys(event: PatternEvent, bars: readonly Bar[]): string[]
  */
 export function neededSigns(events: readonly PatternEvent[], bars: readonly Bar[], lineStart = 0): ('' | '#' | 'b' | 'n')[][] {
   let bar = -1;
+  let begun = false;
   let inForce = new Map<string, string>();
   return events.map(event => {
-    if (event.bar !== bar || event.start === lineStart) {
+    // The line's first note may come after its start, when the one before it is still sounding there.
+    const first = !begun && event.start >= lineStart;
+    if (event.bar !== bar || first) {
+      begun ||= first;
       bar = event.bar;
       inForce = new Map();
     }

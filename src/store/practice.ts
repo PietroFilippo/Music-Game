@@ -115,24 +115,28 @@ function update(id: PracticeId, change: (record: ExerciseRecord) => ExerciseReco
 export const saveTempo = (id: PracticeId, part: string, tempo: number): boolean =>
   update(id, record => ({ ...record, parts: { ...record.parts, [part]: { ...record.parts[part], tempo } } }));
 
+const add = (runs: PracticeRun[], run: PracticeRun) => [...runs, run].slice(-MAX_RUNS);
 /** Adds a try as it ends, before the player says how it went. */
 export const recordRun = (id: PracticeId, run: PracticeRun): boolean =>
-  update(id, record => ({ ...record, runs: [...record.runs, run].slice(-MAX_RUNS) }));
+  update(id, record => ({ ...record, runs: add(record.runs, run) }));
 
-/** Adds the player's answer to a try, with what it leaves for the next one: the tempo to go on from and, when it counts, a result. */
+/**
+ * Adds the player's answer to a try, with what it leaves for the next one: the
+ * tempo to go on from and, when it counts, a result. A try that could not be
+ * saved when it ended is saved now, with its answer.
+ */
 export function settleRun(
-  id: PracticeId, at: string, answer: Partial<Pick<PracticeRun, 'clean' | 'count'>>, { tempo, result }: { tempo?: number; result?: number } = {},
+  id: PracticeId, run: PracticeRun, answer: Partial<Pick<PracticeRun, 'clean' | 'count'>>, { tempo, result }: { tempo?: number; result?: number } = {},
 ): boolean {
   return update(id, record => {
-    const run = record.runs.find(r => r.at === at);
-    if (!run) return record;
+    const settled = { ...run, ...answer };
     const part = record.parts[run.part] ?? {};
     return {
       parts: {
         ...record.parts,
         [run.part]: { ...part, ...(tempo !== undefined && { tempo }), ...(result !== undefined && { best: Math.max(result, part.best ?? 0) }) },
       },
-      runs: record.runs.map(r => (r === run ? { ...r, ...answer } : r)),
+      runs: record.runs.some(r => r.at === run.at) ? record.runs.map(r => (r.at === run.at ? settled : r)) : add(record.runs, settled),
     };
   });
 }
@@ -149,7 +153,12 @@ export function removeFreePlay(at: string): boolean {
 export const resetExercises = (): boolean => save({ ...allPractice(), exercises: {} });
 
 const settled = (run: PracticeRun) => run.clean !== null || run.count !== undefined;
-const lastRunOf = (runs: PracticeRun[], part: string) => runs.filter(run => run.part === part).at(-1)?.at ?? '';
+/** Whether a part was practiced last in `theirs`, or its last try has its answer only there. */
+function isLater(theirs: PracticeRun[], mine: PracticeRun[], part: string): boolean {
+  const [their, own] = [theirs, mine].map(runs => runs.filter(run => run.part === part).at(-1));
+  if (!their || !own) return !!their;
+  return their.at === own.at ? settled(their) && !settled(own) : their.at > own.at;
+}
 
 /**
  * Adds an imported log to this one: tries and sessions are joined by date, the
@@ -169,8 +178,7 @@ export function mergePractice(current: PracticeLog, incoming: PracticeLog): { me
     const parts = { ...mine.parts };
     for (const [part, record] of Object.entries(theirs.parts)) {
       const own = mine.parts[part] ?? {};
-      const theirsIsLater = lastRunOf(theirs.runs, part) > lastRunOf(mine.runs, part);
-      const tempo = own.tempo === undefined || theirsIsLater ? record.tempo ?? own.tempo : own.tempo;
+      const tempo = own.tempo === undefined || isLater(theirs.runs, mine.runs, part) ? record.tempo ?? own.tempo : own.tempo;
       const best = Math.max(own.best ?? 0, record.best ?? 0);
       if (tempo !== own.tempo || best !== (own.best ?? 0)) changes++;
       parts[part] = { ...(tempo !== undefined && { tempo }), ...(best > 0 && { best }) };

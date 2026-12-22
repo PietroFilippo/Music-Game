@@ -13,20 +13,25 @@ describe('what was practiced', () => {
     const first = run('01');
     recordRun('sweep-three', first);
     expect(practiceRecord('sweep-three')!.runs[0].clean).toBeNull();
-    settleRun('sweep-three', first.at, { clean: true }, { tempo: 64, result: 60 });
+    settleRun('sweep-three', first, { clean: true }, { tempo: 64, result: 60 });
     const second = run('02', { tempo: 64 });
     recordRun('sweep-three', second);
-    settleRun('sweep-three', second.at, { clean: false }, { tempo: 58 });
+    settleRun('sweep-three', second, { clean: false }, { tempo: 58 });
     expect(practiceRecord('sweep-three')).toMatchObject({ parts: { wait: { tempo: 58, best: 60 } }, runs: [{ clean: true }, { clean: false }] });
     expect(lastPracticed('sweep-three')).toBe(second.at);
+  });
+
+  it('saves a try with its answer when there was no room for it before', () => {
+    settleRun('swing', run('01'), { clean: true }, { tempo: 64, result: 60 });
+    expect(practiceRecord('swing')).toEqual({ parts: { wait: { tempo: 64, best: 60 } }, runs: [run('01', { clean: true })] });
   });
 
   it('never lowers the best, and forgets the oldest tries', () => {
     for (let i = 0; i < 205; i++) recordRun('two-chords', run('01', { at: new Date(1e12 + i * 1000).toISOString(), part: 'c-am' }));
     const { runs } = practiceRecord('two-chords')!;
     expect(runs).toHaveLength(200);
-    settleRun('two-chords', runs[0].at, { count: 40 }, { result: 40 });
-    settleRun('two-chords', runs[1].at, { count: 31 }, { result: 31 });
+    settleRun('two-chords', runs[0], { count: 40 }, { result: 40 });
+    settleRun('two-chords', runs[1], { count: 31 }, { result: 31 });
     expect(practiceRecord('two-chords')!.parts['c-am'].best).toBe(40);
   });
 
@@ -71,10 +76,10 @@ describe('what was practiced', () => {
     });
 
     it('takes the answer to a try, and a tempo with no try yet', () => {
-      const asked = log({}, [run('01')]);
+      const asked = log({ wait: { tempo: 60 } }, [run('01')]);
       const answered = log({ wait: { tempo: 64, best: 60 } }, [run('01', { clean: true })]);
-      expect(mergePractice(asked, answered)).toMatchObject({ changes: 2, merged: { exercises: { swing: { runs: [{ clean: true }] } } } });
-      expect(swing(mergePractice(answered, asked).merged).runs).toMatchObject([{ clean: true }]);
+      expect(mergePractice(asked, answered)).toMatchObject({ changes: 2, merged: { exercises: { swing: { parts: { wait: { tempo: 64, best: 60 } }, runs: [{ clean: true }] } } } });
+      expect(mergePractice(answered, asked)).toMatchObject({ changes: 0, merged: { exercises: { swing: { parts: { wait: { tempo: 64 } }, runs: [{ clean: true }] } } } });
       expect(mergePractice(parsePractice({}), log({ wait: { tempo: 70 } }, [])).changes).toBe(1);
     });
 

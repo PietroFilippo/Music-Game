@@ -3,7 +3,7 @@ import { useStringNames } from '../components/useStringNames';
 import { useI18n } from '../hooks/useI18n';
 import { TICKS_PER_QUARTER } from '../music/timing';
 import { describeBars } from './describe';
-import { fitScale, layoutPattern, NAMES_ROOM, placeOf, type Chunk } from './layout';
+import { fitScale, layoutPattern, middleOf, NAMES_ROOM, placeOf, type Chunk } from './layout';
 import { BAR_TICKS, BEATS, beamed, beatOf, degreeOf, isPlayed, placeBars, triplets, type Bar, type PatternEvent } from './pattern';
 import { neededSigns, staffHeight } from './staff-room';
 import { chordText } from './text';
@@ -346,9 +346,8 @@ function TabLine({ events, bars, line, width, beatWidth, first, groups, ring, on
       {inLine.map(e => {
         const x = at(e.start);
         if (!isPlayed(e)) {
-          const whole = e.duration === 'w';
-          const restY = whole ? stringY(1) : e.duration === 'h' ? stringY(3) : stringY(2) + GAP / 2;
-          return <g key={e.start} className="pattern-rest" transform={`translate(${whole ? x + beatWidth * 1.5 : x} ${restY})`}>{RESTS[e.duration]}</g>;
+          const restY = e.duration === 'w' ? stringY(1) : e.duration === 'h' ? stringY(3) : stringY(2) + GAP / 2;
+          return <g key={e.start} className="pattern-rest" transform={`translate(${middleOf(line, e, beatWidth)} ${restY})`}>{RESTS[e.duration]}</g>;
         }
         return (
           <g key={e.start}>

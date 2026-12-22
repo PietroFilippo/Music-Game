@@ -44,8 +44,16 @@ export interface LoopOptions {
   onEnd?: (end: LoopEnd) => void;
 }
 
-/** How a playback ended: after its last lap or stopped before it, the whole laps it played, and for how long after the count-in. */
-export interface LoopEnd { finished: boolean; laps: number; seconds: number }
+/** How a playback ended. */
+export interface LoopEnd {
+  /** After its last lap, not stopped before it. */
+  finished: boolean;
+  /** The whole laps it played. */
+  laps: number;
+  /** How long it played, after the count-in, and the slowest tempo it had in that time. */
+  seconds: number;
+  tempo: number;
+}
 
 export interface LoopPosition {
   /** Ticks into the lap; negative while counting in. */
@@ -114,11 +122,19 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
   const out = ctx.createGain();
   out.connect(ctx.destination);
   // The tempo from each change on: the time of a tick follows from it. The earlier ones hold for what is still to be heard.
-  const tempos = [{ time: ctx.currentTime + 0.1, tick: -lead, rate: secondsPerTick(tempo) }];
-  const begins = tempos[0].time + lead * tempos[0].rate;
+  const tempos = [{ time: ctx.currentTime + 0.1, tick: -lead, tempo, rate: secondsPerTick(tempo) }];
   const newest = () => tempos[tempos.length - 1];
+  /** The last change that has come, or the first. */
+  const inForce = (come: (change: typeof tempos[number]) => boolean) => {
+    let i = tempos.length - 1;
+    while (i > 0 && !come(tempos[i])) i--;
+    return tempos[i];
+  };
   let scheduled = newest().time;
-  const timeOf = (tick: number) => newest().time + (tick - newest().tick) * newest().rate;
+  const timeOf = (tick: number) => {
+    const { time, tick: from, rate } = inForce(change => change.tick <= tick);
+    return time + (tick - from) * rate;
+  };
   let playing: { source: AudioBufferSourceNode; ends: number }[] = [];
 
   const sound = (item: Item, at: number) => {
@@ -156,20 +172,23 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
 
   let stopped = false;
   // The moment being heard: the clock runs ahead of the speakers, by a lot over Bluetooth.
-  const heardTime = () => ctx.currentTime - (ctx.outputLatency || 0);
   const heard = () => {
-    const now = heardTime();
-    while (tempos.length > 1 && tempos[1].time <= now) tempos.shift();
-    const [{ time, tick, rate }] = tempos;
+    const now = ctx.currentTime - (ctx.outputLatency || 0);
+    const { time, tick, rate } = inForce(change => change.time <= now);
     return Math.min(endTick, tick + (now - time) / rate);
   };
-  const finish = (finished: boolean, stalledAt?: number) => {
+  const stalled = () => !!next && ctx.currentTime - timeOf(next.tick) > STALLED;
+  const finish = (finished: boolean) => {
     if (stopped) return;
     stopped = true;
+    // After a stall, the first thing that was not played is where it ended.
+    const last = Math.max(0, stalled() ? next!.tick : heard());
+    const during = tempos.filter((change, i) => change.tick < last && (tempos[i + 1]?.tick ?? Infinity) > 0);
     const end = {
       finished,
-      laps: finished ? laps! : Math.max(0, Math.floor((stalledAt ?? heard()) / plan.length)),
-      seconds: Math.max(0, (stalledAt === undefined ? heardTime() : timeOf(stalledAt)) - begins),
+      laps: finished ? laps! : Math.floor(last / plan.length),
+      seconds: timeOf(last) - timeOf(0),
+      tempo: during.length ? Math.min(...during.map(change => change.tempo)) : newest().tempo,
     };
     window.clearInterval(timer);
     document.removeEventListener('visibilitychange', pump);
@@ -186,8 +205,10 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
   };
   const pump = () => {
     const now = ctx.currentTime;
+    // A phone call or another app can suspend the sound; it goes on when the page is back.
+    if (ctx.state !== 'running' && !document.hidden) void ctx.resume().catch(() => {});
     // Going on in the middle would leave a hole in the time, and count as played what nobody heard.
-    if (next && now - timeOf(next.tick) > STALLED) return finish(false, next.tick);
+    if (stalled()) return finish(false);
     const horizon = now + (document.hidden ? AHEAD_HIDDEN : AHEAD);
     while (next && timeOf(next.tick) < horizon) {
       const at = timeOf(next.tick);
@@ -212,16 +233,17 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
       const last = newest();
       if (stopped || rate === last.rate) return;
       // What is already scheduled keeps its time: the new tempo starts right after it.
-      const from = Math.max(scheduled, last.time);
+      const from = Math.max(scheduled, last.time, ctx.currentTime);
       const tick = last.tick + (from - last.time) / last.rate;
       if (tick >= endTick) return;
-      if (from === last.time) last.rate = rate;
-      else tempos.push({ time: from, tick, rate });
+      if (from === last.time) Object.assign(last, { tempo: bpm, rate });
+      else tempos.push({ time: from, tick, tempo: bpm, rate });
     },
     setNotes: on => { notes = on; },
     position: () => {
       if (stopped) return null;
       const at = heard();
+      if (at >= endTick) return null;
       if (at < 0) return { tick: Math.max(-lead, at), lap: 0 };
       const n = Math.min(Math.floor(at / plan.length), laps === undefined ? Infinity : laps - 1);
       return { tick: at - n * plan.length, lap: n };

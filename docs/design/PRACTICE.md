@@ -12,7 +12,7 @@ The warm-ups and exercises behind the metronome icon on Home. The research they 
 
 ## The library
 
-38 exercises in six sections (fretting hand, picking hand, arpeggios and sweep, chords, scales and the neck, rhythm and time), with 125 parts: steps or versions, each with its own tab, starting tempo and goal. Reading drills, the seventh section of the research, wait for phase 3, when they can be generated.
+38 exercises in six sections (fretting hand, picking hand, arpeggios and sweep, chords, scales and the neck, rhythm and time), with 127 parts: steps or versions, each with its own tab, starting tempo and goal. Reading drills, the seventh section of the research, wait for phase 3, when they can be generated.
 
 - The content is in `src/practice/library/`, one file per section. Patterns are short text (`src/practice/pattern.ts` describes it) read into events; the same events draw the tab, draw the staff and are played, so they cannot disagree.
 - The tests check what a program can: every bar adds up, hammer-ons go up and pull-offs down on the same string, sweeps move in one direction with the same stroke, the notes named are the notes in the tab, the fingers match the chord charts, and both languages name the same notes. Fingers, tempos and wording are judgment. **No tab has been played on a real guitar yet.**

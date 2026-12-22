@@ -4,14 +4,14 @@ import { Icon } from '../components/Icon';
 import { useI18n } from '../hooks/useI18n';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { addFreePlay, allPractice, MAX_NOTE, removeFreePlay, type FreePlay as Entry } from '../store/practice';
-import { clock, elapsed, loadSession, LONGEST, NEW_SESSION, saveSession, SESSION_KEY, type Session } from './session';
+import { clock, elapsed, loadSession, LONGEST, NEW_SESSION, saveSession, SESSION_KEY, sessionUnsaved, type Session } from './session';
 
 /** Playing with no exercise: a clock and a place for notes, kept with the sessions before. */
 export function FreePlay() {
   const { t } = useI18n();
   const [session, setSession] = useState(loadSession);
   const [now, setNow] = useState(Date.now);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(sessionUnsaved);
   const time = elapsed(session, now);
   const running = session.since !== null && time < LONGEST;
   useWakeLock(running);
@@ -50,7 +50,7 @@ export function FreePlay() {
           <button type="button" className={`btn ${time >= LONGEST ? 'btn-primary' : 'btn-secondary'}`} disabled={time < 1000} onClick={finish}>{t('practice.free.finish')}</button>
         </div>
         {running && <p className="label">{t('practice.free.keeps')}</p>}
-        {failed && <p role="status">{t('practice.saveFailed')}</p>}
+        <p role="status" className="practice-said">{failed && t('practice.saveFailed')}</p>
         <label className="practice-note">
           <span className="label">{t('practice.free.note')}</span>
           <textarea rows={5} maxLength={MAX_NOTE} value={session.note} placeholder={t('practice.free.notePlaceholder')}

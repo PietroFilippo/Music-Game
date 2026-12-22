@@ -111,6 +111,9 @@ describe('a pattern on the page', () => {
     const events = placeBars(bars);
     expect(neededSigns(events, bars).flat()).toEqual(['#', '', 'n', '#', '#', '', '', '']);
     expect(neededSigns(events, bars, 48).flat().slice(0, 2)).toEqual(['#', '#']);
+    // The line begins while a note from the one before is still sounding.
+    const across = [bar('q. q. q', '3/6*3')];
+    expect(neededSigns(placeBars(across), across, 96).flat()).toEqual(['#', '', '#']);
   });
 
   it('writes the sound of a bend, and leaves muted strings around a note to the tab', () => {

@@ -65,7 +65,7 @@ describe('the loop player', () => {
     expect(loop.position()).toMatchObject({ lap: 1 });
     expect(onEnd).not.toHaveBeenCalled();
     pass(1.1);
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ finished: true, laps: 2, seconds: expect.closeTo(4, 1) });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ finished: true, laps: 2, seconds: expect.closeTo(4, 1), tempo: 60 });
     expect(loop.position()).toBeNull();
     // Two clicks to count in, then a click, and a click with a note, twice.
     expect(times()).toEqual([0, 1, 2, 3, 3, 4, 5, 5]);
@@ -101,7 +101,7 @@ describe('the loop player', () => {
     pass(4.5);
     loop.stop();
     loop.stop();
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ finished: false, laps: 2, seconds: expect.closeTo(4.4, 1) });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ finished: false, laps: 2, seconds: expect.closeTo(4.4, 1), tempo: 60 });
     const count = started.length;
     pass(3);
     expect(started).toHaveLength(count);
@@ -133,6 +133,25 @@ describe('the loop player', () => {
     expect(onEnd).toHaveBeenCalledOnce();
   });
 
+  it('tells the slowest tempo it was played at, and for how long, without the count-in', () => {
+    const onEnd = vi.fn();
+    const loop = startLoop(PLAN, { tempo: 60, laps: 3, onEnd })!;
+    pass(1);
+    loop.setTempo(120);
+    pass(1.5);
+    loop.setTempo(90);
+    pass(0.4);
+    loop.setTempo(100);
+    while (loop.position()!.lap < 2 || loop.position()!.tick < 90) pass(0.01);
+    // Too late to be heard: the end is already on its way.
+    loop.setTempo(30);
+    pass(1);
+    const [{ seconds, ...end }] = onEnd.mock.calls[0];
+    expect(end).toEqual({ finished: true, laps: 3, tempo: 90 });
+    expect(seconds).toBeGreaterThan(3);
+    expect(seconds).toBeLessThan(4);
+  });
+
   it('schedules further ahead as soon as the page is hidden', () => {
     startLoop(PLAN, { tempo: 60, countIn: false, notes: false });
     pass(0.2);
@@ -149,7 +168,7 @@ describe('the loop player', () => {
     pass(2.5);
     now += 60;
     vi.advanceTimersByTime(50);
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ finished: false, laps: 1, seconds: expect.closeTo(3, 1) });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ finished: false, laps: 1, seconds: expect.closeTo(3, 1), tempo: 60 });
   });
 
   it('gives way to another playback', () => {

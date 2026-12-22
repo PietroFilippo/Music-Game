@@ -3,8 +3,7 @@ import type { LoopPlan } from '../audio/loop';
 import { Icon } from '../components/Icon';
 import { focusIfLost } from '../hooks/screen';
 import { useI18n } from '../hooks/useI18n';
-import { practiceRecord, recordRun, settleRun } from '../store/practice';
-import { saveFailed } from '../store/storage';
+import { practiceRecord, recordRun, settleRun, type PracticeRun } from '../store/practice';
 import type { Exercise, Part } from './library';
 import { usePlayer } from './usePlayer';
 
@@ -30,9 +29,9 @@ export function CountedMinute({ exercise, part, next, onChoose }: {
   const { seconds, goal } = exercise.count!;
   const player = usePlayer();
   const { playing } = player;
-  const [ended, setEnded] = useState<string | null>(null);
+  const [ended, setEnded] = useState<PracticeRun | null>(null);
   const [typed, setTyped] = useState('');
-  const [told, setTold] = useState<{ n: number; best: boolean } | null>(null);
+  const [told, setTold] = useState<{ n: number; best: boolean; saved: boolean } | null>(null);
   const [silent, setSilent] = useState(false);
   const best = practiceRecord(id)?.parts[part.id]?.best;
   const field = useRef<HTMLInputElement>(null);
@@ -52,9 +51,9 @@ export function CountedMinute({ exercise, part, next, onChoose }: {
       tempo: 60, laps: 1,
       onEnd: ({ finished }) => {
         if (!finished) return;
-        const at = new Date().toISOString();
-        recordRun(id, { at, part: part.id, tempo: 0, clean: null, seconds });
-        setEnded(at);
+        const run = { at: new Date().toISOString(), part: part.id, tempo: 0, clean: null, seconds };
+        recordRun(id, run);
+        setEnded(run);
       },
     }));
   };
@@ -62,8 +61,8 @@ export function CountedMinute({ exercise, part, next, onChoose }: {
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!ended || !(n >= 1)) return;
-    settleRun(id, ended, { count: n }, { result: n });
-    setTold({ n, best: n > (best ?? 0) });
+    const saved = settleRun(id, ended, { count: n }, { result: n });
+    setTold({ n, best: n > (best ?? 0), saved });
     setEnded(null);
   };
   const reached = !!told && told.n >= goal;
@@ -72,7 +71,7 @@ export function CountedMinute({ exercise, part, next, onChoose }: {
     <div role="status" className="practice-told">
       {silent && <p>{t('practice.noSound')}</p>}
       {told && <p>{t(reached ? 'practice.told.countGoal' : told.best ? 'practice.told.countBest' : 'practice.told.count', { n: told.n })}</p>}
-      {told && saveFailed() && <p>{t('practice.saveFailed')}</p>}
+      {told && !told.saved && <p>{t('practice.saveFailed')}</p>}
     </div>
   );
   if (ended) {

@@ -3,7 +3,7 @@ import { Accidental, Articulation, Barline, Beam, Dot, Formatter, Modifier, Stav
 import { INK, startDrawing, styleStave } from '../components/notation';
 import { TICKS_PER_QUARTER } from '../music/timing';
 import { usePaletteVersion } from '../theme/useTheme';
-import { NAMES_ROOM, placeOf, type Chunk } from './layout';
+import { middleOf, NAMES_ROOM, placeOf, type Chunk } from './layout';
 import { BAR_TICKS, beamed, isPlayed, triplets, type Bar, type PatternEvent } from './pattern';
 import { neededSigns, writtenKeys, type StaffRoom } from './staff-room';
 
@@ -31,6 +31,13 @@ export function PatternStaff({ events, bars, line, width, beatWidth, room, first
     const el = ref.current;
     if (!el) return;
     const ctx = startDrawing(el, width, height);
+    const svg = el.querySelector('svg');
+    svg?.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    // As wide as its line, like the tab below it.
+    svg?.removeAttribute('width');
+    svg?.removeAttribute('height');
+    svg?.style.removeProperty('width');
+    svg?.style.removeProperty('height');
     const end = line[line.length - 1];
     const stave = new Stave(NAMES_ROOM, top - ABOVE_STAFF, end.end - NAMES_ROOM).addClef('treble');
     if (first) stave.addTimeSignature('4/4');
@@ -51,6 +58,8 @@ export function PatternStaff({ events, bars, line, width, beatWidth, room, first
     const ink = { fillStyle: INK.glyph, strokeStyle: INK.glyph };
     const signs = neededSigns(events, bars, line[0].from);
     const inLine = events.filter(e => placeOf(line, e.start, beatWidth) !== null);
+    // Half of a bar whose one long note is on the line before.
+    if (!inLine.length) return;
     const notes = inLine.map(event => {
       const code = `${event.duration}${event.dot ? 'd' : ''}`;
       const keys = writtenKeys(event, bars);
@@ -88,8 +97,7 @@ export function PatternStaff({ events, bars, line, width, beatWidth, room, first
       note.setStave(stave);
       const context = note.checkTickContext();
       const offset = note.getAbsoluteX() - context.getX();
-      const middle = !isPlayed(event) && event.duration === 'w' ? beatWidth * 1.5 : 0;
-      context.setX(placeOf(line, event.start, beatWidth)! + middle - note.getGlyphWidth() / 2 - offset);
+      context.setX(middleOf(line, event, beatWidth) - note.getGlyphWidth() / 2 - offset);
     });
     voice.draw(ctx, stave);
     beams.forEach(beam => { beam.setStyle(ink); beam.setContext(ctx).draw(); });
@@ -104,13 +112,6 @@ export function PatternStaff({ events, bars, line, width, beatWidth, room, first
         first_note: before && inLine.includes(before) ? noteOf(before) : undefined, last_note: noteOf(event), first_indices: [0], last_indices: [0],
       }).setContext(ctx).draw();
     }
-    const svg = el.querySelector('svg');
-    svg?.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    // As wide as its line, like the tab below it.
-    svg?.removeAttribute('width');
-    svg?.removeAttribute('height');
-    svg?.style.removeProperty('width');
-    svg?.style.removeProperty('height');
   }, [events, bars, line, width, beatWidth, height, top, first, palette]);
   return <div ref={ref} />;
 }

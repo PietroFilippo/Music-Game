@@ -1,5 +1,5 @@
 import { TICKS_PER_QUARTER } from '../music/timing';
-import { BAR_TICKS, BEATS, notesPerBeat, type PatternEvent } from './pattern';
+import { BAR_TICKS, BEATS, isPlayed, notesPerBeat, type PatternEvent } from './pattern';
 
 // Where a pattern's notes go on the page. Every beat takes the same width, on
 // every line, so the distance between two numbers is the time between them:
@@ -118,4 +118,12 @@ export function fitScale(events: readonly PatternEvent[], bars: number, { pixels
 export function placeOf(line: readonly Chunk[], tick: number, beatWidth: number): number | null {
   const chunk = line.find(c => c.from <= tick && tick < c.to);
   return chunk ? chunk.start + ((tick - chunk.from) / TICKS_PER_QUARTER) * beatWidth : null;
+}
+
+/** Where an event is drawn: at its tick, or a whole rest in the middle of its bar, or of the part of it on this line. */
+export function middleOf(line: readonly Chunk[], event: PatternEvent, beatWidth: number): number {
+  const x = placeOf(line, event.start, beatWidth)!;
+  if (isPlayed(event) || event.duration !== 'w') return x;
+  const chunk = line.find(c => c.from === event.start)!;
+  return x + ((beatsOf(chunk) - 1) / 2) * beatWidth;
 }

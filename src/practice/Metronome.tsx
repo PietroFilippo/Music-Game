@@ -79,7 +79,7 @@ export function Metronome() {
           {t('practice.metronome.tap')}
         </button>
       </div>
-      {silent && <p role="status">{t('practice.noSound')}</p>}
+      <p role="status" className="practice-said">{silent && t('practice.noSound')}</p>
       <Options label={t('practice.metronome.beats')} values={BEATS_IN_BAR} value={prefs.beats} onChange={beats => change({ beats })} />
       <Options label={t('practice.metronome.subdivision')} values={SUBDIVISIONS} value={prefs.subdivision} onChange={subdivision => change({ subdivision })} />
       {prefs.beats === 4 && (

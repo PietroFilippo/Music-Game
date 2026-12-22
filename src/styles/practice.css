@@ -131,6 +131,7 @@
 }
 /* Stays in the page while it says nothing, so screen readers notice when it does. */
 .practice-told:empty { margin-bottom: -10px; }
+.practice-said:empty { margin-bottom: calc(-1 * var(--s4)); }
 .practice-told p { line-height: 1.45; font-weight: 500; }
 .practice-buttons { display: flex; align-items: center; gap: 10px; }
 .practice-buttons .btn { flex: 1; }
