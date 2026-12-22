@@ -1,0 +1,27 @@
+name: Desktop shell
+on:
+  push:
+    paths: ['src-tauri/**', '.github/workflows/desktop.yml']
+  pull_request:
+    paths: ['src-tauri/**', '.github/workflows/desktop.yml']
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - run: npm ci
+      # The shell embeds the built page, so its tests compile only once dist/ exists.
+      - run: npm run build
+      - run: cargo test --lib --locked
+        working-directory: src-tauri

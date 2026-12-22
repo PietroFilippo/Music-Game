@@ -234,6 +234,9 @@ fn hide_main<R: Runtime>(window: &WebviewWindow<R>) {
     if let Some(window) = app.get_webview_window(MAIN) {
       if !window.is_visible().unwrap_or(true) {
         let _ = window.destroy();
+        // An unfinished quiz went with the window, so nothing keeps Continue off any more.
+        app.state::<Shell>().tray.lock().unwrap().continue_enabled = true;
+        refresh_tray(&app);
       }
     }
   });
