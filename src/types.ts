@@ -8,6 +8,7 @@ export const GAME_IDS = [
   'triades', 'inversoes-triades', 'arpejos-triades', 'triades-progressoes',
   'tetrades', 'tetrades-formacoes', 'arpejos-tetrades', 'tetrades-aplicacao',
   'notas-graves', 'primeira-posicao', 'notas-agudas', 'pausas', 'colcheias', 'ponto-ligadura', 'formulas-compasso',
+  'quinta-posicao',
 ] as const;
 export type GameId = typeof GAME_IDS[number];
 

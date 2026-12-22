@@ -115,6 +115,7 @@ describe('module 5 question banks', () => {
       'ponto-ligadura': [19, 19, 15, 13],
       'formulas-compasso': [16, 21, 15],
       'notas-agudas': [6, 8, 5, 6],
+      'quinta-posicao': [28, 32, 24, 68],
     });
   });
 });

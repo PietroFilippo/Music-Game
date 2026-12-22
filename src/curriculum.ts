@@ -33,11 +33,11 @@ export const COURSE_MODULES: readonly CourseModule[] = [
     topicKeys: [],
   },
   // Reading on the guitar (docs/ROADMAP.md, Module 5). Topic 9 shipped with
-  // the first phase; topics 3–6 went before it, 7–8 will too, and topic 10 after it.
+  // the first phase; topics 3–6 went before it, 7–8 will too, and topic 10 comes last.
   {
     id: 'reading', number: 5,
-    games: ['notas-graves', 'primeira-posicao', 'pausas', 'colcheias', 'ponto-ligadura', 'formulas-compasso', 'notas-agudas'],
-    topicKeys: ['key-signatures', 'measure-accidentals', 'fifth-position'],
+    games: ['notas-graves', 'primeira-posicao', 'pausas', 'colcheias', 'ponto-ligadura', 'formulas-compasso', 'notas-agudas', 'quinta-posicao'],
+    topicKeys: ['key-signatures', 'measure-accidentals'],
   },
 ];
 

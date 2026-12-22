@@ -2,6 +2,7 @@ import type { Language, Notation } from '../../types';
 import { balancedDeck, ROUNDS } from '../fretboard/deck';
 import { createCopy, type FretboardQuestion } from '../fretboard/model';
 import { octaveShift } from './common';
+import { fifthPositionQuestions, fifthSubject } from './fifth-position';
 import { firstPositionQuestions } from './first-position';
 import { highNoteQuestions } from './high-notes';
 import { lowNoteQuestions } from './low-notes';
@@ -13,7 +14,7 @@ import { restQuestions, restSubject } from './rests';
 export { NECK_FRETS } from '../fretboard/model';
 
 /** Module 5's built topics, in course order; phase 3 inserts topics 7 and 8 before notas-agudas. */
-export const MODULE_FIVE_IDS = ['notas-graves', 'primeira-posicao', 'pausas', 'colcheias', 'ponto-ligadura', 'formulas-compasso', 'notas-agudas'] as const;
+export const MODULE_FIVE_IDS = ['notas-graves', 'primeira-posicao', 'pausas', 'colcheias', 'ponto-ligadura', 'formulas-compasso', 'notas-agudas', 'quinta-posicao'] as const;
 export type ModuleFiveId = typeof MODULE_FIVE_IDS[number];
 
 // Question groups, one per question type.
@@ -27,6 +28,7 @@ export function createQuestionGroups(id: ModuleFiveId, language: Language, notat
     case 'ponto-ligadura': return dotTieQuestions(copy);
     case 'formulas-compasso': return meterQuestions(copy);
     case 'notas-agudas': return highNoteQuestions(copy);
+    case 'quinta-posicao': return fifthPositionQuestions(copy);
   }
 }
 
@@ -46,14 +48,15 @@ export function questionSubject(questionId: string): string {
   return `note:${kind === 'ottava' ? octaveShift(key, 1) : key}`;
 }
 
-// First Position asks a note's place and its finger, and rings every note of a
-// phrase, so its decks keep one question per note and per phrase; the rhythm
-// topics show each line once. The other topics' small groups share their few
+// First and Fifth Position ask a note's place and its finger, and ring every
+// note of a phrase, so their decks keep one question per note and per phrase;
+// the rhythm topics show each line once. The other topics' small groups share their few
 // notes, so there it would unbalance decks.
 export function createQuestionDeck(id: ModuleFiveId, language: Language, notation: Notation): FretboardQuestion[] {
   const subject = id === 'primeira-posicao' ? (q: FretboardQuestion) => questionSubject(q.id)
     : id === 'pausas' ? (q: FretboardQuestion) => restSubject(q.id)
       : id === 'colcheias' || id === 'ponto-ligadura' ? (q: FretboardQuestion) => countingSubject(q.id)
-        : id === 'formulas-compasso' ? (q: FretboardQuestion) => meterSubject(q.id) : undefined;
+        : id === 'formulas-compasso' ? (q: FretboardQuestion) => meterSubject(q.id)
+          : id === 'quinta-posicao' ? (q: FretboardQuestion) => fifthSubject(q.id) : undefined;
   return balancedDeck(createQuestionGroups(id, language, notation), ROUNDS, subject);
 }

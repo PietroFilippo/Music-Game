@@ -45,6 +45,7 @@ export const LESSONS: Record<GameId, ComponentType<LessonProps>> = {
   colcheias: moduleFiveLesson('colcheias'),
   'ponto-ligadura': moduleFiveLesson('ponto-ligadura'),
   'formulas-compasso': moduleFiveLesson('formulas-compasso'),
+  'quinta-posicao': moduleFiveLesson('quinta-posicao'),
 };
 
 function moduleLesson(id: ModuleOneId) {

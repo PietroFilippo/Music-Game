@@ -19,11 +19,11 @@ describe('course modules', () => {
     expect(COURSE_MODULES.map(m => m.number)).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it('lists Module 5 with its built topics in course order and the three still to come', () => {
+  it('lists Module 5 with its built topics in course order and the two still to come', () => {
     expect(COURSE_MODULES.find(m => m.id === 'reading')).toEqual({
       id: 'reading', number: 5,
-      games: ['notas-graves', 'primeira-posicao', 'pausas', 'colcheias', 'ponto-ligadura', 'formulas-compasso', 'notas-agudas'],
-      topicKeys: ['key-signatures', 'measure-accidentals', 'fifth-position'],
+      games: ['notas-graves', 'primeira-posicao', 'pausas', 'colcheias', 'ponto-ligadura', 'formulas-compasso', 'notas-agudas', 'quinta-posicao'],
+      topicKeys: ['key-signatures', 'measure-accidentals'],
     });
   });
 });
@@ -34,7 +34,7 @@ describe('next unplayed topic', () => {
       ...BASICS,
       'notas-graves', 'triades', 'primeira-posicao', 'inversoes-triades', 'pausas', 'arpejos-triades',
       'colcheias', 'triades-progressoes', 'ponto-ligadura', 'tetrades', 'formulas-compasso', 'tetrades-formacoes', 'notas-agudas',
-      'arpejos-tetrades', 'tetrades-aplicacao',
+      'arpejos-tetrades', 'quinta-posicao', 'tetrades-aplicacao',
     ]);
     expect([...practiceOrder()].sort()).toEqual([...GAME_IDS].sort());
   });
