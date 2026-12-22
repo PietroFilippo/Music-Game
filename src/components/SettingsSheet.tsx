@@ -137,6 +137,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const delayId = useId();
   const soundId = useId();
   const delayFill = ((settings.autoAdvanceDelayMs - AUTO_DELAY_MIN_MS) / (AUTO_DELAY_MAX_MS - AUTO_DELAY_MIN_MS)) * 100;
+  const delay = `${(settings.autoAdvanceDelayMs / 1000).toLocaleString(lang === 'pt' ? 'pt-BR' : 'en', { minimumFractionDigits: 1 })} s`;
 
   return (
     <Sheet title={t('settings.title')} onClose={onClose}>
@@ -151,9 +152,9 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           <label className="setting-label" htmlFor={delayId}>{t('settings.autoDelay')}</label>
           <div className="setting-slider">
             <input id={delayId} type="range" min={AUTO_DELAY_MIN_MS} max={AUTO_DELAY_MAX_MS} step={100}
-              value={settings.autoAdvanceDelayMs} onChange={e => setAutoAdvanceDelayMs(Number(e.target.value))}
+              value={settings.autoAdvanceDelayMs} aria-valuetext={delay} onChange={e => setAutoAdvanceDelayMs(Number(e.target.value))}
               style={{ '--fill': `${delayFill}%` } as CSSProperties} />
-            <output htmlFor={delayId} className="readout">{(settings.autoAdvanceDelayMs / 1000).toFixed(1)} s</output>
+            <output htmlFor={delayId} className="readout">{delay}</output>
           </div>
         </div>
       )}

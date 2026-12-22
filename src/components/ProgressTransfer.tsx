@@ -32,7 +32,8 @@ async function saveExport(language: Language): Promise<boolean> {
     link.href = url;
     link.download = name;
     link.click();
-    URL.revokeObjectURL(url);
+    // Some browsers start the download after this returns and still need the address.
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
   markExported(now);
   return true;
@@ -59,7 +60,11 @@ export function ProgressTransfer() {
 
   const exportNow = async () => {
     setMessage(null);
-    if (await saveExport(lang).catch(() => false)) setExported(lastExport());
+    try {
+      if (await saveExport(lang)) setExported(lastExport());
+    } catch {
+      setMessage(t('transfer.exportFailed'));
+    }
   };
 
   const importFile = async (e: ChangeEvent<HTMLInputElement>) => {
