@@ -1,9 +1,14 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import type { LoopOptions, LoopPlan } from '../audio/loop';
 import { allPractice, practiceRecord } from '../store/practice';
+// App loads these on demand. Loaded here first, that takes little, but still a moment when every test file runs at once.
+import './ExercisePage';
+import type { PracticeId } from './ids';
+import './Practice';
 
+configure({ asyncUtilTimeout: 5000 });
 // The staff is drawn in the browser; playback is timed in loop.test.ts.
 vi.mock('./PatternStaff', () => ({ PatternStaff: () => <div>Staff</div> }));
 vi.mock('../components/WelcomePicture', () => ({ WelcomePicture: () => null }));
@@ -27,12 +32,14 @@ const rows = () => [...document.querySelectorAll('.practice-row-title')].map(e =
 async function openList() {
   render(<App />);
   click('Exercises and warm-ups');
-  await screen.findByRole('heading', { name: 'Fretting hand' }, { timeout: 10_000 });
+  await screen.findByText('Fretting hand', { selector: 'h2' });
 }
-async function openExercise(title: string) {
-  await openList();
-  click(title);
-  await screen.findByRole('heading', { name: title, level: 1 }, { timeout: 10_000 });
+const openRow = (title: string) => fireEvent.click(screen.getByText(title, { selector: '.practice-row-title' }));
+/** As after a reload of its page. */
+async function openExercise(id: PracticeId) {
+  window.history.replaceState({ route: `practice:${id}` }, '');
+  render(<App />);
+  await screen.findByRole('main');
 }
 beforeEach(() => { sound = true; localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' })); });
 
@@ -76,7 +83,7 @@ describe('the list of exercises', () => {
   it('goes back from an exercise to its place in the search, then Home', async () => {
     await openList();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'sweep' } });
-    click('Three-string sweep');
+    openRow('Three-string sweep');
     await screen.findByRole('heading', { name: 'Three-string sweep', level: 1 });
     act(() => { window.history.back(); });
     const row = await screen.findByRole('button', { name: 'Three-string sweep' });
@@ -89,7 +96,7 @@ describe('the list of exercises', () => {
 
 describe('an exercise', () => {
   it('plays along, asks how it went and moves the tempo', async () => {
-    await openExercise('Three-string sweep');
+    await openExercise('sweep-three');
     click('Play along');
     expect(last.options).toMatchObject({ tempo: 60, notes: false, countIn: true, laps: 5 });
     expect(screen.getByText('Get ready: 1')).toBeDefined();
@@ -110,7 +117,7 @@ describe('an exercise', () => {
   });
 
   it('offers the next part at the goal', async () => {
-    await openExercise('Three-string sweep');
+    await openExercise('sweep-three');
     fireEvent.change(screen.getByRole('slider', { name: 'Tempo' }), { target: { value: '80' } });
     click('Play along');
     finish();
@@ -121,7 +128,7 @@ describe('an exercise', () => {
   });
 
   it('counts a try at its slowest tempo, and not at all before one time through', async () => {
-    await openExercise('Three-string sweep');
+    await openExercise('sweep-three');
     click('Play along');
     fireEvent.change(screen.getByRole('slider', { name: 'Tempo' }), { target: { value: '50' } });
     fireEvent.change(screen.getByRole('slider', { name: 'Tempo' }), { target: { value: '90' } });
@@ -135,7 +142,7 @@ describe('an exercise', () => {
   });
 
   it('repeats one measure without calling it a best, and goes back to the whole', async () => {
-    await openExercise('Hammer-on and pull-off pairs');
+    await openExercise('finger-pairs');
     click('Measure 2');
     click('Play along');
     expect(last.plan.length).toBe(192);
@@ -147,7 +154,7 @@ describe('an exercise', () => {
   });
 
   it('only listens without keeping a try, and stops when the part changes', async () => {
-    await openExercise('Three-string sweep');
+    await openExercise('sweep-three');
     click('Listen');
     expect(last.options).toMatchObject({ notes: true, countIn: false });
     const { stop } = last;
@@ -157,7 +164,7 @@ describe('an exercise', () => {
   });
 
   it('counts changes in a minute', async () => {
-    await openExercise('Two chords, one minute');
+    await openExercise('two-chords');
     click('Start the minute');
     finish();
     fireEvent.change(screen.getByLabelText('How many changes did you make?'), { target: { value: '42' } });
@@ -169,7 +176,7 @@ describe('an exercise', () => {
 
   it('says so where there is no sound', async () => {
     sound = false;
-    await openExercise('Three-string sweep');
+    await openExercise('sweep-three');
     click('Listen');
     expect(screen.getByText(/^This browser has no sound here/)).toBeDefined();
   });

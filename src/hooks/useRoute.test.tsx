@@ -26,7 +26,8 @@ const traverse = (move: () => void) => act(() => new Promise<void>(resolve => {
   window.addEventListener('popstate', () => resolve(), { once: true });
   move();
 }));
-const settled = () => act(() => new Promise(resolve => setTimeout(resolve, 60)));
+/** Time for traversals to finish: several waits in a row, since one long one can end first on a busy machine. */
+const settled = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setTimeout(resolve, 10)); });
 
 describe('the screen in the browser history', () => {
   it('goes back to Home from any screen in one step', async () => {
