@@ -1,5 +1,5 @@
 import type { Language } from '../../types';
-import { drawnIn, KEY_SIGNATURES, type KeyId } from '../../music/keys';
+import { KEY_SIGNATURES, type KeyId } from '../../music/keys';
 import { describeKeyedLine } from '../../music/staff-place';
 import { buildLine, isRest, lineSound, writtenKey, type NoteEvent, type RhythmLine } from '../../music/timing';
 import type { FretPosition } from '../../music/guitar';
@@ -68,8 +68,3 @@ export function keyCopy(c: Copy, r: ReadingCopy) {
   };
   return { keyName, signedNotes, noteName, shortName, namedDrawing };
 }
-
-export type KeyCopy = ReturnType<typeof keyCopy>;
-
-/** A real note as a staff drawing on its own under a signature: with a sign only where the signature does not give it. */
-export const drawnAlone = (key: KeyId, real: string): QuestionVisual => ({ kind: 'staff', vexKey: drawnIn(key, real), signature: key });

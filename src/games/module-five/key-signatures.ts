@@ -5,7 +5,7 @@ import { staffStep } from '../../music/staff-place';
 import { shuffle } from '../../music/theory';
 import type { BoardView, Choice, Copy, ModuleTwoQuestion as Question } from '../fretboard/model';
 import { noteKey } from '../fretboard/model';
-import { diatonicShift, FIRST_POSITION, firstPositionOf, notated, parseVexKey, readingCopy } from './common';
+import { capital, diatonicShift, FIRST_POSITION, firstPositionOf, notated, parseVexKey, readingCopy } from './common';
 import { assignNumberWindows } from './counting';
 import { phraseId } from './first-position';
 import { keyCopy, keyedDrawing, keyedLine, keyedSound, realPitches } from './keyed';
@@ -115,7 +115,6 @@ export function keySignatureQuestions(c: Copy): Question[][] {
   const { text } = c;
   const r = readingCopy(c);
   const k = keyCopy(c, r);
-  const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
   const signWord = (key: KeyId, plural = false) => (KEY_SIGNATURES[key].sign === 'b'
     ? text(plural ? 'bemóis' : 'bemol', plural ? 'flats' : 'flat') : text(plural ? 'sustenidos' : 'sustenido', plural ? 'sharps' : 'sharp'));
   /** "The signature has F♯ and C♯: D major or B minor." */
@@ -143,10 +142,6 @@ export function keySignatureQuestions(c: Copy): Question[][] {
       `This note, ${r.place(drawn)}, is ${plain}: with the signature, ${r.named(real)}.${elsewhere}`,
     );
   };
-  const played = (real: string) => {
-    const places = firstPositionOf(real).map(p => (p.fret === 0 ? c.where(p) : `${c.where(p)} (${text('dedo', 'finger')} ${p.fret})`));
-    return text(`Na primeira posição: ${r.or(places)}.`, `In first position: ${r.or(places)}.`);
-  };
   const board: BoardView = { stringLabels: 'name', showFretNumbers: true, zone: FIRST_POSITION };
   /** The note in first position, and the same letter in its other octaves there, each as the signature has it. */
   const octaves = (key: KeyId, drawn: string): BoardView => {
@@ -162,7 +157,7 @@ export function keySignatureQuestions(c: Copy): Question[][] {
   const shared = (key: KeyId, drawn: string) => {
     const real = inSignature(key, drawn);
     return {
-      explanation: `${says(key)} ${because(key, drawn, real)} ${played(real)}`,
+      explanation: `${says(key)} ${because(key, drawn, real)} ${r.inFirstPosition(real)}`,
       reveal: octaves(key, drawn),
       sound: { notes: [vexKeyToMidi(real) - GUITAR_WRITTEN_OFFSET] },
     };

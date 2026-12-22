@@ -5,7 +5,7 @@ import { shuffle } from '../../music/theory';
 import { isRest, placeEvents, rhythmId, type NoteEvent, type RhythmLine } from '../../music/timing';
 import type { BoardView, Choice, Copy, ModuleTwoQuestion as Question } from '../fretboard/model';
 import { noteKey } from '../fretboard/model';
-import { FIRST_POSITION, firstPositionOf, parseVexKey, readingCopy } from './common';
+import { capital, FIRST_POSITION, firstPositionOf, parseVexKey, readingCopy } from './common';
 import { phraseId } from './first-position';
 import { letterAndNeighbor } from './key-signatures';
 import { keyCopy, keyedDrawing, keyedLine, keyedSound, realPitches } from './keyed';
@@ -129,7 +129,6 @@ export const SIGN_ITEMS: readonly SignItem[] = [
 const SYMBOL: Record<string, string> = { '#': '♯', b: '♭', n: '♮' };
 export const NO_SIGN = 'none';
 
-const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 const itemId = (item: SignItem) => `${item.key}-${rhythmId(item.rhythm)}-${phraseId(item.pitches)}-${item.ring}`;
 
 export function accidentalMeasureQuestions(c: Copy): Question[][] {
@@ -251,12 +250,11 @@ export function accidentalMeasureQuestions(c: Copy): Question[][] {
     const ring = item.ring - 1;
     const real = realPitches(line)[ring];
     const accepts = firstPositionOf(real);
-    const places = accepts.map(p => (p.fret === 0 ? c.where(p) : `${c.where(p)} (${text('dedo', 'finger')} ${p.fret})`));
     return {
       id: `tap-${itemId(item)}`,
       prompt: text('Toque a nota circulada na primeira posição (casas 0 a 4).', 'Tap the ringed note in first position (frets 0–4).'),
       answer: { kind: 'board', visual: keyedDrawing(line, c.language, ring), board, accepts },
-      explanation: `${because(line, ring)} ${text(`Na primeira posição: ${r.or(places)}.`, `In first position: ${r.or(places)}.`)}`,
+      explanation: `${because(line, ring)} ${r.inFirstPosition(real)}`,
       reveal: { ...board, markers: accepts.map(p => r.marker(p, real)) },
       feedbackVisual: k.namedDrawing(line, ring),
       sound: keyedSound(line),

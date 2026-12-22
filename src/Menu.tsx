@@ -107,9 +107,11 @@ export function Menu({ from = null, onPlay, onLearn, onReview, onNavigate }: Pro
   const [expanded, setExpanded] = useState(() => loadExpanded(recommendTopic().id));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const toggle = (id: string) => {
-    const next = { ...expanded, [id]: !expanded[id] };
-    setExpanded(next);
-    writeStored(EXPANSION_KEY, next);
+    const open = !expanded[id];
+    setExpanded({ ...expanded, [id]: open });
+    // Only this module's: the others go on following the suggested topic.
+    const saved = readStored(EXPANSION_KEY);
+    writeStored(EXPANSION_KEY, { ...(saved && typeof saved === 'object' ? saved : {}), [id]: open });
   };
 
   const now = Date.now();

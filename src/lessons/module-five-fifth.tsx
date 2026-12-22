@@ -83,7 +83,7 @@ export function FifthPositionLesson({ onExit, onPractice }: LessonProps) {
   // Named like the quiz's lines, by where each note sits, and then its tab.
   const withTab = (line: RhythmLine, places: readonly FretPosition[]) => (
     <MeasureNotation line={line} tab
-      label={`${describeKeyedLine(line, lang).replace(/^Pauta sem tablatura/, 'Pauta com tablatura embaixo').replace(/^Staff alone/, 'Staff with tab below')} ${text('Tablatura', 'Tab')}: ${route(places)}.`} />
+      label={`${describeKeyedLine(line, lang, { tab: true })} ${text('Tablatura', 'Tab')}: ${route(places)}.`} />
   );
   const firstLine = placedLine(PHRASE, firstPlaces);
   const fifthLine = placedLine(PHRASE, fifthPlaces);

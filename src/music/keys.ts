@@ -127,7 +127,7 @@ export function drawnSigns(line: RhythmLine): DrawnSign[] {
 export interface PitchReason {
   /**
    * What decides it: a sign of its own, an earlier sign in its measure
-   * (`from`), a tie from a note before the barline (`from`), the signature, or
+   * (`from`), a tie that brings a sign over the barline (`from`), the signature, or
    * nothing at all (a plain natural).
    */
   by: 'own' | 'earlier' | 'tie' | 'signature' | 'plain';
@@ -174,9 +174,13 @@ export function pitchReasons(line: RhythmLine): (PitchReason | undefined)[] {
       if (barline !== undefined && means(signs[barline].sign) !== here.sign && inMeasure === undefined) ignored.barline = barline;
     }
     if (tiedInto(events, i)) {
-      const from = start(i);
-      // Within one measure a tie changes nothing; over the barline it is what keeps the sign.
-      if (placed[from].measure !== p.measure && here.sign !== signed) return { by: 'tie', from };
+      const first = start(i);
+      // Within one measure a tie changes nothing; over the barline it is what keeps the sign: the tied note's own,
+      // or one still in force there from earlier in its measure.
+      if (placed[first].measure !== p.measure && here.sign !== signed) {
+        const from = signs[first].sign ? first : lastSign(first, j => samePlace(j) && placed[j].measure === placed[first].measure);
+        return { by: 'tie', from: from ?? first };
+      }
     }
     if (signs[i].sign && !signs[i].courtesy) return { by: 'own' };
     const courtesy = signs[i].courtesy ? { courtesy: true } : {};

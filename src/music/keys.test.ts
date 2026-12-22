@@ -87,6 +87,10 @@ describe('signs drawn in a line with a key', () => {
     expect(drawn(l)).toBe('- - # - # -');
     expect(pitchReasons(l).map(r => r!.by)).toEqual(['plain', 'plain', 'own', 'tie', 'own', 'earlier']);
     expect(pitchReasons(l)[3]).toEqual({ by: 'tie', from: 2 });
+    // The tied note may have no sign of its own: the one still in force there, two notes before, is what the tie carries.
+    const inForce = line('C', 'q q h~ | h h', ['f#/4', 'g/4', 'f#/4', 'e/4']);
+    expect(drawn(inForce)).toBe('# - - - -');
+    expect(pitchReasons(inForce)[3]).toEqual({ by: 'tie', from: 0 });
   });
 
   it('draws a reminder in parentheses, and leaves out a sign that is asked for', () => {
@@ -121,10 +125,26 @@ describe('signs drawn in a line with a key', () => {
     }
   });
 
+  it('always gives a sign as the reason where it names one, in lines of random notes with ties', () => {
+    const random = (seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(11);
+    const pick = <T,>(items: readonly T[]) => items[Math.floor(random() * items.length)];
+    for (let n = 0; n < 400; n++) {
+      const key = pick(Object.keys(KEY_SIGNATURES) as KeyId[]);
+      const [rhythm, attacks] = pick([['q q q q~ | q q q q', 7], ['q q h~ | h~ h | q q h', 6], ['q 8 8 h~ | q q h', 6]] as const);
+      const l = line(key, rhythm, Array.from({ length: attacks }, () => `${pick(['f', 'g', 'b'])}${pick(['', '#', 'b'])}/4`));
+      const signs = drawnSigns(l);
+      for (const why of pitchReasons(l)) {
+        for (const at of [why!.from, why!.octave, why!.barline]) if (at !== undefined) expect(signs[at].sign, JSON.stringify(l)).not.toBe('');
+      }
+    }
+  });
+
   it('describes the line for screen readers by places and signs, without naming a note', () => {
     const l = line('G', 'q q h~ | h h', ['f/4', 'g/4', 'f/4', 'f#/4'], { 4: 'courtesy' });
     expect(describeKeyedLine(l, 'en', { highlight: 2 })).toBe(
       'Staff alone, in 4/4, a key signature of one sharp, lines and spaces counted from the bottom. Measure 1: 1) in the 1st space, with a natural sign; 2) on the 2nd line; 3) in the 1st space, tied to the next note, ringed. Measure 2: 4) in the 1st space; 5) in the 1st space, with a sharp in parentheses.');
+    expect(describeKeyedLine(l, 'en', { tab: true })).toMatch(/^Staff with tab below, in 4\/4, /);
+    expect(describeKeyedLine(l, 'pt', { tab: true })).toMatch(/^Pauta com tablatura embaixo, em 4\/4, /);
     expect(describeKeyedLine(line('C', 'h h', ['c#/4', 'c/4']), 'pt')).toBe(
       'Pauta sem tablatura, em 4/4, sem armadura de clave, linhas e espaços contados de baixo: 1) na 1ª linha suplementar inferior, com sustenido; 2) na 1ª linha suplementar inferior, com bequadro.');
   });

@@ -619,6 +619,9 @@ describe('key signatures and signs drawn with VexFlow', () => {
   const keyed = (key: KeyId, rhythm: string, pitches: string[]) => buildLine('4/4', rhythm, pitches, place, { key });
   // VexFlow draws a note's sign inside its notehead group, after the head.
   const signs = (c: HTMLElement) => c.querySelectorAll('.vf-notehead path').length - c.querySelectorAll('.vf-notehead').length;
+  /** The places in the line of the notes drawn with a sign. */
+  const signedAt = (c: HTMLElement) => [...c.querySelectorAll('.vf-stavenote')]
+    .flatMap((n, i) => (n.querySelectorAll('.vf-notehead path').length > n.querySelectorAll('.vf-notehead').length ? [i] : []));
   const signatures = (c: HTMLElement) => [...c.querySelectorAll('.vf-keysignature')].map(g => g.querySelectorAll('path').length);
 
   it('draws a signature after the clef, and the note as given', () => {
@@ -639,18 +642,22 @@ describe('key signatures and signs drawn with VexFlow', () => {
     expect(signatures(wide)).toEqual([2]);
     // One natural in each measure; everything else is in the signature or still in force.
     expect(signs(wide)).toBe(2);
+    expect(signedAt(wide)).toEqual([1, 5]);
     const phone = render(<MeasureNotation line={line} label="l" tab={false} available={320} />).container;
     expect(signatures(phone)).toEqual([2, 2]);
-    expect(signs(phone)).toBe(2);
+    expect(signedAt(phone)).toEqual([1, 5]);
   });
 
-  it('draws the same line without a key exactly as before keys existed', () => {
+  it('draws every sign of a line without a key on its own note, and no signature', () => {
     const line = buildLine('4/4', 'q q h', ['f#/4', 'f#/4', 'g/4'], place);
     const { container } = render(<MeasureNotation line={line} label="l" tab={false} />);
     expect(signatures(container)).toEqual([]);
     // Without a key every sharp is on its note.
     expect(signs(container)).toBe(2);
-    expect(signs(render(<MeasureNotation line={{ ...line, key: 'C' }} label="l" tab={false} />).container)).toBe(1);
+    expect(signedAt(container)).toEqual([0, 1]);
+    const inC = render(<MeasureNotation line={{ ...line, key: 'C' }} label="l" tab={false} />).container;
+    expect(signs(inC)).toBe(1);
+    expect(signedAt(inC)).toEqual([0]);
   });
 
   it('writes the notes’ names under the staff, in the room the counts would take', () => {
@@ -663,6 +670,17 @@ describe('key signatures and signs drawn with VexFlow', () => {
     expect(svgOf(room).getAttribute('viewBox')).toBe(svgOf(named).getAttribute('viewBox'));
     const heads = (c: HTMLElement) => [...c.querySelectorAll('.vf-notehead path')].map(p => start(p).join());
     expect(heads(room)).toEqual(heads(named));
+  });
+
+  it('keeps the names clear of a ring or a natural on a very low note, on a wrapped line', () => {
+    const line = keyed('G', 'q q q q | h h', ['a/3', 'f/3', 'g/3', 'a/3', 'f#/3', 'g/3']);
+    const { systems } = lineLayout(line, { available: 320, tab: false, counts: true });
+    expect(systems).toHaveLength(2);
+    for (const { staffY, countsY } of systems) {
+      // F3 is 70 units under the top line, which is 40 under the staff's y; a natural reaches 14 below its note (a ring
+      // 11), and an accented name 13 above its baseline.
+      expect(countsY - 13).toBeGreaterThanOrEqual(staffY + 40 + 70 + 14);
+    }
   });
 
   it('puts a reminder in parentheses', () => {

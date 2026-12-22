@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COURSE_MODULES } from './curriculum';
 import { TWO_PANE } from './hooks/useMediaQuery';
 import { Menu, recommendTopic } from './Menu';
 import { SettingsProvider } from './SettingsContext';
@@ -233,6 +234,18 @@ describe('module cards', () => {
     fireEvent.click(toggle);
     expect(document.getElementById('module-content-foundations')!.hidden).toBe(false);
     expect(JSON.parse(localStorage.getItem('musicgame.modules')!).foundations).toBe(true);
+  });
+
+  it('remembers only the modules opened or closed, so the next suggested one still opens', () => {
+    localStorage.setItem('musicgame.modules', JSON.stringify({ triads: true }));
+    fireEvent.click(showMenu().module2.getByRole('button', { name: /Show \d+ topics/ }));
+    expect(JSON.parse(localStorage.getItem('musicgame.modules')!)).toEqual({ triads: true, fretboard: true });
+    cleanup();
+    // With Modules 1 and 2 played, the suggestion is a reading topic: its module opens, though the learner never touched it.
+    save(Object.fromEntries(COURSE_MODULES.slice(0, 2).flatMap(m => m.games).map(id => [id, { best: 90, last: 90, date: '2026-10-01T10:00:00Z' }])));
+    showMenu();
+    expect(document.getElementById('module-content-reading')!.hidden).toBe(false);
+    expect(document.getElementById('module-content-sevenths')!.hidden).toBe(true);
   });
 
   it('opens every module without toggles at two-pane widths', () => {

@@ -241,12 +241,12 @@ export function describeLine(line: RhythmLine, language: Language, options: Line
 }
 
 /**
- * A screen-reader name for a line with a key on the staff alone, for reading
- * its pitches: the meter, the key signature, then where each note sits and the
+ * A screen-reader name for a line with a key, on the staff alone unless `tab`,
+ * for reading its pitches: the meter, the key signature, then where each note sits and the
  * sign drawn on it, measure by measure, with the ringed one marked. No note is
  * named, and nothing says what a sign does to the notes after it.
  */
-export function describeKeyedLine(line: RhythmLine, language: Language, { highlight }: { highlight?: number } = {}): string {
+export function describeKeyedLine(line: RhythmLine, language: Language, { highlight, tab = false }: { highlight?: number; tab?: boolean } = {}): string {
   const pt = language === 'pt';
   const placed = placeEvents(line);
   const signs = drawnSigns(line);
@@ -260,7 +260,8 @@ export function describeKeyedLine(line: RhythmLine, language: Language, { highli
     return `${i + 1}) ${staffPlace(place, language)}${words}${tie}${i === highlight ? (pt ? ', circulada' : ', ringed') : ''}`;
   };
   const measures = line.measures.map((_, m) => placed.filter(p => p.measure === m).map(p => item(p.flat)).join('; '));
-  const head = `${pt ? 'Pauta sem tablatura' : 'Staff alone'}, ${meterWords(line, pt)}, ${describeSignature(line.key ?? 'C', language)}, ${pt ? 'linhas e espaços contados de baixo' : 'lines and spaces counted from the bottom'}`;
+  const staff = tab ? (pt ? 'Pauta com tablatura embaixo' : 'Staff with tab below') : pt ? 'Pauta sem tablatura' : 'Staff alone';
+  const head = `${staff}, ${meterWords(line, pt)}, ${describeSignature(line.key ?? 'C', language)}, ${pt ? 'linhas e espaços contados de baixo' : 'lines and spaces counted from the bottom'}`;
   if (measures.length === 1) return `${head}: ${measures[0]}.`;
   return `${head}. ${measures.map((text, m) => `${pt ? 'Compasso' : 'Measure'} ${m + 1}: ${text}.`).join(' ')}`;
 }

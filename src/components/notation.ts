@@ -233,9 +233,13 @@ const STEM = 35;
 
 const hasTab = (line: RhythmLine, tab: boolean) => tab && line.measures.flat().every(e => isRest(e) || !!e.position);
 
-/** How wide each measure of a line is drawn when the measures share a line: a line with a key makes room for its signs. */
+/**
+ * How wide each measure of a line is drawn when the measures share a line: a line with a key makes room for its signs,
+ * also for one left out as the question, so the feedback that draws it can replace the question in place.
+ */
 export function measureWidths(line: RhythmLine): number[] {
-  const signs = line.key ? drawnSigns(line) : [];
+  const signed = { ...line, measures: line.measures.map(m => m.map(e => (isRest(e) ? e : { ...e, unsigned: undefined }))) };
+  const signs = line.key ? drawnSigns(signed) : [];
   let at = 0;
   return line.measures.map((measure, m) => {
     const written = signs.slice(at, at + measure.length).reduce((sum, s) => sum + (s.sign ? (s.courtesy ? 2 : 1) : 0), 0);
@@ -304,8 +308,12 @@ const tiedIn = (line: RhythmLine, m: number) => {
   return !!last && !isRest(last) && !!last.tie;
 };
 
-/** Steps from the staff's bottom line (E4 = 0) of every note, for how far a wrapped line reaches above and below. */
+/**
+ * How far a wrapped line reaches above and below its staff. In a line with a key the names go right under it, so a
+ * note counts with the ring or the natural sign it may have, which are taller than its head.
+ */
 function reach(line: RhythmLine, measures: number[]) {
+  const half = line.key ? 14 : 7;
   let above = CLEF_ABOVE;
   let below = CLEF_BELOW;
   for (const m of measures) {
@@ -315,8 +323,8 @@ function reach(line: RhythmLine, measures: number[]) {
       const y = (8 - staffStep(key)) * 5; // from the top line down
       const stemUp = staffStep(key) < 4;
       const stem = event.duration === 'w' ? 0 : STEM + (event.duration === '8' || event.duration === '16' ? 4 : 0);
-      const top = Math.min(y - 7, stemUp ? y - stem : y);
-      const bottom = Math.max(y + 7, stemUp ? y : y + stem);
+      const top = Math.min(y - half, stemUp ? y - stem : y);
+      const bottom = Math.max(y + half, stemUp ? y : y + stem);
       above = Math.max(above, -top);
       below = Math.max(below, bottom - STAFF_HEIGHT);
     }

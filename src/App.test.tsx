@@ -34,6 +34,12 @@ describe('settings and storage', () => {
     expect(loadSettings().language).toBe(expected);
   });
 
+  it('asks for the browser’s one language where it lists none', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue([]);
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('pt-BR');
+    expect(loadSettings().language).toBe('pt');
+  });
+
   it('keeps the saved language whatever the browser’s', () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR']);
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));

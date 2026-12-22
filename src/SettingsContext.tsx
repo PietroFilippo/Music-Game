@@ -42,9 +42,10 @@ interface Ctx {
 
 const SettingsContext = createContext<Ctx | null>(null);
 
-/** The first of the browser's languages the app speaks, until the learner picks one in Settings. */
+/** The first of the browser's languages the app speaks: what a first visit starts in. It is saved with the other settings. */
 function browserLanguage(): Language {
-  const wanted = (navigator.languages ?? []).map(tag => tag.toLowerCase().split('-')[0]);
+  const tags = navigator.languages?.length ? navigator.languages : [navigator.language ?? ''];
+  const wanted = tags.map(tag => tag.toLowerCase().split('-')[0]);
   return wanted.find((l): l is Language => (LANGUAGES as readonly string[]).includes(l)) ?? DEFAULTS.language;
 }
 
