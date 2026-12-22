@@ -1,5 +1,5 @@
 import { describeNotes, staffPlace, staffStep } from '../../music/staff-place';
-import { TREBLE_POSITIONS, type StaffPosition } from '../../music/theory';
+import { shuffle, TREBLE_POSITIONS, type StaffPosition } from '../../music/theory';
 import type { Copy, FretboardQuestion, QuestionVisual } from '../fretboard/model';
 import { evenSound } from './sound';
 
@@ -34,42 +34,44 @@ export function staffQuestions(c: Copy): FretboardQuestion[][] {
   const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
   const placeName = (p: StaffPosition) => (p.kind === 'line'
     ? text(`${p.index}ª linha`, `line ${p.index}`) : text(`${p.index}º espaço`, `space ${p.index}`));
+  /** "on line 3", "in space 2"; "na 3ª linha", "no 2º espaço". */
+  const there = (p: StaffPosition) => (p.kind === 'line' ? text(`na ${placeName(p)}`, `on ${placeName(p)}`) : text(`no ${placeName(p)}`, `in ${placeName(p)}`));
   const positionOf = (key: string) => TREBLE_POSITIONS.find(p => p.vexKey === key)!;
   const drawing = (keys: readonly string[], numbered: boolean, highlight?: number): QuestionVisual => ({
     kind: 'notes', clef: 'none',
-    notes: keys.map((vexKey, i) => ({ vexKey, ...(numbered ? { label: String(i + 1) } : {}), highlight: i === highlight })),
+    notes: keys.map((vexKey, i) => ({ vexKey, duration: 'q', ...(numbered ? { label: String(i + 1) } : {}), highlight: i === highlight })),
     label: describeNotes(keys, language, { clef: false }),
   });
   const fromBottom = text('Linhas e espaços são contados de baixo para cima.', 'Lines and spaces are counted from the bottom up.');
 
   const place = TREBLE_POSITIONS.map((target, i): FretboardQuestion => {
-    // The same number of the other kind, then the nearest other places: what counting from the top or mixing lines and spaces gives.
-    const others = [...TREBLE_POSITIONS].filter(p => p !== target)
-      .sort((a, b) => Number(b.index === target.index) - Number(a.index === target.index)
-        || Math.abs(TREBLE_POSITIONS.indexOf(a) - i) - Math.abs(TREBLE_POSITIONS.indexOf(b) - i));
+    // Four places in a row with the answer and the one that shares its number, the space of a line or the line of a
+    // space. Where the row starts is random, so the answer is not always the same button.
+    const partner = TREBLE_POSITIONS.findIndex(p => p !== target && p.index === target.index);
+    const [from] = shuffle([0, 1, 2, 3, 4, 5].filter(first => [i, partner].every(k => k < 0 || (k >= first && k <= first + 3))));
     return {
       id: target.vexKey,
-      prompt: text('Em que linha ou espaço está a nota?', 'Which line or space is the note on?'),
+      prompt: text('Em que linha ou espaço está a nota?', 'Where is the note: on which line, or in which space?'),
       answer: {
         kind: 'choice',
         // Where the note sits is the question, so its description leaves that out.
         visual: {
-          kind: 'notes', clef: 'none', notes: [{ vexKey: target.vexKey }],
+          kind: 'notes', clef: 'none', notes: [{ vexKey: target.vexKey, duration: 'q' }],
           label: text('Pauta sem clave, com uma nota; a linha ou o espaço dela é o que a pergunta pede.', 'Staff without a clef, with one note; its line or space is what the question asks.'),
         },
-        choices: [target, ...others.slice(0, 3)].sort((a, b) => TREBLE_POSITIONS.indexOf(a) - TREBLE_POSITIONS.indexOf(b))
+        choices: TREBLE_POSITIONS.slice(from, from + 4)
           .map(p => ({ value: `${p.kind}-${p.index}`, label: capital(placeName(p)) })),
         correct: `${target.kind}-${target.index}`,
       },
-      explanation: `${fromBottom} ${text(`A nota está ${staffPlace(target.vexKey, 'pt')}.`, `The note is on ${placeName(target)}.`)} ${target.kind === 'line'
+      explanation: `${fromBottom} ${text(`A nota está ${there(target)}.`, `The note is ${there(target)}.`)} ${target.kind === 'line'
         ? text('A linha passa pelo meio da nota.', 'The line runs through the middle of the note.')
         : text('A nota cabe entre duas linhas.', 'The note fits between two lines.')}`,
     };
   });
 
   const moveLabels: Record<string, string> = {
-    '1': text('Sobe um passo', 'Up a step'), '-1': text('Desce um passo', 'Down a step'),
-    '2': text('Sobe um salto', 'Up a skip'), '-2': text('Desce um salto', 'Down a skip'),
+    '1': text('Sobe por passo', 'Up by a step'), '-1': text('Desce por passo', 'Down by a step'),
+    '2': text('Sobe por salto', 'Up by a skip'), '-2': text('Desce por salto', 'Down by a skip'),
   };
   const move = MOVES.map((pair): FretboardQuestion => {
     const steps = staffStep(pair[1]) - staffStep(pair[0]);
@@ -93,12 +95,12 @@ export function staffQuestions(c: Copy): FretboardQuestion[][] {
     const at = keys.indexOf(key);
     return {
       id: `which-${key}`,
-      prompt: text(`Qual destas notas está ${staffPlace(key, 'pt')}?`, `Which of these notes is on ${placeName(positionOf(key))}?`),
+      prompt: text(`Qual destas notas está ${there(positionOf(key))}?`, `Which of these notes is ${there(positionOf(key))}?`),
       answer: {
         kind: 'choice', visual: drawing(keys, true),
         choices: [1, 2, 3, 4].map(n => ({ value: String(n), label: `${text('Nota', 'Note')} ${n}` })), correct: String(at + 1),
       },
-      explanation: `${fromBottom} ${text(`A nota ${at + 1} é a que está ${staffPlace(key, 'pt')}.`, `Note ${at + 1} is the one on ${placeName(positionOf(key))}.`)}`,
+      explanation: `${fromBottom} ${text(`A nota ${at + 1} é a que está ${there(positionOf(key))}.`, `Note ${at + 1} is the one ${there(positionOf(key))}.`)}`,
       feedbackVisual: drawing(keys, true, at),
     };
   });

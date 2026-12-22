@@ -40,13 +40,13 @@ Nine topics take a complete beginner from sound to a first written melody, in Po
 | --- | --- |
 | From Sound to Paper | Follow a melody up and down on the staff; hear four notes and pick their drawing; find the highest and lowest of four notes, and of four places on the neck |
 | Note Names | The seven names in order: the next one up or down, a missing one, one skipped; letters and solfège in both directions |
-| Strings and Tuning | Name the highlighted string, name open-string notes, find the string tuned to a note, and tap a string on the fretboard |
+| Strings and Tuning | Name the highlighted string, name open-string notes, find the string tuned to a note, and tap the place that a tab shows |
 | The Staff: Lines and Spaces | Name a note's line or space, find the note on a line or space, and tell a step from a skip |
 | Treble Clef and Landmark Notes | Name notes from three landmarks that are also open strings (G, B and high E), find a named note, and match the landmarks with their strings |
 | From the Staff to the Neck | E4 to G5 in first position: name a written note, tap it on the neck, and find the written note for a string and fret |
 | How Long Notes Last | Name whole to sixteenth notes, say how many beats each lasts, pick the figure for a length, and count how many of one fit in another |
 | Beat and Measure | In 4/4 with whole, half and quarter notes: the beat a note starts on, the value that completes a measure, the one measure that adds up to four, and a rhythm heard |
-| First Melodies | Short melodies on strings 1 to 3: name and tap the ringed note, say how long it lasts, and pick the notation of a melody heard |
+| First Melodies | Short melodies on strings 1 to 3: name and tap the ringed note, say which note sounds on a given beat, and pick the notation of a melody heard |
 
 Names wait until direction and distance are clear, and the staff is read from landmarks instead of a memorized list of lines and spaces. Bass and alto clefs, the piano keyboard, sixty-fourth notes and the properties of sound, which the first version taught, are gone: a guitarist does not need them to start reading. Scores and answers of topics that no longer exist stay stored and exported, and questions that still exist keep their IDs, so their history goes on.
 

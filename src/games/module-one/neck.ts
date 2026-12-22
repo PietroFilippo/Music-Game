@@ -1,9 +1,9 @@
 import { fretsForVexKey, positionKey } from '../../music/guitar';
 import type { LetterNote } from '../../music/notes';
 import { describeNotes, staffPlace } from '../../music/staff-place';
-import { shuffle } from '../../music/theory';
 import type { BoardView, Copy, FretboardQuestion, QuestionVisual } from '../fretboard/model';
-import { capital, diatonicShift, firstPositionOf, parseVexKey, readingCopy } from '../module-five/common';
+import { capital, firstPositionOf, parseVexKey, readingCopy } from '../module-five/common';
+import { nearbyNames } from './names';
 
 // From the Staff to the Neck: the notes on the staff, E4 to G5, in first position.
 
@@ -49,7 +49,7 @@ export function neckQuestions(c: Copy): FretboardQuestion[][] {
     prompt: text('Qual é o nome desta nota?', 'What is the name of this note?'),
     answer: {
       kind: 'choice', visual: { kind: 'staff', vexKey: key },
-      choices: c.letterChoices(shuffle([0, 1, -1, -2].map(n => letterOf(diatonicShift(key, n))))), correct: letterOf(key),
+      choices: nearbyNames(c, letterOf(key)), correct: letterOf(key),
     },
     explanation: located(key),
     reveal: reveal(key),

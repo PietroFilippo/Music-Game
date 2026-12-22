@@ -70,7 +70,7 @@ export const HEAR_ITEMS: readonly HearItem[] = [
 ];
 
 const line = (rhythm: string, pitches: readonly string[]): RhythmLine => buildLine('4/4', rhythm, pitches);
-const VALUES: readonly Duration[] = ['w', 'h', 'q', '8'];
+const VALUES: readonly Duration[] = ['w', 'h', 'q'];
 
 export function beatQuestions(c: Copy): FretboardQuestion[][] {
   const { text, language } = c;

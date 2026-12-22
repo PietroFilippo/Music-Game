@@ -1,11 +1,17 @@
-import { OPEN_STRING_LETTERS } from '../../music/guitar';
+import { OPEN_STRING_LETTERS, positionKey, soundingMidi, type FretPosition } from '../../music/guitar';
 import type { LetterNote } from '../../music/notes';
 import { shuffle } from '../../music/theory';
-import { NECK_FRETS, STRINGS, type BoardView, type Copy, type FretboardQuestion } from '../fretboard/model';
+import { STRINGS, type BoardView, type Copy, type FretboardQuestion } from '../fretboard/model';
 
 const OPEN_NOTE_CHOICES: LetterNote[] = ['E', 'A', 'D', 'G', 'B'];
 
-// Strings and Tuning: string numbers, open-string notes and tab orientation.
+/** Places to find from their tab: one on each string, at different frets. */
+export const TAB_PLACES: readonly FretPosition[] = [
+  { string: 5, fret: 3 }, { string: 4, fret: 2 }, { string: 3, fret: 5 }, { string: 2, fret: 0 }, { string: 1, fret: 1 }, { string: 0, fret: 3 },
+];
+
+// Strings and Tuning: string numbers, open-string notes and places written as tab. The staff comes later in the
+// module, so the feedback plays the string without writing it as notation.
 export function stringQuestions(c: Copy): FretboardQuestion[][] {
   const { text, name, short } = c;
   const tuning = [5, 4, 3, 2, 1, 0].map(s => short(OPEN_STRING_LETTERS[s])).join(' – ');
@@ -14,6 +20,8 @@ export function stringQuestions(c: Copy): FretboardQuestion[][] {
     markers: [{ string: s, fret: 0, label: short(OPEN_STRING_LETTERS[s]), tone: 'accent' }],
     stringLabels: 'both',
   });
+
+  const openSound = (s: number) => ({ notes: [soundingMidi({ string: s, fret: 0 })] });
 
   const highlighted = STRINGS.map((s): FretboardQuestion => ({
     id: `number-${s}`,
@@ -50,23 +58,24 @@ export function stringQuestions(c: Copy): FretboardQuestion[][] {
         `Standard tuning from string 6 to string 1: ${tuning}. Open string ${s + 1} is ${name(letter)}.`,
       ),
       reveal: openReveal(s),
-      notation: { string: s, fret: 0 },
+      sound: openSound(s),
     };
   });
 
-  const tapString = STRINGS.map((s): FretboardQuestion => ({
-    id: `tap-${s}`,
-    prompt: text(`Toque em qualquer posição da ${s + 1}ª corda.`, `Tap any position on string ${s + 1}.`),
+  const fromTab = TAB_PLACES.map((place): FretboardQuestion => ({
+    id: `tab-${positionKey(place)}`,
+    prompt: text('Toque no braço o lugar escrito na tablatura.', 'Tap the place on the neck that the tab shows.'),
     answer: {
-      kind: 'board',
-      board: { stringLabels: 'none' },
-      accepts: Array.from({ length: NECK_FRETS + 1 }, (_, fret) => ({ string: s, fret })),
+      kind: 'board', visual: { kind: 'tab', position: place },
+      board: { stringLabels: 'number', showFretNumbers: true, frets: 5 }, accepts: [place],
     },
-    explanation: text(
-      `Nos diagramas e na tablatura, a 1ª corda é a linha de cima e a 6ª, a de baixo. A ${s + 1}ª corda é a ${s + 1}ª linha de cima para baixo.`,
-      `In diagrams and tab, string 1 is the top line and string 6 the bottom. String ${s + 1} is line ${s + 1} counting from the top.`,
-    ),
-    reveal: { highlightStrings: [s], stringLabels: 'both' },
+    explanation: place.fret === 0
+      ? text(`O 0 é a corda solta: ${place.string + 1}ª corda solta. A linha de cima da tablatura é a 1ª corda.`,
+        `A 0 means the open string: open string ${place.string + 1}. The top line of the tab is string 1.`)
+      : text(`A linha diz a corda e o número diz a casa: ${place.string + 1}ª corda, casa ${place.fret}. A linha de cima da tablatura é a 1ª corda.`,
+        `The line gives the string and the number gives the fret: string ${place.string + 1}, fret ${place.fret}. The top line of the tab is string 1.`),
+    reveal: { markers: [{ ...place, label: String(place.fret), tone: 'accent' }], stringLabels: 'number', showFretNumbers: true, frets: 5 },
+    sound: { notes: [soundingMidi(place)] },
   }));
 
   // E is skipped: two strings share it.
@@ -86,9 +95,9 @@ export function stringQuestions(c: Copy): FretboardQuestion[][] {
         `From string 6 to string 1: ${tuning}. ${name(letter)} is string ${s + 1}.`,
       ),
       reveal: openReveal(s),
-      notation: { string: s, fret: 0 },
+      sound: openSound(s),
     };
   });
 
-  return [highlighted, openNotes, tapString, tunedTo];
+  return [highlighted, openNotes, fromTab, tunedTo];
 }

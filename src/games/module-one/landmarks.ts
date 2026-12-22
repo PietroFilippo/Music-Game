@@ -1,9 +1,9 @@
 import { soundingMidi } from '../../music/guitar';
 import type { LetterNote } from '../../music/notes';
 import { describeNotes, staffPlace, staffStep } from '../../music/staff-place';
-import { shuffle } from '../../music/theory';
 import type { Copy, FretboardQuestion, QuestionVisual } from '../fretboard/model';
 import { capital, diatonicShift, firstPositionOf, parseVexKey } from '../module-five/common';
+import { nearbyNames } from './names';
 
 // Treble Clef and Landmark Notes: G (the clef's line), B and the high E, which
 // are also three open strings, and the notes counted from them.
@@ -57,8 +57,8 @@ export function landmarkQuestions(c: Copy): FretboardQuestion[][] {
   };
   const explain = (key: string) => (landmarkText[key]
     ?? `${route(landmarkFor(key), key)} ${text(`${called(key)} fica ${at(key)}.`, `${called(key)} is ${at(key)}.`)}`);
-  /** The answer and the notes around it, so counting one place off has a choice of its own. */
-  const near = (key: string) => c.letterChoices(shuffle([0, 1, -1, 2].map(n => letterOf(diatonicShift(key, n)))));
+  /** The answer among its neighbors, so counting one place off has a choice of its own. */
+  const near = (key: string) => nearbyNames(c, letterOf(key));
   const numbered = (keys: readonly string[], highlight?: number): QuestionVisual => ({
     kind: 'notes', clef: 'treble',
     notes: keys.map((vexKey, i) => ({ vexKey, label: String(i + 1), highlight: i === highlight })),

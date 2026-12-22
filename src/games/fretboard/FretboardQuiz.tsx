@@ -248,10 +248,6 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
         ? t('fretboard.openCell', { string: p.string + 1 })
         : t('fretboard.cell', { string: p.string + 1, fret: p.fret }));
       const { answer } = question;
-      // Every fret of a string is one answer, not a list of thirteen.
-      const places = (accepts: FretPosition[]) => (accepts.length === NECK_FRETS + 1 && accepts.every(p => p.string === accepts[0].string)
-        ? t('fretboard.anyOnString', { string: accepts[0].string + 1 })
-        : accepts.map(where).join(' / '));
       const marked = (markers: FretMarker[] = [], least = 1) => (markers.length >= least && markers.length <= ASKED_MARKS
         ? markers.map(m => `${where(m)}${m.label ? ` (${m.label})` : ''}`).join(' · ') : undefined);
       // What was asked about, when the prompt points at a picture that a few words can stand for.
@@ -272,7 +268,7 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
       const label = (value: string) => (answer.kind === 'choice'
         ? answer.choices.find(c => c.value === value)?.label ?? value
         : where(parsePositionKey(value)));
-      const correct = answer.kind === 'choice' ? label(answer.correct) : places(answer.accepts);
+      const correct = answer.kind === 'choice' ? label(answer.correct) : answer.accepts.map(where).join(' / ');
       const spoken = (value: string | undefined) => (answer.kind === 'choice' && value !== undefined
         ? answer.choices.find(c => c.value === value)?.spoken : undefined);
       return {

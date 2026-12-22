@@ -1,12 +1,13 @@
 import { fretsForVexKey } from '../../music/guitar';
 import type { LetterNote } from '../../music/notes';
-import { beatsText, valueName } from '../../music/rhythm';
+import { valueName } from '../../music/rhythm';
 import { describeKeyedLine, describeLine, staffPlace } from '../../music/staff-place';
 import { shuffle } from '../../music/theory';
-import { lineSound, placeEvents, rhythmId, timingInSeconds, toQuarters, TICKS_PER_QUARTER, writtenKey, type RhythmLine } from '../../music/timing';
+import { lineSound, placeEvents, rhythmId, spokenCounts, timingInSeconds, TICKS_PER_QUARTER, writtenKey, type RhythmLine } from '../../music/timing';
 import type { BoardView, Choice, Copy, FretboardQuestion, QuestionVisual } from '../fretboard/model';
-import { diatonicShift, firstPositionOf, parseVexKey, readingCopy } from '../module-five/common';
+import { firstPositionOf, parseVexKey, readingCopy } from '../module-five/common';
 import { COUNTING_TEMPO, countingSound, readingLine } from '../module-five/counting';
+import { nameAfter, nearbyNames } from './names';
 import { NECK_VIEW } from './neck';
 import { melodyId } from './sound';
 
@@ -18,16 +19,19 @@ export interface Melody {
   pitches: readonly string[];
 }
 
-/** Two measures each. `named`, `tapped` and `held` are the notes ringed for each kind of question, counting from 1. */
-export const MELODIES: readonly (Melody & { named: readonly number[]; tapped: readonly number[]; held: number })[] = [
-  { rhythm: 'q q q q | q q h', pitches: ['g/4', 'b/4', 'a/4', 'b/4', 'c/5', 'a/4', 'g/4'], named: [2, 5], tapped: [3], held: 7 },
-  { rhythm: 'q q h | q q h', pitches: ['a/4', 'c/5', 'e/5', 'd/5', 'b/4', 'a/4'], named: [2, 4], tapped: [3, 5], held: 3 },
-  { rhythm: 'h h | q q h', pitches: ['g/4', 'b/4', 'd/5', 'c/5', 'b/4'], named: [3], tapped: [1, 4], held: 4 },
-  { rhythm: 'q q q q | w', pitches: ['e/5', 'd/5', 'c/5', 'b/4', 'a/4'], named: [1, 5], tapped: [2], held: 5 },
-  { rhythm: 'h q q | h h', pitches: ['e/5', 'f/5', 'e/5', 'd/5', 'c/5'], named: [2], tapped: [5], held: 2 },
-  { rhythm: 'q q q q | q q h', pitches: ['g/5', 'e/5', 'c/5', 'e/5', 'd/5', 'b/4', 'c/5'], named: [1, 6], tapped: [1, 5], held: 6 },
-  { rhythm: 'h q q | w', pitches: ['c/5', 'd/5', 'b/4', 'c/5'], named: [3], tapped: [2], held: 4 },
-  { rhythm: 'q h q | q q h', pitches: ['a/4', 'g/4', 'a/4', 'b/4', 'd/5', 'c/5'], named: [2, 6], tapped: [4], held: 2 },
+/**
+ * Two measures each. `named` and `tapped` are the notes ringed for those questions, counting from 1. `at` is the measure
+ * and beat to ask about: in most of them, counting notes instead of beats leads to another note.
+ */
+export const MELODIES: readonly (Melody & { named: readonly number[]; tapped: readonly number[]; at: readonly [measure: number, beat: number] })[] = [
+  { rhythm: 'q q q q | q q h', pitches: ['g/4', 'b/4', 'a/4', 'b/4', 'c/5', 'a/4', 'g/4'], named: [2, 5], tapped: [3], at: [2, 4] },
+  { rhythm: 'q q h | q q h', pitches: ['a/4', 'c/5', 'e/5', 'd/5', 'b/4', 'a/4'], named: [2, 4], tapped: [3, 5], at: [1, 4] },
+  { rhythm: 'h h | q q h', pitches: ['g/4', 'b/4', 'd/5', 'c/5', 'b/4'], named: [3], tapped: [1, 4], at: [1, 2] },
+  { rhythm: 'q q q q | w', pitches: ['e/5', 'd/5', 'c/5', 'b/4', 'a/4'], named: [1, 5], tapped: [2], at: [2, 3] },
+  { rhythm: 'h q q | h h', pitches: ['e/5', 'f/5', 'e/5', 'd/5', 'c/5'], named: [2], tapped: [5], at: [1, 3] },
+  { rhythm: 'q q q q | q q h', pitches: ['g/5', 'e/5', 'd/5', 'e/5', 'c/5', 'b/4', 'c/5'], named: [1, 6], tapped: [1, 5], at: [2, 4] },
+  { rhythm: 'h q q | w', pitches: ['c/5', 'e/5', 'd/5', 'c/5'], named: [3], tapped: [2], at: [1, 2] },
+  { rhythm: 'q h q | q q h', pitches: ['a/4', 'g/4', 'a/4', 'b/4', 'd/5', 'c/5'], named: [2, 6], tapped: [4], at: [1, 3] },
 ];
 
 /** One measure to hear and four ways to write it, the right one first: the others move another way or change the rhythm. */
@@ -83,8 +87,8 @@ export function melodyQuestions(c: Copy): FretboardQuestion[][] {
       label: `${describeKeyedLine(line, language, { highlight })} ${text('Nomes escritos embaixo', 'Names written below')}: ${names.join(', ')}.`,
     };
   };
-  const read = (line: RhythmLine, highlight: number, label = describeKeyedLine(line, language, { highlight })): QuestionVisual =>
-    ({ kind: 'rhythm', line, tab: false, countRoom: true, highlight, label });
+  const read = (line: RhythmLine, highlight: number): QuestionVisual =>
+    ({ kind: 'rhythm', line, tab: false, countRoom: true, highlight, label: describeKeyedLine(line, language, { highlight }) });
   /** "The ringed note is C, in the 3rd space: string 2, fret 1." */
   const located = (key: string) => text(
     `A nota circulada é ${c.name(letterOf(key))}, ${staffPlace(key, 'pt')}: ${c.where(firstPositionOf(key)[0])}.`,
@@ -105,7 +109,7 @@ export function melodyQuestions(c: Copy): FretboardQuestion[][] {
       prompt: text('Qual é o nome da nota circulada?', 'What is the name of the ringed note?'),
       answer: {
         kind: 'choice', visual: read(line, n - 1),
-        choices: c.letterChoices(shuffle([0, 1, -1, -2].map(k => letterOf(diatonicShift(key, k))))), correct: letterOf(key),
+        choices: nearbyNames(c, letterOf(key)), correct: letterOf(key),
       },
       explanation: `${located(key)} ${wholeMelody(melody)}`,
       feedbackVisual: named(line, n - 1),
@@ -129,27 +133,38 @@ export function melodyQuestions(c: Copy): FretboardQuestion[][] {
     };
   }));
 
-  const held = MELODIES.map((melody): FretboardQuestion => {
+  const sounding = MELODIES.map((melody): FretboardQuestion => {
     const line = melodyLine(melody);
-    const target = placeEvents(line)[melody.held - 1];
-    const beats = toQuarters(target.lengthTicks);
+    const [measure, beat] = melody.at;
+    const inMeasure = placeEvents(line).filter(p => p.measure === measure - 1);
+    const tick = (beat - 1) * TICKS_PER_QUARTER;
+    const target = inMeasure.find(p => p.onsetTicks <= tick && tick < p.onsetTicks + p.lengthTicks)!;
+    const letter = letterOf(melody.pitches[target.flat]);
+    // The note that counting notes instead of beats leads to is among the choices.
+    const miscounted = inMeasure[beat - 1] && letterOf(melody.pitches[inMeasure[beat - 1].flat]);
+    const choices = [...new Set([letter, ...(miscounted ? [miscounted] : []), ...[1, -1, 2].map(k => nameAfter(letter, k))])].slice(0, 4);
     const start = target.onsetTicks / TICKS_PER_QUARTER + 1;
-    const value = valueName(target.event, language);
-    const during = Array.from({ length: beats }, (_, i) => start + i);
+    const last = start + target.lengthTicks / TICKS_PER_QUARTER - 1;
+    // It takes both the length and the place of every note, so a screen reader hears both.
+    const label = `${describeLine(line, language)} ${text('Lugar de cada nota', 'Where each note sits')}: ${melody.pitches.map((key, i) => `${i + 1}) ${staffPlace(key, language)}`).join('; ')}.`;
     return {
-      id: `held-${melodyKey(melody)}-${melody.held}`,
-      prompt: text('Quantos tempos dura a nota circulada?', 'How many beats does the ringed note last?'),
+      id: `sounds-${melodyKey(melody)}-${measure}.${beat}`,
+      prompt: text(`Qual nota soa no tempo ${beat} do compasso ${measure}?`, `Which note is sounding on beat ${beat} of measure ${measure}?`),
       answer: {
-        kind: 'choice', visual: read(line, melody.held - 1, describeLine(line, language, { highlight: melody.held - 1 })),
-        choices: [1, 2, 3, 4].map(n => ({ value: String(n), label: beatsText(n, language) })), correct: String(beats),
+        kind: 'choice', visual: { kind: 'rhythm', line, tab: false, countRoom: true, label },
+        choices: c.letterChoices(shuffle(choices)), correct: letter,
       },
-      explanation: text(
-        `É uma ${value}: ${beatsText(beats, 'pt')}. Ela soa ${beats === 1 ? `no tempo ${start}` : `nos tempos ${r.list(during.map(String))}`} do compasso ${target.measure + 1}.`,
-        `It is a ${value}: ${beatsText(beats, 'en')}. It sounds on ${beats === 1 ? `beat ${start}` : `beats ${r.list(during.map(String))}`} of measure ${target.measure + 1}.`,
-      ),
-      feedbackVisual: { kind: 'rhythm', line, tab: false, counts: true, highlight: melody.held - 1, label: describeLine(line, language, { highlight: melody.held - 1 }) },
+      explanation: start === last
+        ? text(`${c.name(letter)} começa e termina no tempo ${start} do compasso ${measure}. Conte os tempos, não as notas.`,
+          `${c.name(letter)} starts and ends on beat ${start} of measure ${measure}. Count the beats, not the notes.`)
+        : text(`${c.name(letter)} é uma ${valueName(target.event, 'pt')}: começa no tempo ${start} do compasso ${measure} e soa até o ${last}. Conte os tempos, não as notas.`,
+          `${c.name(letter)} is a ${valueName(target.event, 'en')}: it starts on beat ${start} of measure ${measure} and rings through ${last}. Count the beats, not the notes.`),
+      feedbackVisual: {
+        kind: 'rhythm', line, tab: false, counts: true, highlight: target.flat,
+        label: `${describeLine(line, language, { highlight: target.flat })} ${text('Contagem escrita embaixo', 'Counts written below')}: ${spokenCounts(line, language)}.`,
+      },
       sound: countingSound(line),
-      timeScale: 1.5,
+      timeScale: 2,
     };
   });
 
@@ -171,8 +186,8 @@ export function melodyQuestions(c: Copy): FretboardQuestion[][] {
         choices: shuffle(melodies.map((m): Choice => ({ value: melodyKey(m), label: inWords(m), notation: melodyLine(m) }))),
         correct: melodyKey(right),
       },
-      explanation: text(`Você ouviu: ${inWords(right)}. Compare primeiro se a melodia sobe ou desce, depois qual nota dura mais.`,
-        `You heard: ${inWords(right)}. First compare whether the melody goes up or down, then which note lasts longest.`),
+      explanation: text(`Você ouviu: ${inWords(right)}. Compare primeiro se a melodia sobe ou desce, depois se alguma nota dura mais que as outras.`,
+        `You heard: ${inWords(right)}. First compare whether the melody goes up or down, then whether any note lasts longer than the others.`),
       feedbackVisual: named(line),
       sound: { rhythm },
       timeScale: 1.5,
@@ -180,5 +195,5 @@ export function melodyQuestions(c: Copy): FretboardQuestion[][] {
     };
   });
 
-  return [nameIt, tap, held, heard];
+  return [nameIt, tap, sounding, heard];
 }

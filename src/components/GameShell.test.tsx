@@ -9,7 +9,6 @@ import { createQuestionPool as createSeventhPool } from '../games/module-four/qu
 import { createQuestionPool } from '../games/module-two/questions';
 import { t } from '../i18n';
 import type { FretboardQuestion } from '../games/fretboard/model';
-import type { FretPosition } from '../music/guitar';
 import type { QuizItem } from '../review/registry';
 import { SettingsProvider } from '../SettingsContext';
 import { writeStored } from '../store/storage';
@@ -305,16 +304,9 @@ describe('results', () => {
     expect(screen.getByRole('button', { name: 'Review this one' })).toBeDefined();
   });
 
-  it('says which figure a missed question was about, and any place that was right on a string', () => {
+  it('says which figure a missed question was about', () => {
     const figure = createModuleOnePool('nome-figuras', 'en', 'letter').find(q => q.id === 'half')!;
     expect(fretboardRound({ question: figure }).describe(undefined, (key, vars) => t(key, 'en', vars), 'en').asked).toBe('A hollow notehead with a stem');
-
-    const whole = createModuleOnePool('cordas-afinacao', 'en', 'letter').find(q => q.answer.kind === 'board' && q.answer.accepts.length === 13)!;
-    renderNeckRounds([{ gameId: 'cordas-afinacao', question: whole }]);
-    const string = (whole.answer as { accepts: FretPosition[] }).accepts[0].string;
-    fireEvent.click(screen.getByRole('button', { name: cellName({ string: (string + 1) % 6, fret: 0 }) }));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByRole('listitem').textContent).toContain(`Any position on string ${string + 1}`);
   });
 
   it('says which marked positions a missed question was about, on a neck to read or to tap', () => {

@@ -35,9 +35,10 @@ describe('module 1 question banks', () => {
           expect(question.explanation + question.prompt).not.toMatch(/undefined|NaN|\[object/);
           if (question.answer.kind === 'choice') {
             const { choices, correct } = question.answer;
-            expect(choices, question.id).toHaveLength(4);
-            expect(new Set(choices.map(c => c.value)).size, question.id).toBe(4);
-            expect(new Set(choices.map(c => c.label)).size, question.id).toBe(4);
+            // Only whole, half and quarter notes complete a measure in this module.
+            expect(choices, question.id).toHaveLength(question.id.startsWith('complete-') ? 3 : 4);
+            expect(new Set(choices.map(c => c.value)).size, question.id).toBe(choices.length);
+            expect(new Set(choices.map(c => c.label)).size, question.id).toBe(choices.length);
             expect(choices.filter(c => c.value === correct), question.id).toHaveLength(1);
           } else {
             expect(question.answer.accepts.length).toBeGreaterThan(0);
@@ -68,6 +69,42 @@ describe('module 1 question banks', () => {
     expect(ids('nome-figuras')).toEqual(expect.arrayContaining(['whole', 'half', 'quarter', 'eighth', 'sixteenth']));
     // The line or space was the answer in the first version, and still is.
     expect(choice(pool('pauta-i').find(q => q.id === 'b/4')!).correct).toBe('line-3');
+  });
+});
+
+describe('choices that do not give the answer away', () => {
+  it('puts a note name anywhere among its neighbors', () => {
+    // How many places the answer is above the lowest choice, over many builds of the bank.
+    const ranks = (id: ModuleOneId, prefix: RegExp) => {
+      const seen = new Set<number>();
+      for (let i = 0; i < 12; i++) {
+        for (const q of pool(id).filter(x => prefix.test(x.id))) {
+          const a = choice(q);
+          const at = a.choices.map(c => LETTERS.indexOf(c.value as typeof LETTERS[number]));
+          const lowest = at.find(n => [1, 2, 3].every(k => at.includes((n + k) % 7)))!;
+          seen.add((LETTERS.indexOf(a.correct as typeof LETTERS[number]) - lowest + 7) % 7);
+        }
+      }
+      return [...seen].sort();
+    };
+    expect(ranks('clave-sol', /^([a-g]\/|from-)/)).toEqual([0, 1, 2, 3]);
+    expect(ranks('nome-notas', /^[a-g]\//)).toEqual([0, 1, 2, 3]);
+    expect(ranks('primeiras-melodias', /^name-/)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('moves the right line or space, the right number and the right place around', () => {
+    const buttons = new Set<number>();
+    for (let i = 0; i < 12; i++) for (const q of pool('pauta-i').slice(0, 9)) buttons.add(choice(q).choices.findIndex(c => c.value === choice(q).correct));
+    expect(buttons.size).toBe(4);
+    for (const kind of [/^(highest|lowest)-/, /^(higher|lower)-/]) {
+      const numbers = pool('som-partitura').filter(q => kind.test(q.id)).map(q => choice(q).correct);
+      for (const n of ['1', '2', '3', '4']) expect(numbers.filter(x => x === n).length, `${kind} ${n}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('has a right answer for every number of values that fit in another', () => {
+    const counts = byPrefix('nome-figuras', 'fit-').map(q => choice(q).correct);
+    expect(new Set(counts)).toEqual(new Set(['2', '4', '8', '16']));
   });
 });
 
@@ -117,7 +154,9 @@ describe('note names in order', () => {
       expect(correct(`skip-down-${letter}`)).toBe(order[at + 5]);
     }
     const missing = pool('notacao-alfabetica').find(q => q.id === 'missing-down-B')!;
-    expect(choice(missing).visual).toMatchObject({ text: 'D → C → ? → A → G' });
+    expect(choice(missing).visual).toMatchObject({ text: 'D → C → ? → A' });
+    // None of the choices is a note the row shows.
+    expect(choice(missing).choices.map(c => c.value).sort()).toEqual(['B', 'E', 'F', 'G']);
   });
 });
 
@@ -129,8 +168,9 @@ describe('strings and tuning', () => {
     const tunedToB = questions.find(q => q.id === 'tuned-1')!;
     expect(tunedToB.prompt).toBe('Which open string is tuned to B?');
     expect(tunedToB.answer).toMatchObject({ correct: '1' });
-    const tap = questions.find(q => q.id === 'tap-3')!.answer;
-    expect(tap.kind === 'board' && tap.accepts.every(p => p.string === 3)).toBe(true);
+    expect(questions.find(q => q.id === 'tab-5:3')!.answer).toMatchObject({ kind: 'board', visual: { kind: 'tab' }, accepts: [{ string: 5, fret: 3 }] });
+    // The staff has not been taught yet: nothing here is written as notation.
+    expect(questions.every(q => !q.notation && !!q.reveal)).toBe(true);
     expect(createQuestionPool('cordas-afinacao', 'pt', 'solfege').find(q => q.id === 'tuned-1')!.prompt)
       .toBe('Qual corda solta é afinada em Si?');
   });
@@ -238,15 +278,19 @@ describe('note values and measures', () => {
     }
   });
 
-  it('keeps the first melodies on strings 1 to 3 and asks how long the ringed note lasts', () => {
+  it('keeps the first melodies on strings 1 to 3 and asks what sounds on a beat, not on a count of notes', () => {
     for (const { pitches } of [...MELODIES, ...HEARD_MELODIES.flat()]) {
       for (const key of pitches) {
         expect(vexKeyToMidi(key)).toBeGreaterThanOrEqual(vexKeyToMidi('g/4'));
         expect(vexKeyToMidi(key)).toBeLessThanOrEqual(vexKeyToMidi('g/5'));
       }
     }
-    byPrefix('primeiras-melodias', 'held-').forEach((q, i) => {
-      expect(Number(choice(q).correct)).toBe(beats(MELODIES[i].rhythm).flat()[MELODIES[i].held - 1]);
+    byPrefix('primeiras-melodias', 'sounds-').forEach((q, i) => {
+      const { rhythm, pitches, at: [measure, beat] } = MELODIES[i];
+      const measures = beats(rhythm);
+      let index = measures.slice(0, measure - 1).flat().length;
+      for (let left = beat - 1; left >= measures.flat()[index]; index++) left -= measures.flat()[index];
+      expect(choice(q).correct, q.id).toBe(pitches[index][0].toUpperCase());
     });
   });
 });

@@ -7,7 +7,7 @@ import type { Choice, Copy, FretboardQuestion, QuestionVisual } from '../fretboa
 
 /** How many of the shorter value last as long as the longer one. */
 export const FITS: readonly [short: RhythmId, long: RhythmId][] = [
-  ['half', 'whole'], ['quarter', 'whole'], ['eighth', 'whole'],
+  ['half', 'whole'], ['quarter', 'whole'], ['eighth', 'whole'], ['sixteenth', 'whole'],
   ['quarter', 'half'], ['eighth', 'half'], ['sixteenth', 'half'],
   ['eighth', 'quarter'], ['sixteenth', 'quarter'], ['sixteenth', 'eighth'],
 ];
@@ -50,7 +50,7 @@ export function valueQuestions(c: Copy): FretboardQuestion[][] {
 
   const beats = RHYTHM_VALUES.map((v): FretboardQuestion => ({
     id: `beats-${v.id}`,
-    prompt: text('Quanto dura esta figura, com a semínima valendo 1 tempo?', 'How long does this note last, with the quarter note as 1 beat?'),
+    prompt: text('Quantos tempos dura esta figura?', 'How many beats does this note last?'),
     answer: {
       kind: 'choice', visual: drawn(v.id),
       choices: [...nearest(v.id)].sort((a, b) => b.beats - a.beats).map((o): Choice => ({ value: String(o.beats), label: beatLabel(o.beats, language) })),
@@ -61,7 +61,7 @@ export function valueQuestions(c: Copy): FretboardQuestion[][] {
 
   const pick = RHYTHM_VALUES.map((v): FretboardQuestion => ({
     id: `pick-${v.id}`,
-    prompt: text(`Qual figura dura ${beatLabel(v.beats, 'pt')}, com a semínima valendo 1 tempo?`, `Which note lasts ${beatLabel(v.beats, 'en')}, with the quarter note as 1 beat?`),
+    prompt: text(`Qual figura dura ${beatLabel(v.beats, 'pt')}?`, `Which note lasts ${beatLabel(v.beats, 'en')}?`),
     answer: {
       kind: 'choice', visual: { kind: 'text', text: beatLabel(v.beats, language) },
       choices: shuffle(nearest(v.id)).map((o): Choice => ({ value: o.id, label: describeRhythmFigure(o.id, language), figure: o.id })), correct: v.id,
