@@ -41,7 +41,7 @@ describe('next unplayed topic', () => {
   });
 
   it('starts with Module 1 and finishes Module 2 before anything else', () => {
-    expect(nextUnplayed(() => undefined)).toBe('pauta-i');
+    expect(nextUnplayed(() => undefined)).toBe('som-partitura');
     expect(nextUnplayed(playedInOrder([...BASICS.slice(0, -1), 'notas-graves', 'triades']))).toBe('leitura-braco');
   });
 
@@ -70,8 +70,8 @@ describe('next unplayed topic', () => {
   });
 
   it('suggests the topics of a module it does not know last, and nothing once all are played', () => {
-    const modules = [module('foundations', 1, ['pauta-i']), module('extra', 6, ['claves'])];
-    expect(practiceOrder(modules)).toEqual(['pauta-i', 'claves']);
+    const modules = [module('foundations', 1, ['pauta-i']), module('extra', 6, ['clave-sol'])];
+    expect(practiceOrder(modules)).toEqual(['pauta-i', 'clave-sol']);
     expect(nextUnplayed(playedInOrder([...GAME_IDS]))).toBeUndefined();
   });
 });

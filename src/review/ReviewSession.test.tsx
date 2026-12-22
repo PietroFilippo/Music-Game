@@ -2,9 +2,6 @@ import { StrictMode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { COURSE_MODULES } from '../curriculum';
-import { DeckQuiz } from '../games/DeckQuiz';
-import { fretboardRound } from '../games/fretboard/FretboardQuiz';
-import { readingRound } from '../games/module-one/ModuleOneGame';
 import { createQuestionPool } from '../games/module-two/questions';
 import { createQuestionPool as createModuleFivePool } from '../games/module-five/questions';
 import { t } from '../i18n';
@@ -24,10 +21,6 @@ vi.mock('../audio/sound', () => ({ playNotes: () => {}, playEffect: () => {}, st
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 function answer(item: QuizItem, correct: boolean) {
-  if (item.family === 'reading') {
-    const { choices, correct: value } = item.question;
-    return click(choices.find(c => (c.value === value) === correct)!.label);
-  }
   const { answer: a } = item.question;
   if (a.kind === 'choice') return click(a.choices.find(c => (c.value === a.correct) === correct)!.label);
   const wrong = Array.from({ length: 78 }, (_, i) => ({ string: Math.floor(i / 13), fret: i % 13 }))
@@ -47,17 +40,17 @@ function start(moduleId: string) {
 
 describe('Review weak spots', () => {
   it('runs a short session across topics, updating answer history but never scores', () => {
-    recordScore('claves', 70, 'none');
-    recordScore('notas-teclado', 90, 'easy');
-    recordAttempt('claves', 'bass', 'wrong', 900);
-    recordAttempt('notas-teclado', 'D', 'timeout', 900);
-    recordAttempt('pauta-ii', 'e/4:up3', 'wrong', 900);
+    recordScore('clave-sol', 70, 'none');
+    recordScore('notacao-alfabetica', 90, 'easy');
+    recordAttempt('clave-sol', 'b/4', 'wrong', 900);
+    recordAttempt('notacao-alfabetica', 'above-D', 'timeout', 900);
+    recordAttempt('nome-notas', 'tap-e/4', 'wrong', 900);
     recordAttempt('pauta-i', 'g/4', 'correct', 900); // due tomorrow
     recordAttempt('nome-notas', 'z/9', 'wrong', 900); // no longer in the bank
     const scores = localStorage.getItem('musicgame.scores');
     const { deck } = start('foundations');
 
-    expect(deck.map(i => i.gameId).sort()).toEqual(['claves', 'notas-teclado', 'pauta-ii']);
+    expect(deck.map(i => i.gameId).sort()).toEqual(['clave-sol', 'nome-notas', 'notacao-alfabetica']);
     expect(screen.getByRole('heading', { name: 'Review · Module 1' })).toBeDefined();
     expect(screen.getByText('Round 1 of 3')).toBeDefined();
     expect(document.querySelectorAll('.segs span')).toHaveLength(3);
@@ -72,7 +65,7 @@ describe('Review weak spots', () => {
     expect(screen.getByText('2 of 3 correct')).toBeDefined();
     expect(screen.queryByText('New best')).toBeNull();
     expect(localStorage.getItem('musicgame.scores')).toBe(scores);
-    expect(getScore('pauta-ii')).toBeUndefined();
+    expect(getScore('nome-notas')).toBeUndefined();
     const record = (item: QuizItem) => getAttempts(item.gameId)[item.question.id];
     expect(record(deck[0])).toMatchObject({ seen: 2, last: 'correct', box: 2 });
     expect(record(deck[1])).toMatchObject({ seen: 2, last: 'wrong', box: 1 });
@@ -114,33 +107,10 @@ describe('Review weak spots', () => {
   });
 
   it('says when nothing is due', () => {
-    recordAttempt('claves', 'bass', 'correct', 900);
+    recordAttempt('clave-sol', 'b/4', 'correct', 900);
     const { onExit } = start('foundations');
     expect(screen.getByRole('heading', { name: 'Nothing to review right now' })).toBeDefined();
     click('Back to course');
     expect(onExit).toHaveBeenCalled();
-  });
-
-  it('switches renderer per round in a deck that mixes question families', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.37);
-    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter', advanceMode: 'manual' }));
-    const reading: QuizItem = { family: 'reading', gameId: 'notas-teclado', question: {
-      id: 'C', prompt: 'Which note is the highlighted key?', visual: { kind: 'keyboard', note: 'C' },
-      choices: [{ value: 'C', label: 'C' }, { value: 'D', label: 'D' }], correct: 'C', explanation: 'White keys run C to B.',
-    } };
-    const board = createQuestionPool('notas-braco', 'en', 'letter').find(q => q.answer.kind === 'board')!;
-    const fretboard: QuizItem = { family: 'fretboard', gameId: 'notas-braco', question: board };
-    render(<SettingsProvider><DeckQuiz title="Mixed" scoreAs={null} onExit={() => {}} showTopic
-      renderers={{ reading: readingRound, fretboard: fretboardRound }} createDeck={() => [reading, fretboard]} /></SettingsProvider>);
-    expect(screen.getByText('Keyboard Notes')).toBeDefined();
-    answer(reading, true);
-    click('Continue');
-    expect(screen.getByText('Natural Notes on the Neck')).toBeDefined();
-    expect(screen.getAllByRole('group', { name: /Guitar fretboard: choose a position/ }).length).toBeGreaterThan(0);
-    answer(fretboard, true);
-    click('Continue');
-    expect(screen.getByText('2 of 2 correct')).toBeDefined();
-    expect(getAttempts('notas-teclado').C.seen).toBe(1);
-    expect(getAttempts('notas-braco')[board.id].seen).toBe(1);
   });
 });

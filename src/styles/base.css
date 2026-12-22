@@ -43,11 +43,6 @@
   --danger-line: #6a3d37;
   --root: #f2b84b;
   --warn: #f2b84b;
-  /* The keyboard picture keeps light keys, like a real one. */
-  --key-white: #e3e1d8;
-  --key-black: #151816;
-  --key-ink: #1b1e1b;
-  --key-edge: #3a423b;
   --scrim: rgba(0, 0, 0, 0.55);
   --shadow: rgba(0, 0, 0, 0.45);
   /* The root colour's name before themes, for code that still uses it. */
@@ -114,10 +109,6 @@
     --danger-line: #d49490;
     --root: #966a00;
     --warn: #875f00;
-    --key-white: #fdfcf9;
-    --key-black: #1c201e;
-    --key-ink: #1b1e1b;
-    --key-edge: #8e9490;
     --scrim: rgba(31, 35, 32, 0.32);
     --shadow: rgba(43, 47, 44, 0.16);
   }

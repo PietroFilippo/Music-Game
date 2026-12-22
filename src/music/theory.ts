@@ -19,24 +19,6 @@ export const TREBLE_POSITIONS: StaffPosition[] = [
   { letter: 'F', vexKey: 'f/5', kind: 'line', index: 5 },
 ];
 
-export type ClefId = 'treble' | 'alto' | 'bass';
-
-export interface ClefInfo {
-  id: ClefId;
-  vexClef: 'treble' | 'alto' | 'bass';
-  anchorLetter: LetterNote;
-}
-
-export const CLEFS: ClefInfo[] = [
-  { id: 'treble', vexClef: 'treble', anchorLetter: 'G' },
-  { id: 'alto', vexClef: 'alto', anchorLetter: 'C' },
-  { id: 'bass', vexClef: 'bass', anchorLetter: 'F' },
-];
-
-export function pickRandom<T>(arr: readonly T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
-
 export function shuffle<T>(arr: readonly T[]): T[] {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) {

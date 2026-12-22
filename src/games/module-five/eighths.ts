@@ -1,10 +1,10 @@
 import { shuffle } from '../../music/theory';
-import { isRest, lineSound, parseRhythm, placeEvents, rhythmId, timingInSeconds, type PlacedEvent, type RhythmLine } from '../../music/timing';
+import { isRest, placeEvents, rhythmId, type PlacedEvent, type RhythmLine } from '../../music/timing';
 import type { Language } from '../../types';
-import type { Choice, Copy, ModuleTwoQuestion as Question } from '../fretboard/model';
+import type { Copy, ModuleTwoQuestion as Question } from '../fretboard/model';
 import {
-  atCount, countChoiceBank, countedDrawing, countingSound, COUNTING_TEMPO, countLineChoices, explainWithCounts, HALF, positionChoices,
-  positionValue, assignWindows, questionDrawing, readingLine, rhythmInWords, walkLine, type Misreading, type Read,
+  atCount, countChoiceBank, countedDrawing, countingSound, countLineChoices, explainWithCounts, HALF, hearQuestion, positionChoices,
+  positionValue, assignWindows, questionDrawing, readingLine, walkLine, type HearItem, type Misreading, type Read,
 } from './counting';
 
 // Topic 4, Counting Eighths (docs/ROADMAP.md, Module 5). 4/4 lines of
@@ -83,13 +83,6 @@ export const EIGHTH_COUNT_LINES: readonly LineItem[] = [
   { rhythm: 'q 8 8 h | 8r 8 q h', pitches: ['g/4', 'a/4', 'b/4', 'c/5', 'g/4', 'e/4', 'c/4'] },
 ];
 
-/** A rhythm to hear and four ways to write it: the right one first, then rhythms a listener could take it for. */
-export interface HearItem {
-  rhythms: readonly [string, string, string, string];
-  /** Every note of every choice on this written pitch, so the contour gives nothing away. */
-  pitch: string;
-}
-
 /**
  * "Listen: which rhythm is it?": the right measure and three that sound
  * different but close: a pair of eighths on another beat, the rest and the
@@ -117,14 +110,6 @@ export const EIGHTH_HEAR_ITEMS: readonly HearItem[] = [
 
 /** What a question asks about, so a deck shows each line once: IDs look like `on-q.8.8.h-3`. */
 export const countingSubject = (questionId: string) => questionId.split('-')[1];
-
-/** How many notes a rhythm picks: a note tied from the one before is not picked again. */
-export const attacksIn = (rhythm: string) => parseRhythm(rhythm).flat()
-  .filter((token, i, all) => !token.rest && !(i > 0 && all[i - 1].tie)).length;
-
-/** A rhythm on one written pitch, for listening: every attack the same note. */
-export const onePitchLine = (rhythm: string, pitch: string): RhythmLine =>
-  readingLine(rhythm, Array<string>(attacksIn(rhythm)).fill(pitch));
 
 // Onset misreadings: where a learner who misreads the values before the ring would put it, in ticks into its measure.
 const before = (line: RhythmLine, ring: number) => {
@@ -236,37 +221,4 @@ export function eighthQuestions(c: Copy): Question[][] {
   }));
 
   return [ringed, counted, heard];
-}
-
-/**
- * A "listen and pick the notation" question: Listen in the question area
- * plays the right rhythm on one note after a measure of clicks; the four
- * choices are drawn, named by their rhythm in words. Shared with Dots and Ties.
- */
-export function hearQuestion(c: Copy, item: HearItem, words: { prompt: string; lead: string; after?: string }): Question {
-  const { text, language } = c;
-  const lines = item.rhythms.map(r => onePitchLine(r, item.pitch));
-  const [right] = lines;
-  const choices: Choice[] = lines.map((line, i) => ({ value: rhythmId(item.rhythms[i]), label: rhythmInWords(line, language), notation: line }));
-  return {
-    id: `hear-${rhythmId(item.rhythms[0])}`,
-    prompt: words.prompt,
-    answer: {
-      kind: 'choice',
-      visual: {
-        kind: 'listen', rhythm: lineSound(right, { tempo: COUNTING_TEMPO, clicks: true }),
-        label: text('Um compasso em 4/4, numa nota só, depois de um compasso de cliques para contar.',
-          'One measure of 4/4 on a single note, after a measure of clicks to count you in.'),
-      },
-      choices: shuffle(choices),
-      correct: choices[0].value,
-    },
-    ...explainWithCounts(right, language, `${words.lead} ${walkLine(right, language, false)}`, words.after),
-    feedbackVisual: countedDrawing(right, language),
-    sound: countingSound(right),
-    // Four drawings to compare take half again the base time, and hearing the measure twice (each time
-    // after a measure of clicks) is added at every difficulty.
-    timeScale: 1.5,
-    extraSeconds: Math.round(2 * timingInSeconds(lineSound(right, { tempo: COUNTING_TEMPO, clicks: true })).duration),
-  };
 }

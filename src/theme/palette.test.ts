@@ -47,8 +47,7 @@ const MINT_DARK_BEFORE_THEMES: Partial<Palette> = {
   line: '#2d332e', 'line-strong': '#3a423b', outline: '#5a655d', focus: '#9cf0cc', 'staff-line': '#7c867e',
   // Colours that were written into the stylesheets before they became tokens.
   'accent-hover': '#4fdaa3', 'elevated-hover': '#2e342f', 'danger-line': '#6a3d37',
-  hero: '#1f3a2f', 'hero-line': '#2f5c4c', 'key-white': '#e3e1d8', 'key-ink': '#1b1e1b', 'key-edge': '#3a423b',
-  'key-black': '#151816',
+  hero: '#1f3a2f', 'hero-line': '#2f5c4c',
 };
 
 /** The custom properties of the first `:root { … }` block after `after` in base.css. */

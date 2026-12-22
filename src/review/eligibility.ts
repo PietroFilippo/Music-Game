@@ -17,7 +17,7 @@ export function isAsked(gameId: GameId, itemId: string): boolean {
   if (!hasOwn(REVIEW_TOPICS, gameId)) return false;
   let ids = asked.get(gameId);
   if (!ids) {
-    ids = new Set((REVIEW_TOPICS[gameId]!.pool('en', 'letter') as { id: string }[]).map(q => q.id));
+    ids = new Set(REVIEW_TOPICS[gameId]!('en', 'letter').map(q => q.id));
     asked.set(gameId, ids);
   }
   return ids.has(itemId);

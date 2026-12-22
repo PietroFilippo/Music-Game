@@ -8,24 +8,25 @@ const ids = (deck: ReturnType<typeof buildReviewDeck>) => deck.map(item => `${it
 
 describe('review deck', () => {
   it('takes only due questions, so a short history gives a short session', () => {
-    recordAttempt('claves', 'bass', 'wrong', 900, at(1));
+    recordAttempt('clave-sol', 'b/4', 'wrong', 900, at(1));
     recordAttempt('nome-figuras', 'eighth', 'timeout', 900, at(1));
     recordAttempt('pauta-i', 'g/4', 'correct', 900, at(1)); // box 2, due on the 2nd
-    expect(ids(buildReviewDeck(['claves', 'nome-figuras', 'pauta-i'], 'en', 'letter', at(1, 20))))
-      .toEqual(['claves bass', 'nome-figuras eighth']);
-    expect(buildReviewDeck(['claves', 'nome-figuras', 'pauta-i'], 'en', 'letter', at(2))).toHaveLength(3);
-    expect(buildReviewDeck(['notas-teclado'], 'en', 'letter', at(2))).toEqual([]);
+    expect(ids(buildReviewDeck(['clave-sol', 'nome-figuras', 'pauta-i'], 'en', 'letter', at(1, 20))))
+      .toEqual(['clave-sol b/4', 'nome-figuras eighth']);
+    expect(buildReviewDeck(['clave-sol', 'nome-figuras', 'pauta-i'], 'en', 'letter', at(2))).toHaveLength(3);
+    expect(buildReviewDeck(['cordas-afinacao'], 'en', 'letter', at(2))).toEqual([]);
   });
 
   it('rebuilds each question for the current language and notation, skipping unknown IDs', () => {
-    recordAttempt('claves', 'treble', 'wrong', 900, at(1));
-    recordAttempt('claves', 'soprano', 'wrong', 900, at(1));
-    recordAttempt('notas-teclado', 'H', 'wrong', 900, at(1));
+    recordAttempt('clave-sol', 'g/4', 'wrong', 900, at(1));
+    recordAttempt('clave-sol', 'c/9', 'wrong', 900, at(1));
+    recordAttempt('cordas-afinacao', 'H', 'wrong', 900, at(1));
     recordAttempt('notas-braco', 'board-9:9', 'wrong', 900, at(1));
-    const [item] = buildReviewDeck(['claves', 'notas-teclado', 'notas-braco'], 'pt', 'solfege', at(2));
-    expect(buildReviewDeck(['claves', 'notas-teclado', 'notas-braco'], 'pt', 'solfege', at(2))).toHaveLength(1);
-    expect(item).toMatchObject({ family: 'reading', gameId: 'claves', question: { id: 'treble', correct: 'G' } });
-    expect(item.family === 'reading' && item.question.choices.map(c => c.label).sort()).toEqual(['Dó', 'Fá', 'Sol']);
+    const [item] = buildReviewDeck(['clave-sol', 'cordas-afinacao', 'notas-braco'], 'pt', 'solfege', at(2));
+    expect(buildReviewDeck(['clave-sol', 'cordas-afinacao', 'notas-braco'], 'pt', 'solfege', at(2))).toHaveLength(1);
+    expect(item).toMatchObject({ gameId: 'clave-sol', question: { id: 'g/4', answer: { correct: 'G' } } });
+    const { answer } = item.question;
+    expect(answer.kind === 'choice' && answer.choices.map(c => c.label).sort()).toEqual(['Fá', 'Lá', 'Si', 'Sol'].sort());
   });
 
   it('reviews at most ten questions, the most urgent first', () => {
@@ -41,6 +42,5 @@ describe('review deck', () => {
     // All seven misses (box 1) make it; three of the six box-2 questions fill the rest.
     const missed = [...pool.slice(0, 6).map(q => q.id), createQuestionPool('oitavas', 'en', 'letter')[0].id];
     expect(missed.every(id => deck.some(item => item.question.id === id))).toBe(true);
-    expect(deck.every(item => item.family === 'fretboard')).toBe(true);
   });
 });

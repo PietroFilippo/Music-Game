@@ -13,17 +13,15 @@ export interface LessonProps {
 
 // Importing the menu should not download VexFlow or lesson content.
 export const LESSONS: Record<GameId, ComponentType<LessonProps>> = {
-  'pauta-i': lazy(() => import('./pauta-i').then(m => ({ default: m.PautaILesson }))),
-  'pauta-ii': lazy(() => import('./pauta-ii').then(m => ({ default: m.PautaIILesson }))),
-  claves: lazy(() => import('./claves').then(m => ({ default: m.ClavesLesson }))),
-  'clave-sol': lazy(() => import('./clave-sol').then(m => ({ default: m.ClaveSolLesson }))),
-  'nome-notas': moduleLesson('nome-notas'),
-  'notacao-alfabetica': moduleLesson('notacao-alfabetica'),
-  'nome-figuras': moduleLesson('nome-figuras'),
-  'notas-descendentes': moduleLesson('notas-descendentes'),
-  'propriedades-som': moduleLesson('propriedades-som'),
-  'notas-teclado': moduleLesson('notas-teclado'),
-  'cordas-afinacao': moduleTwoLesson('cordas-afinacao'),
+  'som-partitura': moduleOneLesson('som-partitura'),
+  'notacao-alfabetica': moduleOneLesson('notacao-alfabetica'),
+  'cordas-afinacao': moduleOneLesson('cordas-afinacao'),
+  'pauta-i': moduleOneLesson('pauta-i'),
+  'clave-sol': moduleOneLesson('clave-sol'),
+  'nome-notas': moduleOneLesson('nome-notas'),
+  'nome-figuras': moduleOneLesson('nome-figuras'),
+  'pulso-compasso': moduleOneLesson('pulso-compasso'),
+  'primeiras-melodias': moduleOneLesson('primeiras-melodias'),
   'notas-braco': moduleTwoLesson('notas-braco'),
   'sustenidos-bemois': moduleTwoLesson('sustenidos-bemois'),
   oitavas: moduleTwoLesson('oitavas'),
@@ -50,7 +48,7 @@ export const LESSONS: Record<GameId, ComponentType<LessonProps>> = {
   'quinta-posicao': moduleFiveLesson('quinta-posicao'),
 };
 
-function moduleLesson(id: ModuleOneId) {
+function moduleOneLesson(id: ModuleOneId) {
   return lazy(() => import('./module-one').then(m => ({
     default: (props: LessonProps) => createElement(m.ModuleOneLesson, { ...props, id }),
   })));

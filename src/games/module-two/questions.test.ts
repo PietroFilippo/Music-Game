@@ -68,19 +68,6 @@ describe('module 2 question banks', () => {
       .toMatchObject({ accepts: [{ string: 0, fret: 0 }, { string: 0, fret: 12 }] });
     expect(pool.find(q => q.id === 'find-4-C')!.answer).toMatchObject({ accepts: [{ string: 4, fret: 3 }] });
   });
-
-  it('names strings and open notes from standard tuning', () => {
-    const pool = createQuestionPool('cordas-afinacao', 'en', 'letter');
-    expect(pool.find(q => q.id === 'open-5')!.answer).toMatchObject({ correct: 'E' });
-    expect(pool.find(q => q.id === 'open-2')!.answer).toMatchObject({ correct: 'G' });
-    const tunedToB = pool.find(q => q.id === 'tuned-1')!;
-    expect(tunedToB.prompt).toBe('Which open string is tuned to B?');
-    expect(tunedToB.answer).toMatchObject({ correct: '1' });
-    const tap = pool.find(q => q.id === 'tap-3')!.answer;
-    expect(tap.kind === 'board' && tap.accepts.every(p => p.string === 3)).toBe(true);
-    expect(createQuestionPool('cordas-afinacao', 'pt', 'solfege').find(q => q.id === 'tuned-1')!.prompt)
-      .toBe('Qual corda solta é afinada em Si?');
-  });
 });
 
 describe('sharps and flats question bank', () => {

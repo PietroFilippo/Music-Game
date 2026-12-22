@@ -1,12 +1,12 @@
 import { OPEN_STRING_LETTERS } from '../../music/guitar';
 import type { LetterNote } from '../../music/notes';
 import { shuffle } from '../../music/theory';
-import { NECK_FRETS, STRINGS, type BoardView, type Copy, type ModuleTwoQuestion } from '../fretboard/model';
+import { NECK_FRETS, STRINGS, type BoardView, type Copy, type FretboardQuestion } from '../fretboard/model';
 
 const OPEN_NOTE_CHOICES: LetterNote[] = ['E', 'A', 'D', 'G', 'B'];
 
 // Strings and Tuning: string numbers, open-string notes and tab orientation.
-export function stringQuestions(c: Copy): ModuleTwoQuestion[][] {
+export function stringQuestions(c: Copy): FretboardQuestion[][] {
   const { text, name, short } = c;
   const tuning = [5, 4, 3, 2, 1, 0].map(s => short(OPEN_STRING_LETTERS[s])).join(' – ');
   const openReveal = (s: number): BoardView => ({
@@ -15,7 +15,7 @@ export function stringQuestions(c: Copy): ModuleTwoQuestion[][] {
     stringLabels: 'both',
   });
 
-  const highlighted = STRINGS.map((s): ModuleTwoQuestion => ({
+  const highlighted = STRINGS.map((s): FretboardQuestion => ({
     id: `number-${s}`,
     prompt: text('Qual corda está destacada?', 'Which string is highlighted?'),
     answer: {
@@ -31,7 +31,7 @@ export function stringQuestions(c: Copy): ModuleTwoQuestion[][] {
     reveal: openReveal(s),
   }));
 
-  const openNotes = STRINGS.map((s): ModuleTwoQuestion => {
+  const openNotes = STRINGS.map((s): FretboardQuestion => {
     const letter = OPEN_STRING_LETTERS[s];
     return {
       id: `open-${s}`,
@@ -54,7 +54,7 @@ export function stringQuestions(c: Copy): ModuleTwoQuestion[][] {
     };
   });
 
-  const tapString = STRINGS.map((s): ModuleTwoQuestion => ({
+  const tapString = STRINGS.map((s): FretboardQuestion => ({
     id: `tap-${s}`,
     prompt: text(`Toque em qualquer posição da ${s + 1}ª corda.`, `Tap any position on string ${s + 1}.`),
     answer: {
@@ -70,7 +70,7 @@ export function stringQuestions(c: Copy): ModuleTwoQuestion[][] {
   }));
 
   // E is skipped: two strings share it.
-  const tunedTo = [4, 3, 2, 1].map((s): ModuleTwoQuestion => {
+  const tunedTo = [4, 3, 2, 1].map((s): FretboardQuestion => {
     const letter = OPEN_STRING_LETTERS[s];
     return {
       id: `tuned-${s}`,

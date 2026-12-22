@@ -14,14 +14,13 @@ export const COURSE_MODULES: readonly CourseModule[] = [
   {
     id: 'foundations', number: 1,
     games: [
-      'pauta-i', 'pauta-ii', 'claves', 'clave-sol', 'nome-notas',
-      'notacao-alfabetica', 'nome-figuras', 'notas-descendentes',
-      'propriedades-som', 'notas-teclado',
+      'som-partitura', 'notacao-alfabetica', 'cordas-afinacao', 'pauta-i', 'clave-sol', 'nome-notas',
+      'nome-figuras', 'pulso-compasso', 'primeiras-melodias',
     ],
     topicKeys: [],
   },
   {
-    id: 'fretboard', number: 2, games: ['cordas-afinacao', 'notas-braco', 'sustenidos-bemois', 'oitavas', 'intervalos', 'escalas', 'leitura-braco'],
+    id: 'fretboard', number: 2, games: ['notas-braco', 'sustenidos-bemois', 'oitavas', 'intervalos', 'escalas', 'leitura-braco'],
     topicKeys: [],
   },
   {

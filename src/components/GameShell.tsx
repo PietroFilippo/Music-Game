@@ -22,8 +22,6 @@ export interface QuestionView {
   prompt: ReactNode;
   /** The neck, staff or text being read. */
   visual?: ReactNode;
-  /** A line that belongs to the prompt, such as the starting note. */
-  note?: ReactNode;
   /** Multiple-choice answers; absent when the answer is a tap on the neck. */
   answers?: ReactNode;
   /** How many choices there are, for the "Press 1–n" hint; 0 when the answer is a tap on the neck. */
@@ -277,7 +275,6 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
     </section>
   );
   const topicLabel = topic && <p className="label question-topic">{topic}</p>;
-  const note = question.note && <p className="question-hint">{question.note}</p>;
 
   return (
     <div ref={pageRef} className={`page quiz${wide ? ' quiz-stage' : ''}`}>
@@ -301,7 +298,6 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
         <StageLayout visual={question.visual} answerOnNeck={answerOnNeck}>
           {topicLabel}
           <p className="question-prompt" tabIndex={-1}>{question.prompt}</p>
-          {note}
           {boardHint && <p className="quiz-hint">{t('quiz.boardHint')}</p>}
           {question.answers}
           {feedbackSection || (question.choices > 0 && <>
@@ -316,7 +312,6 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
             <div className="question">
               <p className="question-prompt" tabIndex={-1}>{question.prompt}</p>
               {question.visual && <div className="question-visual">{question.visual}</div>}
-              {note}
               {boardHint && <p className="quiz-hint key-hint">{t('quiz.boardHint')}</p>}
               {question.answers}
             </div>

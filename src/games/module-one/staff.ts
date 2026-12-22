@@ -1,101 +1,107 @@
-import { t } from '../../i18n';
-import { fretsForVexKey } from '../../music/guitar';
-import { LETTERS, noteLabel, type LetterNote } from '../../music/notes';
-import { CLEFS, shuffle, TREBLE_POSITIONS, type StaffPosition } from '../../music/theory';
-import type { Language, Notation } from '../../types';
-import { fillDeck, type ModuleQuestion } from './questions';
+import { describeNotes, staffPlace, staffStep } from '../../music/staff-place';
+import { TREBLE_POSITIONS, type StaffPosition } from '../../music/theory';
+import type { Copy, FretboardQuestion, QuestionVisual } from '../fretboard/model';
+import { evenSound } from './sound';
 
-// Question banks for the four original Module 1 games, which used to draw a
-// random question each round. Item IDs match what those games recorded, so
-// earlier answer history stays reviewable: the note's VexFlow key (Staff I,
-// Treble Clef), the clef (Clefs), or the starting note and counting step
-// (Staff II, e.g. "e/4:up3").
-export const STAFF_GAME_IDS = ['pauta-i', 'pauta-ii', 'claves', 'clave-sol'] as const;
-export type StaffGameId = typeof STAFF_GAME_IDS[number];
+// The Staff: lines, spaces and how far one note is from the next. No clef yet,
+// so nothing here names a note.
 
-export const isStaffGame = (id: string): id is StaffGameId => (STAFF_GAME_IDS as readonly string[]).includes(id);
+const PLACES = TREBLE_POSITIONS.map(p => p.vexKey);
 
-const COUNT_STEPS = [1, 2, 3, 4];
-const TREBLE_CLEF_NOTES = ['g/4', 'a/4', 'b/4'];
+/** Two notes that move by a step (to the place next door) or a skip (over one place), up and down. */
+export const MOVES: readonly [string, string][] = [
+  ['e/4', 'f/4'], ['a/4', 'b/4'], ['c/5', 'd/5'], ['e/5', 'f/5'],
+  ['g/4', 'f/4'], ['b/4', 'a/4'], ['d/5', 'c/5'], ['f/5', 'e/5'],
+  ['e/4', 'g/4'], ['f/4', 'a/4'], ['b/4', 'd/5'], ['c/5', 'e/5'],
+  ['g/4', 'e/4'], ['c/5', 'a/4'], ['d/5', 'b/4'], ['f/5', 'd/5'],
+];
 
-export function createStaffPool(id: StaffGameId, language: Language, notation: Notation): ModuleQuestion[] {
-  const tr = (key: string, vars?: Record<string, string | number>) => t(key, language, vars);
-  const text = (pt: string, en: string) => (language === 'pt' ? pt : en);
-  const name = (letter: LetterNote) => noteLabel(letter, notation, language);
-  const place = (p: StaffPosition) => `${tr(p.kind === 'line' ? 'common.line' : 'common.space')} ${p.index}`;
-  const letterChoices = (letters: LetterNote[]) => letters.map(value => ({ value, label: name(value) }));
-  const otherLetters = (correct: LetterNote) => shuffle([correct, ...shuffle(LETTERS.filter(l => l !== correct)).slice(0, 3)]);
+/** "Which note is on line 3?": the answer's place, the same number the other way (space 3), and two near it. */
+export const WHICH_NOTE: Record<string, readonly string[]> = {
+  'e/4': ['g/4', 'e/4', 'f/4', 'a/4'],
+  'f/4': ['e/4', 'a/4', 'f/4', 'g/4'],
+  'g/4': ['a/4', 'b/4', 'f/4', 'g/4'],
+  'a/4': ['g/4', 'c/5', 'a/4', 'b/4'],
+  'b/4': ['c/5', 'g/4', 'b/4', 'd/5'],
+  'c/5': ['c/5', 'b/4', 'e/5', 'a/4'],
+  'd/5': ['b/4', 'e/5', 'c/5', 'd/5'],
+  'e/5': ['d/5', 'e/5', 'f/5', 'c/5'],
+  'f/5': ['d/5', 'f/5', 'c/5', 'e/5'],
+};
 
-  switch (id) {
-    case 'pauta-i': return TREBLE_POSITIONS.map(target => {
-      const where = place(target);
-      return {
-        id: target.vexKey,
-        prompt: tr('prompts.pauta-i'),
-        visual: { kind: 'staff', vexKey: target.vexKey, placeAsked: true },
-        choices: shuffle([target, ...shuffle(TREBLE_POSITIONS.filter(p => p !== target)).slice(0, 3)])
-          .map(p => ({ value: `${p.kind}-${p.index}`, label: place(p) })),
+export function staffQuestions(c: Copy): FretboardQuestion[][] {
+  const { text, language } = c;
+  const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
+  const placeName = (p: StaffPosition) => (p.kind === 'line'
+    ? text(`${p.index}ª linha`, `line ${p.index}`) : text(`${p.index}º espaço`, `space ${p.index}`));
+  const positionOf = (key: string) => TREBLE_POSITIONS.find(p => p.vexKey === key)!;
+  const drawing = (keys: readonly string[], numbered: boolean, highlight?: number): QuestionVisual => ({
+    kind: 'notes', clef: 'none',
+    notes: keys.map((vexKey, i) => ({ vexKey, ...(numbered ? { label: String(i + 1) } : {}), highlight: i === highlight })),
+    label: describeNotes(keys, language, { clef: false }),
+  });
+  const fromBottom = text('Linhas e espaços são contados de baixo para cima.', 'Lines and spaces are counted from the bottom up.');
+
+  const place = TREBLE_POSITIONS.map((target, i): FretboardQuestion => {
+    // The same number of the other kind, then the nearest other places: what counting from the top or mixing lines and spaces gives.
+    const others = [...TREBLE_POSITIONS].filter(p => p !== target)
+      .sort((a, b) => Number(b.index === target.index) - Number(a.index === target.index)
+        || Math.abs(TREBLE_POSITIONS.indexOf(a) - i) - Math.abs(TREBLE_POSITIONS.indexOf(b) - i));
+    return {
+      id: target.vexKey,
+      prompt: text('Em que linha ou espaço está a nota?', 'Which line or space is the note on?'),
+      answer: {
+        kind: 'choice',
+        // Where the note sits is the question, so its description leaves that out.
+        visual: {
+          kind: 'notes', clef: 'none', notes: [{ vexKey: target.vexKey }],
+          label: text('Pauta sem clave, com uma nota; a linha ou o espaço dela é o que a pergunta pede.', 'Staff without a clef, with one note; its line or space is what the question asks.'),
+        },
+        choices: [target, ...others.slice(0, 3)].sort((a, b) => TREBLE_POSITIONS.indexOf(a) - TREBLE_POSITIONS.indexOf(b))
+          .map(p => ({ value: `${p.kind}-${p.index}`, label: capital(placeName(p)) })),
         correct: `${target.kind}-${target.index}`,
-        explanation: text(
-          `${where[0].toUpperCase()}${where.slice(1)}, contando de baixo para cima: é a nota ${name(target.letter)}.`,
-          `${where[0].toUpperCase()}${where.slice(1)}, counting from the bottom: the note is ${name(target.letter)}.`,
-        ),
-        fretKey: target.vexKey,
-      };
-    });
-    case 'pauta-ii': return (['up', 'down'] as const).flatMap(direction => COUNT_STEPS.flatMap(steps =>
-      TREBLE_POSITIONS.flatMap((start, i): ModuleQuestion[] => {
-        const at = (k: number) => TREBLE_POSITIONS[direction === 'up' ? i + k : i - k];
-        const target = at(steps);
-        if (!target) return [];
-        const prompt = tr(`prompts.pauta-ii.${direction}`, { n: steps });
-        const route = Array.from({ length: steps }, (_, k) => name(at(k + 1).letter)).join(', ');
-        return [{
-          id: `${start.vexKey}:${direction}${steps}`,
-          prompt,
-          visual: { kind: 'staff', vexKey: start.vexKey },
-          hint: { label: tr('common.startNote'), value: name(start.letter) },
-          summary: `${prompt} ${tr('common.startNote')}: ${name(start.letter)}`,
-          choices: letterChoices(otherLetters(target.letter)),
-          correct: target.letter,
-          explanation: text(
-            `De ${name(start.letter)}, conte ${steps} para ${direction === 'up' ? 'cima' : 'baixo'}: ${route}. A resposta é ${name(target.letter)}.`,
-            `From ${name(start.letter)}, count ${steps} ${direction}: ${route}. The answer is ${name(target.letter)}.`,
-          ),
-          fretKey: target.vexKey,
-        }];
-      })));
-    case 'claves': return CLEFS.map(clef => ({
-      id: clef.id,
-      prompt: tr('prompts.claves'),
-      visual: { kind: 'clef', clef: clef.vexClef },
-      summary: `${tr('prompts.claves')} (${tr(`clef.${clef.id}`)})`,
-      choices: letterChoices(shuffle(CLEFS.map(c => c.anchorLetter))),
-      correct: clef.anchorLetter,
-      explanation: tr(`clef.${clef.id}.anchor`, { note: name(clef.anchorLetter) }),
-    }));
-    case 'clave-sol': return TREBLE_POSITIONS.filter(p => TREBLE_CLEF_NOTES.includes(p.vexKey)).map(target => {
-      const { string, fret } = fretsForVexKey(target.vexKey)[0];
-      const guitar = fret === 0
-        ? text(`${string + 1}ª corda solta`, `open string ${string + 1}`)
-        : text(`${string + 1}ª corda, casa ${fret}`, `string ${string + 1}, fret ${fret}`);
-      return {
-        id: target.vexKey,
-        prompt: tr('prompts.clave-sol'),
-        visual: { kind: 'staff', vexKey: target.vexKey },
-        choices: letterChoices(shuffle<LetterNote>(['G', 'A', 'B'])),
-        correct: target.letter,
-        explanation: text(
-          `${name(target.letter)} fica ${target.kind === 'line' ? 'na linha' : 'no espaço'} ${target.index}. Na guitarra: ${guitar}.`,
-          `${name(target.letter)} is on ${target.kind} ${target.index}. On the guitar: ${guitar}.`,
-        ),
-        fretKey: target.vexKey,
-        notation: true,
-      };
-    });
-  }
-}
+      },
+      explanation: `${fromBottom} ${text(`A nota está ${staffPlace(target.vexKey, 'pt')}.`, `The note is on ${placeName(target)}.`)} ${target.kind === 'line'
+        ? text('A linha passa pelo meio da nota.', 'The line runs through the middle of the note.')
+        : text('A nota cabe entre duas linhas.', 'The note fits between two lines.')}`,
+    };
+  });
 
-export function createStaffDeck(id: StaffGameId, language: Language, notation: Notation): ModuleQuestion[] {
-  return fillDeck(createStaffPool(id, language, notation));
+  const moveLabels: Record<string, string> = {
+    '1': text('Sobe um passo', 'Up a step'), '-1': text('Desce um passo', 'Down a step'),
+    '2': text('Sobe um salto', 'Up a skip'), '-2': text('Desce um salto', 'Down a skip'),
+  };
+  const move = MOVES.map((pair): FretboardQuestion => {
+    const steps = staffStep(pair[1]) - staffStep(pair[0]);
+    const [from, to] = pair.map(key => staffPlace(key, language));
+    return {
+      id: `move-${pair.join('-')}`,
+      prompt: text('Como a melodia vai da 1ª para a 2ª nota?', 'How does the melody move from the 1st note to the 2nd?'),
+      answer: {
+        kind: 'choice', visual: drawing(pair, true),
+        choices: [1, -1, 2, -2].map(n => ({ value: String(n), label: moveLabels[n] })), correct: String(steps),
+      },
+      explanation: `${text(`A 1ª nota está ${from}; a 2ª, ${to}.`, `The 1st note is ${from}; the 2nd is ${to}.`)} ${Math.abs(steps) === 1
+        ? text('É a posição vizinha, de linha para espaço ou de espaço para linha: um passo.', 'That is the place next door, from a line to a space or a space to a line: a step.')
+        : text('Uma posição foi pulada, de linha para linha ou de espaço para espaço: um salto.', 'One place was skipped, from line to line or space to space: a skip.')}`,
+      sound: { rhythm: evenSound([...pair]) },
+    };
+  });
+
+  const which = PLACES.map((key): FretboardQuestion => {
+    const keys = WHICH_NOTE[key];
+    const at = keys.indexOf(key);
+    return {
+      id: `which-${key}`,
+      prompt: text(`Qual destas notas está ${staffPlace(key, 'pt')}?`, `Which of these notes is on ${placeName(positionOf(key))}?`),
+      answer: {
+        kind: 'choice', visual: drawing(keys, true),
+        choices: [1, 2, 3, 4].map(n => ({ value: String(n), label: `${text('Nota', 'Note')} ${n}` })), correct: String(at + 1),
+      },
+      explanation: `${fromBottom} ${text(`A nota ${at + 1} é a que está ${staffPlace(key, 'pt')}.`, `Note ${at + 1} is the one on ${placeName(positionOf(key))}.`)}`,
+      feedbackVisual: drawing(keys, true, at),
+    };
+  });
+
+  return [place, move, which];
 }

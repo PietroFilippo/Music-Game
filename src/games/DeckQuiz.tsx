@@ -16,29 +16,14 @@ export interface DeckRound {
   describe: (picked: string | undefined, t: Translate, language: Language) => RoundReview;
 }
 
-/** A renderer per question family. Each round uses its own, so one deck can mix families. */
-export type RoundRenderers = {
-  [F in QuizItem['family']]?: (item: Extract<QuizItem, { family: F }>) => DeckRound;
-};
-
-// More answer time for a question with more to read or a sound to hear.
-const timeScaleOf = (item: QuizItem | undefined) => (item?.family === 'fretboard' ? item.question.timeScale ?? 1 : 1);
-// Time to hear a rhythm before answering, the same at every difficulty.
-const extraSecondsOf = (item: QuizItem | undefined) => (item?.family === 'fretboard' ? item.question.extraSeconds ?? 0 : 0);
-
-function roundView(item: QuizItem, renderers: RoundRenderers): DeckRound {
-  const view = item.family === 'reading' ? renderers.reading?.(item) : renderers.fretboard?.(item);
-  if (!view) throw new Error(`No renderer for ${item.family} questions`);
-  return view;
-}
-
 interface Props {
   title: string;
   /** Game a finished deck is scored under; null makes every deck an unscored review. */
   scoreAs: GameId | null;
   /** A fresh deck in the current language and notation, for the start and Play again. Reviews may find none. */
   createDeck: () => QuizItem[];
-  renderers: RoundRenderers;
+  /** Shows an item as a round (fretboardRound). */
+  render: (item: QuizItem) => DeckRound;
   onExit: () => void;
   /** Name each round's topic, for decks that mix topics. */
   showTopic?: boolean;
@@ -53,11 +38,11 @@ interface Session {
 }
 
 // Runs a deck of questions as a quiz. After misses, "Review these" replays just
-// the missed questions, each once, as an unscored review; their answers still
+// the missed questions as an unscored review; their answers still
 // update the history. Every new deck remounts the session, so no round state or timer
 // carries over. Changing the language or notation mid-quiz keeps the rounds and
 // their order and rebuilds each question from its ID through the registry.
-export function DeckQuiz({ title, scoreAs, createDeck, renderers, onExit, showTopic = false }: Props) {
+export function DeckQuiz({ title, scoreAs, createDeck, render, onExit, showTopic = false }: Props) {
   const { settings } = useSettings();
   const begin = (key: number, items: QuizItem[], review: boolean): Session =>
     ({ key, items, review, language: settings.language, notation: settings.notation });
@@ -69,14 +54,14 @@ export function DeckQuiz({ title, scoreAs, createDeck, renderers, onExit, showTo
   if (items.length === 0) return <NothingToReview title={title} onExit={onExit} />;
   return (
     <DeckSession key={session.key} title={title} items={items} scoreAs={session.review ? null : scoreAs}
-      renderers={renderers} showTopic={showTopic} onExit={onExit}
+      render={render} showTopic={showTopic} onExit={onExit}
       onPlayAgain={() => setSession(begin(session.key + 1, createDeck(), scoreAs === null))}
       canPlayAgain={() => scoreAs !== null || createDeck().length > 0}
       onReviewMisses={missed => setSession(begin(session.key + 1, missed, true))} />
   );
 }
 
-interface SessionProps extends Pick<Props, 'title' | 'renderers' | 'showTopic' | 'onExit'> {
+interface SessionProps extends Pick<Props, 'title' | 'render' | 'showTopic' | 'onExit'> {
   items: QuizItem[];
   scoreAs: GameId | null;
   onPlayAgain: () => void;
@@ -85,7 +70,7 @@ interface SessionProps extends Pick<Props, 'title' | 'renderers' | 'showTopic' |
   onReviewMisses: (missed: QuizItem[]) => void;
 }
 
-function DeckSession({ title, items, scoreAs, renderers, showTopic, onExit, onPlayAgain, canPlayAgain, onReviewMisses }: SessionProps) {
+function DeckSession({ title, items, scoreAs, render, showTopic, onExit, onPlayAgain, canPlayAgain, onReviewMisses }: SessionProps) {
   const { t, lang } = useI18n();
   // An answered round keeps the question it was answered on until Continue,
   // even if the language changes meanwhile and rebuilds it with new choices.
@@ -96,18 +81,17 @@ function DeckSession({ title, items, scoreAs, renderers, showTopic, onExit, onPl
     review: (picked): RoundReview => {
       const answering = items[quiz.progress.round];
       setAnsweredOn(answering);
-      return roundView(answering, renderers).describe(picked, t, lang);
+      return render(answering).describe(picked, t, lang);
     },
-    timeScale: round => timeScaleOf(items[round]),
-    extraSeconds: round => extraSecondsOf(items[round]),
+    // More answer time for a question with more to read, and time to hear a sound before answering.
+    timeScale: round => items[round]?.question.timeScale ?? 1,
+    extraSeconds: round => items[round]?.question.extraSeconds ?? 0,
   });
   // Whatever Listen is playing stops when the round changes or the quiz closes.
   useEffect(() => () => stopPlayback(), [quiz.progress.round]);
   const item = quiz.answered && answeredOn ? answeredOn : items[quiz.progress.round];
-  const round = roundView(item, renderers);
-  // Small pools repeat within a deck; a question missed twice is replayed once.
-  const missed = [...new Map(quiz.reviews.filter(r => r.result !== 'correct')
-    .map(r => items[r.round - 1]).map(i => [`${i.gameId} ${i.question.id}`, i])).values()];
+  const round = render(item);
+  const missed = quiz.reviews.filter(r => r.result !== 'correct').map(r => items[r.round - 1]);
 
   const again = useMemo(() => !quiz.progress.done || canPlayAgain(), [quiz.progress.done]);
 

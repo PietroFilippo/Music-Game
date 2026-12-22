@@ -8,7 +8,7 @@ import type { ModuleThreeId } from './module-three/questions';
 
 interface GameProps { onExit: () => void }
 
-function moduleGame(id: ModuleOneId) {
+function moduleOneGame(id: ModuleOneId) {
   return lazy(() => import('./module-one/ModuleOneGame').then(m => ({
     default: (props: GameProps) => <m.ModuleOneGame {...props} id={id} />,
   })));
@@ -27,17 +27,15 @@ function moduleThreeGame(id: ModuleThreeId) {
 }
 
 export const GAMES: Record<GameId, ComponentType<GameProps>> = {
-  'pauta-i': lazy(() => import('./pauta-i/PautaI').then(m => ({ default: m.PautaI }))),
-  'pauta-ii': lazy(() => import('./pauta-ii/PautaII').then(m => ({ default: m.PautaII }))),
-  claves: lazy(() => import('./claves/Claves').then(m => ({ default: m.Claves }))),
-  'clave-sol': lazy(() => import('./clave-sol/ClaveSol').then(m => ({ default: m.ClaveSol }))),
-  'nome-notas': moduleGame('nome-notas'),
-  'notacao-alfabetica': moduleGame('notacao-alfabetica'),
-  'nome-figuras': moduleGame('nome-figuras'),
-  'notas-descendentes': moduleGame('notas-descendentes'),
-  'propriedades-som': moduleGame('propriedades-som'),
-  'notas-teclado': moduleGame('notas-teclado'),
-  'cordas-afinacao': moduleTwoGame('cordas-afinacao'),
+  'som-partitura': moduleOneGame('som-partitura'),
+  'notacao-alfabetica': moduleOneGame('notacao-alfabetica'),
+  'cordas-afinacao': moduleOneGame('cordas-afinacao'),
+  'pauta-i': moduleOneGame('pauta-i'),
+  'clave-sol': moduleOneGame('clave-sol'),
+  'nome-notas': moduleOneGame('nome-notas'),
+  'nome-figuras': moduleOneGame('nome-figuras'),
+  'pulso-compasso': moduleOneGame('pulso-compasso'),
+  'primeiras-melodias': moduleOneGame('primeiras-melodias'),
   'notas-braco': moduleTwoGame('notas-braco'),
   'sustenidos-bemois': moduleTwoGame('sustenidos-bemois'),
   oitavas: moduleTwoGame('oitavas'),

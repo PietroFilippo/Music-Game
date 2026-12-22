@@ -29,7 +29,7 @@ export const BUILT_IN_THEMES: Record<BuiltInThemeId, ThemeDefinition> = {
         fg: '#f2f4f0', 'fg-2': '#c9cec8', muted: '#9aa39b',
         line: '#2d332e', 'line-strong': '#3a423b', outline: '#5a655d', 'staff-line': '#7c867e',
         'accent-strong': '#3ccf95', 'accent-hover': '#4fdaa3', 'on-accent': '#0c1711', focus: '#9cf0cc',
-        hero: '#1f3a2f', 'hero-line': '#2f5c4c', 'danger-line': '#6a3d37', 'key-edge': '#3a423b',
+        hero: '#1f3a2f', 'hero-line': '#2f5c4c', 'danger-line': '#6a3d37',
       },
     },
     light: { canvas: '#f3f6f4', accent: '#1f9a6c' },

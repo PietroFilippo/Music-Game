@@ -41,18 +41,18 @@ describe('Leitner scheduling', () => {
 
   it('keeps the box when a question is answered right before it is due, however often', () => {
     // A small pool repeats questions within one deck: the first right answer counts, the others are not spaced.
-    const deck = [8, 8, 9, 20].map(hour => recordAttempt('claves', 'bass', 'correct', 500, at(1, hour)).box);
+    const deck = [8, 8, 9, 20].map(hour => recordAttempt('pulso-compasso', 'bass', 'correct', 500, at(1, hour)).box);
     expect(deck).toEqual([2, 2, 2, 2]);
-    expect(dueItems(['claves'], at(2)).map(c => c.itemId)).toEqual(['bass']);
-    expect(recordAttempt('claves', 'bass', 'correct', 500, at(2)).box).toBe(3);
+    expect(dueItems(['pulso-compasso'], at(2)).map(c => c.itemId)).toEqual(['bass']);
+    expect(recordAttempt('pulso-compasso', 'bass', 'correct', 500, at(2)).box).toBe(3);
     // Practised early: still box 3, and the three days run from this answer.
-    expect(recordAttempt('claves', 'bass', 'correct', 500, at(4)).box).toBe(3);
-    expect(dueItems(['claves'], at(6))).toEqual([]);
-    expect(dueItems(['claves'], at(7)).map(c => c.itemId)).toEqual(['bass']);
+    expect(recordAttempt('pulso-compasso', 'bass', 'correct', 500, at(4)).box).toBe(3);
+    expect(dueItems(['pulso-compasso'], at(6))).toEqual([]);
+    expect(dueItems(['pulso-compasso'], at(7)).map(c => c.itemId)).toEqual(['bass']);
     // A miss counts whenever it happens, and getting it right again the same day is a first step back.
-    expect(recordAttempt('claves', 'bass', 'wrong', 500, at(5)).box).toBe(1);
-    expect(recordAttempt('claves', 'bass', 'correct', 500, at(5)).box).toBe(2);
-    expect(recordAttempt('claves', 'bass', 'correct', 500, at(5)).box).toBe(2);
+    expect(recordAttempt('pulso-compasso', 'bass', 'wrong', 500, at(5)).box).toBe(1);
+    expect(recordAttempt('pulso-compasso', 'bass', 'correct', 500, at(5)).box).toBe(2);
+    expect(recordAttempt('pulso-compasso', 'bass', 'correct', 500, at(5)).box).toBe(2);
   });
 
   it('schedules each box after its interval in calendar days', () => {
@@ -69,19 +69,19 @@ describe('Leitner scheduling', () => {
   });
 
   it('ranks due items first, then by box, accuracy and age', () => {
-    const play = (gameId: 'pauta-i' | 'claves', itemId: string, results: ('correct' | 'wrong')[], day: number) =>
+    const play = (gameId: 'pauta-i' | 'pulso-compasso', itemId: string, results: ('correct' | 'wrong')[], day: number) =>
       results.forEach((result, i) => recordAttempt(gameId, itemId, result, 500, at(day, 8 + i)));
     play('pauta-i', 'known', ['correct'], 1);                        // box 2, due on the 2nd
     play('pauta-i', 'known', ['correct'], 2);                        // box 3, due on the 5th
     play('pauta-i', 'fresh', ['correct'], 9);                        // box 2, not due until the 10th
     play('pauta-i', 'missedOnce', ['correct', 'wrong'], 5);          // box 1, accuracy 1/2
-    play('claves', 'alwaysMissed', ['wrong', 'wrong'], 6);           // box 1, accuracy 0
-    play('claves', 'oldMiss', ['correct', 'wrong'], 2);              // box 1, accuracy 1/2, seen earlier
-    play('claves', 'gotBack', ['wrong', 'correct'], 7);              // box 2, due on the 8th
-    const order = weakItems(['pauta-i', 'claves'], at(9, 20)).map(c => c.itemId);
+    play('pulso-compasso', 'alwaysMissed', ['wrong', 'wrong'], 6);           // box 1, accuracy 0
+    play('pulso-compasso', 'oldMiss', ['correct', 'wrong'], 2);              // box 1, accuracy 1/2, seen earlier
+    play('pulso-compasso', 'gotBack', ['wrong', 'correct'], 7);              // box 2, due on the 8th
+    const order = weakItems(['pauta-i', 'pulso-compasso'], at(9, 20)).map(c => c.itemId);
     expect(order).toEqual(['alwaysMissed', 'oldMiss', 'missedOnce', 'gotBack', 'known', 'fresh']);
-    expect(dueItems(['pauta-i', 'claves'], at(9, 20)).map(c => c.itemId)).toEqual(order.slice(0, 5));
-    expect(dueItems(['claves'], at(9, 20)).map(c => c.gameId)).toEqual(['claves', 'claves', 'claves']);
+    expect(dueItems(['pauta-i', 'pulso-compasso'], at(9, 20)).map(c => c.itemId)).toEqual(order.slice(0, 5));
+    expect(dueItems(['pulso-compasso'], at(9, 20)).map(c => c.gameId)).toEqual(['pulso-compasso', 'pulso-compasso', 'pulso-compasso']);
   });
 });
 
@@ -95,7 +95,7 @@ describe('saved answer history', () => {
     save({ 'pauta-i': { a: old(0), b: old(1), c: old(3), d: old(6) } });
     expect(Object.values(getAttempts('pauta-i')).map(r => r.box)).toEqual([1, 2, 4, 5]);
     expect(dueItems(['pauta-i'], at(2)).map(c => c.itemId)).toEqual(['a', 'b']);
-    recordAttempt('claves', 'treble', 'correct', 500);
+    recordAttempt('pulso-compasso', 'treble', 'correct', 500);
     expect(JSON.parse(localStorage.getItem('musicgame.attempts')!)['pauta-i'].c).toEqual(old(3));
     // The next answer continues from the derived box.
     expect(recordAttempt('pauta-i', 'c', 'correct', 500, at(8)).box).toBe(5);
@@ -122,15 +122,15 @@ describe('saved answer history', () => {
         neverSeen: { ...valid, seen: 0, correct: 0, streak: 0 },
         empty: {}, text: 'oops', list: [1, 2], none: null,
       },
-      claves: 'broken',
+      'pulso-compasso': 'broken',
       'clave-sol': [],
     });
     expect(getAttempts('pauta-i')).toEqual({ ok: { ...valid, box: 3 }, boxed: { ...valid, box: 4 } });
-    expect(getAttempts('claves')).toEqual({});
+    expect(getAttempts('pulso-compasso')).toEqual({});
     // An unreadable date counts as due now.
-    expect(dueItems(['pauta-i', 'claves', 'clave-sol'], at(1)).map(c => c.itemId)).toEqual(['ok', 'boxed']);
+    expect(dueItems(['pauta-i', 'pulso-compasso', 'clave-sol'], at(1)).map(c => c.itemId)).toEqual(['ok', 'boxed']);
     // The next answer to a skipped question starts over.
-    expect(recordAttempt('claves', 'bass', 'wrong', 500)).toMatchObject({ seen: 1, box: 1 });
+    expect(recordAttempt('pulso-compasso', 'bass', 'wrong', 500)).toMatchObject({ seen: 1, box: 1 });
     expect(recordAttempt('pauta-i', 'slowText', 'correct', 500)).toMatchObject({ seen: 1, correct: 1, avgMs: 500, box: 2 });
     expect(JSON.parse(localStorage.getItem('musicgame.attempts')!)['pauta-i'].badBox).toEqual({ ...valid, box: 9 });
     save('not an object');

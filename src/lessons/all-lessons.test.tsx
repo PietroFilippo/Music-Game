@@ -4,21 +4,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODULE_FIVE_IDS } from '../games/module-five/questions';
 import { MODULE_FOUR_IDS } from '../games/module-four/questions';
 import { MODULE_ONE_IDS } from '../games/module-one/questions';
-import { STAFF_GAME_IDS } from '../games/module-one/staff';
 import { MODULE_THREE_IDS } from '../games/module-three/questions';
 import { MODULE_TWO_IDS } from '../games/module-two/questions';
 import { TWO_PANE } from '../hooks/useMediaQuery';
 import { SettingsProvider } from '../SettingsContext';
-import { ClaveSolLesson } from './clave-sol';
-import { ClavesLesson } from './claves';
 import { LESSONS, type LessonProps } from './index';
 import { ModuleFiveLesson } from './module-five';
 import { ModuleFourLesson } from './module-four';
 import { ModuleOneLesson } from './module-one';
 import { ModuleThreeLesson } from './module-three';
 import { ModuleTwoLesson } from './module-two';
-import { PautaILesson } from './pauta-i';
-import { PautaIILesson } from './pauta-ii';
 
 // VexFlow needs a real layout engine; the notation is checked in the browser.
 vi.mock('../components/StaffDiagram', () => ({ StaffDiagram: () => <div>Staff diagram</div> }));
@@ -29,10 +24,6 @@ vi.mock('../components/GuitarTab', () => ({ GuitarTab: () => <div>Tab</div> }));
 
 type Lesson = (props: LessonProps) => ReactElement;
 const ALL: [string, Lesson][] = [
-  ['pauta-i', p => <PautaILesson {...p} />],
-  ['pauta-ii', p => <PautaIILesson {...p} />],
-  ['claves', p => <ClavesLesson {...p} />],
-  ['clave-sol', p => <ClaveSolLesson {...p} />],
   ...MODULE_ONE_IDS.map((id): [string, Lesson] => [id, p => <ModuleOneLesson id={id} {...p} />]),
   ...MODULE_TWO_IDS.map((id): [string, Lesson] => [id, p => <ModuleTwoLesson id={id} {...p} />]),
   ...MODULE_THREE_IDS.map((id): [string, Lesson] => [id, p => <ModuleThreeLesson id={id} {...p} />]),
@@ -89,7 +80,7 @@ describe('every lesson in both layouts', () => {
   });
 
   // Their copy is written in one kind of note name and follows the setting; the lesson on both kinds shows both.
-  const FOLLOWING = ALL.filter(([id]) => id !== 'notacao-alfabetica' && [...STAFF_GAME_IDS, ...MODULE_ONE_IDS, ...MODULE_TWO_IDS].includes(id as never));
+  const FOLLOWING = ALL.filter(([id]) => id !== 'notacao-alfabetica' && [...MODULE_ONE_IDS, ...MODULE_TWO_IDS].includes(id as never));
   it.each(FOLLOWING)('%s names the notes as the setting asks', (_, lesson) => {
     const copy = (language: 'pt' | 'en', notation: string) => {
       localStorage.setItem('musicgame.settings', JSON.stringify({ language, notation }));

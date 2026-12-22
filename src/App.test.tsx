@@ -58,7 +58,7 @@ describe('settings and storage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Português' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(screen.getByRole('heading', { name: 'Aprenda a ler música na guitarra' })).toBeDefined();
-    const module1 = within(screen.getByRole('region', { name: 'Fundamentos de leitura musical' }));
+    const module1 = within(screen.getByRole('region', { name: 'Primeiras notas na pauta e na guitarra' }));
     const toggle = module1.getByRole('button', { name: /Ocultar tópicos/ });
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -72,21 +72,21 @@ describe('settings and storage', () => {
 describe('review weak spots', () => {
   it('opens from the module card and records answers without a score', async () => {
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter', advanceMode: 'manual' }));
-    recordAttempt('notas-teclado', 'D', 'wrong', 900);
+    recordAttempt('notacao-alfabetica', 'D-false', 'wrong', 900);
     render(<App />);
-    const module1 = () => within(screen.getByRole('region', { name: 'Music-reading foundations' }));
+    const module1 = () => within(screen.getByRole('region', { name: 'First notes on the staff and the guitar' }));
     // A fresh start: the review appears once the question banks have loaded.
     fireEvent.click(await module1().findByRole('button', { name: 'Review weak spots · 1' }, { timeout: 10000 }));
     expect(await screen.findByText('Round 1 of 1', {}, { timeout: 10000 })).toBeDefined();
     expect(screen.getByRole('heading', { name: 'Review · Module 1' })).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'D' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Re' }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByRole('heading', { name: 'Review complete' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Back to course' }));
     expect(module1().queryByRole('button', { name: /Review weak spots/ })).toBeNull();
     expect(module1().getByText('Nothing to review today')).toBeDefined();
-    expect(getAttempts('notas-teclado').D).toMatchObject({ seen: 2, box: 2 });
-    expect(getScore('notas-teclado')).toBeUndefined();
+    expect(getAttempts('notacao-alfabetica')['D-false']).toMatchObject({ seen: 2, box: 2 });
+    expect(getScore('notacao-alfabetica')).toBeUndefined();
     // A cold start loads the question banks before Home offers review, and the session loads them too.
   });
 });
@@ -98,9 +98,9 @@ describe('moving between screens', () => {
     scrollTo.mockClear();
     vi.stubGlobal('scrollY', 640);
     render(<App />);
-    const topic = () => within(screen.getByRole('article', { name: 'Keyboard Notes' }));
+    const topic = () => within(screen.getByRole('article', { name: 'Note Names' }));
     fireEvent.click(topic().getByRole('button', { name: /Learn/ }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Keyboard Notes' }, { timeout: 10000 })).toBeDefined();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Note Names' }, { timeout: 10000 })).toBeDefined();
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
     vi.stubGlobal('scrollY', 0);
@@ -118,10 +118,9 @@ describe('menu', () => {
     render(<App />);
     const module2 = within(screen.getByRole('region', { name: 'Guitar fretboard and intervals' }));
     expect(module2.getByText('Module 2')).toBeDefined();
-    fireEvent.click(module2.getByRole('button', { name: 'Show 7 topics' }));
+    fireEvent.click(module2.getByRole('button', { name: 'Show 6 topics' }));
     expect(module2.getByRole('button', { name: /Hide topics/ }).getAttribute('aria-expanded')).toBe('true');
     const section = within(document.getElementById('module-content-fretboard')!);
-    expect(section.getByRole('article', { name: 'Strings and Tuning' })).toBeDefined();
     expect(section.getByRole('article', { name: 'Natural Notes on the Neck' })).toBeDefined();
     expect(section.getByRole('article', { name: 'Sharps and Flats' })).toBeDefined();
     expect(section.getByRole('article', { name: 'Octaves on the Neck' })).toBeDefined();

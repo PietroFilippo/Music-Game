@@ -27,7 +27,7 @@ const showMenu = (language: 'en' | 'pt' = 'en') => {
   const pt = language === 'pt';
   return {
     onReview, onLearn, onPlay, card,
-    module1: card(pt ? 'Fundamentos de leitura musical' : 'Music-reading foundations'),
+    module1: card(pt ? 'Primeiras notas na pauta e na guitarra' : 'First notes on the staff and the guitar'),
     module2: card(pt ? 'Braço da guitarra e intervalos' : 'Guitar fretboard and intervals'),
   };
 };
@@ -43,7 +43,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('continue recommendation', () => {
   it('starts with the first topic of the course', () => {
-    expect(recommendTopic()).toEqual({ id: 'pauta-i', kind: 'next' });
+    expect(recommendTopic()).toEqual({ id: 'som-partitura', kind: 'next' });
   });
 
   it('returns to the most recent topic while its last score is low', () => {
@@ -56,18 +56,18 @@ describe('continue recommendation', () => {
 
   it('moves on to the next unplayed topic once the recent one went well', () => {
     save({
-      'pauta-i': { best: 90, last: 90, date: '2026-10-01T10:00:00Z' },
-      'pauta-ii': { best: 100, last: 100, date: '2026-10-02T10:00:00Z' },
+      'som-partitura': { best: 90, last: 90, date: '2026-10-01T10:00:00Z' },
+      'notacao-alfabetica': { best: 100, last: 100, date: '2026-10-02T10:00:00Z' },
     });
-    expect(recommendTopic()).toEqual({ id: 'claves', kind: 'next' });
+    expect(recommendTopic()).toEqual({ id: 'cordas-afinacao', kind: 'next' });
   });
 
   // Modules 1 and 2 done: reading topics come alongside Modules 3 and 4, not after them.
   // One play a day, in order: the last topic played is the newest, however many there are.
   const done = (ids: string[]) => Object.fromEntries(ids.map((id, i) => [
     id, { best: 90, last: 90, date: new Date(Date.UTC(2026, 9, 1 + i, 10)).toISOString() }]));
-  const modulesOneAndTwo = ['pauta-i', 'pauta-ii', 'claves', 'clave-sol', 'nome-notas', 'notacao-alfabetica', 'nome-figuras',
-    'notas-descendentes', 'propriedades-som', 'notas-teclado', 'cordas-afinacao', 'notas-braco', 'sustenidos-bemois',
+  const modulesOneAndTwo = ['som-partitura', 'notacao-alfabetica', 'cordas-afinacao', 'pauta-i', 'clave-sol', 'nome-notas', 'nome-figuras',
+    'pulso-compasso', 'primeiras-melodias', 'notas-braco', 'sustenidos-bemois',
     'oitavas', 'intervalos', 'escalas', 'leitura-braco'];
 
   it('suggests the first reading topic once Module 2 is played, then alternates with Modules 3 and 4', () => {
@@ -114,9 +114,9 @@ describe('the band on top', () => {
     expect(within(welcome).getAllByRole('button').map(b => b.textContent!.trim())).toEqual([start, quiz]);
     expect(within(welcome).getByRole('button', { name: start }).className).toContain('btn-primary');
     fireEvent.click(within(welcome).getByRole('button', { name: start }));
-    expect(onLearn).toHaveBeenCalledWith('pauta-i');
+    expect(onLearn).toHaveBeenCalledWith('som-partitura');
     fireEvent.click(within(welcome).getByRole('button', { name: quiz }));
-    expect(onPlay).toHaveBeenCalledWith('pauta-i');
+    expect(onPlay).toHaveBeenCalledWith('som-partitura');
     expect(await within(welcome).findByRole('img', { name: picture })).toBeDefined();
   });
 
@@ -135,9 +135,9 @@ describe('the band on top', () => {
   });
 
   it('puts the lesson first for a topic not played yet', () => {
-    save({ 'pauta-i': { best: 90, last: 90, date: '2026-10-01T10:00:00Z' } });
+    save({ 'som-partitura': { best: 90, last: 90, date: '2026-10-01T10:00:00Z' } });
     showMenu();
-    const next = band('Staff II — Notes on the Staff');
+    const next = band('Note Names');
     expect(within(next).getAllByRole('button').map(b => b.textContent!.trim())).toEqual(['Lesson', 'Practice']);
     expect(within(next).getByRole('button', { name: 'Lesson' }).className).toContain('btn-primary');
   });
@@ -145,7 +145,7 @@ describe('the band on top', () => {
   it('puts the quiz first for a topic to go back to', () => {
     save({ 'pauta-i': { best: 60, last: 60, date: '2026-10-01T10:00:00Z' } });
     showMenu();
-    const again = band('Staff I — Lines & Spaces');
+    const again = band('The Staff: Lines and Spaces');
     expect(within(again).getAllByRole('button').map(b => b.textContent!.trim())).toEqual(['Practice', 'Lesson']);
     expect(within(again).getByText('Best 60%, last 60%')).toBeDefined();
   });
@@ -155,12 +155,12 @@ describe('module cards', () => {
   it('shows progress as a ring and the scores on each topic', () => {
     save({ 'pauta-i': { best: 90, last: 80, date: '2026-10-01T10:00:00Z' } });
     const { module1, module2 } = showMenu();
-    expect(module1.getByRole('img', { name: '1 of 10 topics' }).textContent).toBe('1/10');
-    expect(module2.getByRole('img', { name: '0 of 7 topics' })).toBeDefined();
-    const topic = within(module1.getByRole('article', { name: 'Staff I — Lines & Spaces' }));
+    expect(module1.getByRole('img', { name: '1 of 9 topics' }).textContent).toBe('1/9');
+    expect(module2.getByRole('img', { name: '0 of 6 topics' })).toBeDefined();
+    const topic = within(module1.getByRole('article', { name: 'The Staff: Lines and Spaces' }));
     expect(topic.getByText('Best 90%, last 80%')).toBeDefined();
     // A topic not played yet shows its title alone.
-    expect(module1.getByRole('article', { name: 'Clefs' }).textContent).not.toMatch(/Best|last/);
+    expect(module1.getByRole('article', { name: 'Treble Clef and Landmark Notes' }).textContent).not.toMatch(/Best|last/);
   });
 
   it('shows Module 5 with its ten topics and nothing still to come', () => {
@@ -212,8 +212,8 @@ describe('module cards', () => {
 
   it('keeps Learn as a named button when it shows only its icon', () => {
     const { onLearn, module1 } = showMenu();
-    fireEvent.click(within(module1.getByRole('article', { name: 'Clefs' })).getByRole('button', { name: 'Learn' }));
-    expect(onLearn).toHaveBeenCalledWith('claves');
+    fireEvent.click(within(module1.getByRole('article', { name: 'Treble Clef and Landmark Notes' })).getByRole('button', { name: 'Learn' }));
+    expect(onLearn).toHaveBeenCalledWith('clave-sol');
   });
 
   it('opens only the suggested topic’s module on narrow screens', () => {
@@ -225,10 +225,9 @@ describe('module cards', () => {
   });
 
   it('collapses finished modules on narrow screens and remembers the choice', () => {
-    save(Object.fromEntries(['pauta-i', 'pauta-ii', 'claves', 'clave-sol', 'nome-notas', 'notacao-alfabetica', 'nome-figuras',
-      'notas-descendentes', 'propriedades-som', 'notas-teclado'].map(id => [id, { best: 90, last: 90, date: '2026-10-01T10:00:00Z' }])));
+    save(Object.fromEntries(COURSE_MODULES[0].games.map(id => [id, { best: 90, last: 90, date: '2026-10-01T10:00:00Z' }])));
     const { module1 } = showMenu();
-    const toggle = module1.getByRole('button', { name: /Show 10 topics/ });
+    const toggle = module1.getByRole('button', { name: /Show 9 topics/ });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(document.getElementById('module-content-foundations')!.hidden).toBe(true);
     fireEvent.click(toggle);
@@ -250,8 +249,7 @@ describe('module cards', () => {
 
   it('opens every module without toggles at two-pane widths', () => {
     twoPane();
-    save(Object.fromEntries(['pauta-i', 'pauta-ii', 'claves', 'clave-sol', 'nome-notas', 'notacao-alfabetica', 'nome-figuras',
-      'notas-descendentes', 'propriedades-som', 'notas-teclado'].map(id => [id, { best: 90, last: 90, date: '2026-10-01T10:00:00Z' }])));
+    save(Object.fromEntries(COURSE_MODULES[0].games.map(id => [id, { best: 90, last: 90, date: '2026-10-01T10:00:00Z' }])));
     localStorage.setItem('musicgame.modules', JSON.stringify({ fretboard: false }));
     showMenu();
     expect(screen.queryByRole('button', { name: /Show|Hide topics/ })).toBeNull();
@@ -278,8 +276,8 @@ describe('review entry on module cards', () => {
   });
 
   it('opens a module review with the number of due questions and marks the module', () => {
-    recordAttempt('claves', 'bass', 'wrong', 900);
-    recordAttempt('notas-teclado', 'D', 'timeout', 900);
+    recordAttempt('clave-sol', 'b/4', 'wrong', 900);
+    recordAttempt('notacao-alfabetica', 'D-true', 'timeout', 900);
     const { onReview, module1, module2 } = showMenu();
     expect(module1.getByText('2 due')).toBeDefined();
     fireEvent.click(module1.getByRole('button', { name: 'Review weak spots · 2' }));
@@ -322,11 +320,11 @@ describe('header', () => {
 describe('review counts while answer history is checked', () => {
   it('holds back review until the history has been sorted', () => {
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));
-    recordAttempt('notas-teclado', 'D', 'wrong', 900);
+    recordAttempt('notacao-alfabetica', 'D-true', 'wrong', 900);
     setAskedTest(null);
     const menu = <SettingsProvider><Menu onPlay={() => {}} onLearn={() => {}} onReview={() => {}} onNavigate={() => {}} /></SettingsProvider>;
     const { rerender } = render(menu);
-    const module1 = () => within(screen.getByRole('region', { name: 'Music-reading foundations' }));
+    const module1 = () => within(screen.getByRole('region', { name: 'First notes on the staff and the guitar' }));
     expect(module1().queryByRole('button', { name: /Review weak spots/ })).toBeNull();
     setAskedTest(() => true);
     rerender(<SettingsProvider><Menu onPlay={() => {}} onLearn={() => {}} onReview={() => {}} onNavigate={() => {}} /></SettingsProvider>);

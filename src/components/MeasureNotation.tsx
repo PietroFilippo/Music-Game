@@ -616,16 +616,16 @@ function OpenLineNotation({ line, label, countRoom = false, width: requested }: 
 
 
 
-// A rhythm drawn small inside an answer button (Module 5's "listen and pick the notation").
+// A rhythm drawn small inside an answer button (a "listen and pick the notation" question).
 
 /** A drawn choice's size in drawing units: one measure, the staff without clef or time signature. */
 export const CHOICE_WIDTH = 300;
 export const CHOICE_HEIGHT = 84;
-// The staff's top line sits this far down, leaving room for stems up from E4 and down from C5.
+// The staff's top line sits this far down, leaving room for stems up from A4 and down from B4, and for G5 above the staff.
 const CHOICE_STAFF_Y = -16;
 
 interface RhythmChoiceProps {
-  /** One measure; every note between E4 and C5, so all choices share one size. */
+  /** One measure; every note between E4 and G5, so all choices share one size. */
   line: RhythmLine;
   /** Bar lines drawn over the line's values instead of its own (a barring to choose), at the same places in every choice. */
   bars?: { at: number[]; slots: number[] };

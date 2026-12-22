@@ -74,9 +74,9 @@ describe('quiz round sounds', () => {
 
   it('records each round under its own game and scores nothing in a review', () => {
     saveSettings({});
-    recordScore('claves', 70, 'none');
+    recordScore('pulso-compasso', 70, 'none');
     const scoresBefore = localStorage.getItem('musicgame.scores');
-    const rounds = [['claves', 'treble'], ['pauta-i', 'g/4']] as const;
+    const rounds = [['pulso-compasso', 'treble'], ['pauta-i', 'g/4']] as const;
     let round = 0;
     const { result } = renderHook(() => useQuizRound<string>(null, 2, {
       itemGameId: () => rounds[round][0],
@@ -91,7 +91,7 @@ describe('quiz round sounds', () => {
     expect(result.current.progress.summary).toBeNull();
     expect(localStorage.getItem('musicgame.scores')).toBe(scoresBefore);
     expect(getScore('pauta-i')).toBeUndefined();
-    expect(getAttempts('claves').treble).toMatchObject({ seen: 1, last: 'correct', box: 2 });
+    expect(getAttempts('pulso-compasso').treble).toMatchObject({ seen: 1, last: 'correct', box: 2 });
     expect(getAttempts('pauta-i')['g/4']).toMatchObject({ seen: 1, last: 'wrong', box: 1 });
   });
 

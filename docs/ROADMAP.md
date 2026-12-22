@@ -8,8 +8,8 @@ The README at commit `09d4ca7` planned **four modules**: complete the remaining 
 
 | Module | Focus | Status |
 | --- | --- | --- |
-| 1 | Music-reading foundations: staff, clefs, note names, notation, rhythm symbols and sound properties | Ten bilingual lesson/quiz pairs available |
-| 2 | Guitar fretboard, intervals and scale foundations | Interactive fretboard and seven bilingual lesson/quiz pairs available |
+| 1 | First notes on the staff and the guitar: from sound to a first written melody | Nine bilingual lesson/quiz pairs available, rebuilt on 2026-12-22; see [below](#2026-12-22-module-1-rebuilt-around-the-guitar) |
+| 2 | Guitar fretboard, intervals and scale foundations | Interactive fretboard and six bilingual lesson/quiz pairs available |
 | 3 | Triads, chord shapes and triad arpeggios | Four bilingual lesson/quiz pairs available |
 | 4 | Tetrads/seventh chords, four-note arpeggios and harmonic application | Four bilingual lesson/quiz pairs available |
 | 5 | Reading on the guitar: notes above and below the staff, positions, rests, counting, meters and key signatures | Ten bilingual lesson/quiz pairs available, built in three phases; see [Module 5](#module-5-reading-on-the-guitar) |
@@ -84,6 +84,18 @@ No new topics; every part of the app was read, run or measured, and what was wro
 
 Left as they are: after changing the language mid-quiz, the results keep the misses answered before it in the old language; and the gaps in stored progress listed under Reference above.
 
+### 2026-12-22: Module 1 rebuilt around the guitar
+
+The first Module 1 followed the ten topics of another site's first module, in its order. It is now a sequence of its own, nine topics long:
+
+1. **Sound before names.** From Sound to Paper starts with what the page shows (time runs to the right, higher is higher) on the staff, by ear and on the neck. Note Names follows, with the order in both directions, since melodies go down as often as up.
+2. **The guitar from the first lesson.** Strings and Tuning moved here from Module 2, before the staff, and its lesson gained a step on the frets. The staff's landmarks are three open strings (G, B and high E), and From the Staff to the Neck covers E4 to G5 in first position.
+3. **Rhythm as counting.** How Long Notes Last keeps the five values the course uses and compares them; Beat and Measure counts them in 4/4, completes measures and recognizes a rhythm by ear.
+4. **A melody at the end.** First Melodies reads pitch and rhythm together on strings 1 to 3.
+5. **Dropped**: Staff II, Clefs, Descending Notes, Sound Properties and Keyboard Notes. What a beginner needs from them is inside the new topics; the rest does not help start reading on a guitar. Their scores and answers stay in storage and exports.
+
+Module 1 now runs on the same question model as the other modules, so one renderer shows every quiz and review; the question model gained a staff with several notes and single rhythm figures, drawn in the question or in the answers.
+
 ## Module 2: fretboard and intervals
 
 Establish the knowledge needed to understand chord shapes:
@@ -95,7 +107,7 @@ Establish the knowledge needed to understand chord shapes:
 
 Suggested games: locate a named note, find its octave, identify the interval between two positions, and build a scale from its interval pattern.
 
-**Status (2026-10-15):** all seven topics are implemented, including the reading topic, Staff, Tab and Rhythm.
+**Status (2026-10-15):** all topics are implemented, including the reading topic, Staff, Tab and Rhythm. Strings and Tuning moved to Module 1 on 2026-12-22, which leaves six.
 
 ## Module 3: triads and arpeggios
 
@@ -138,7 +150,7 @@ The handout was not available when this was built; after [the comparison](#2026-
 
 ## Module 5: reading on the guitar
 
-Planned 2026-12-08. Module 1 reads natural notes inside the staff (E4–F5), and Module 2 counts 4/4 with whole, half, quarter and eighth notes. Module 5 takes the learner from there to reading real guitar melodies. Its topics alternate between pitch and rhythm. All pitches are written guitar pitch, as everywhere in the app. Two reviews shaped the plan before any code: one of the music and the teaching order, one of how each topic fits the code.
+Planned 2026-12-08. Module 1 reads natural notes on the staff (E4–G5) and counts 4/4 with whole, half and quarter notes, and Module 2 counts 4/4 with whole, half, quarter and eighth notes. Module 5 takes the learner from there to reading real guitar melodies. Its topics alternate between pitch and rhythm. All pitches are written guitar pitch, as everywhere in the app. Two reviews shaped the plan before any code: one of the music and the teaching order, one of how each topic fits the code.
 
 | # | Topic | What is new | Quiz questions |
 | --- | --- | --- | --- |
@@ -285,7 +297,7 @@ The spec and its approved decisions are in [`docs/design/REDESIGN.md`](design/RE
 
 ## Teaching and implementation principles
 
-- Use the guitar fretboard as the main visual in future modules, supported by tablature and staff notation. Keep the existing keyboard lesson as a short reference for understanding note layout.
+- Use the guitar fretboard as the main visual in future modules, supported by tablature and staff notation. The keyboard lesson of the first Module 1 was dropped on 2026-12-22.
 - Explain notes and interval functions alongside finger positions. A fingering pattern should always have a musical meaning.
 - Use both chord accompaniment and melodic applications; arpeggios recur in modules 3 and 4 as the harmony becomes richer.
 - Preserve Portuguese and English support. Explain the equivalence of symbols such as `7M` and `maj7`.

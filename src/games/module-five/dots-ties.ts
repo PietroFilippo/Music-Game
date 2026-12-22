@@ -3,9 +3,9 @@ import { attackCount, isRest, placeEvents, rhythmId, type NoteEvent, type Placed
 import type { Choice, Copy, ModuleTwoQuestion as Question } from '../fretboard/model';
 import {
   assignNumberWindows, assignWindows, atCount, countChoiceBank, countedDrawing, countingSound, countLineChoices, explainWithCounts, HALF,
-  positionChoices, positionValue, questionDrawing, readingLine, walkLine, type Misreading,
+  hearQuestion, positionChoices, positionValue, questionDrawing, readingLine, walkLine, type HearItem, type Misreading,
 } from './counting';
-import { EIGHTH_MISREADINGS, hearQuestion, type HearItem, type LineItem, type RingItem } from './eighths';
+import { EIGHTH_MISREADINGS, type LineItem, type RingItem } from './eighths';
 
 // Topic 5, Dots and Ties (docs/ROADMAP.md, Module 5). 4/4 lines of
 // first-position notes on the staff alone with dotted halves, dotted quarters

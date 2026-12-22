@@ -119,6 +119,18 @@ export function describeStaffNote(vexKey: string, language: Language, { ottava =
   return `${staff}${key}: ${pt ? 'uma nota' : 'one note'} ${placeWithAccidental(vexKey, language, { fromBottom: true })}${sign}.`;
 }
 
+/**
+ * A screen-reader name for a staff with several notes, each with its place from left to right; `names` tells
+ * the ones written under it ("the 1st is named G"). Lines and spaces count from the bottom.
+ */
+export function describeNotes(vexKeys: readonly string[], language: Language, { clef = true, names = [] }: { clef?: boolean; names?: (string | undefined)[] } = {}): string {
+  const pt = language === 'pt';
+  const staff = clef ? (pt ? 'Pauta na clave de sol' : 'Treble staff') : (pt ? 'Pauta sem clave' : 'Staff without a clef');
+  const count = pt ? `${vexKeys.length} notas da esquerda para a direita` : `${vexKeys.length} notes from left to right`;
+  const items = vexKeys.map((key, i) => `${i + 1}) ${staffPlace(key, language)}${names[i] ? (pt ? `, com o nome ${names[i]}` : `, labeled ${names[i]}`) : ''}`);
+  return `${staff}, ${count}, ${pt ? 'linhas e espaços contados de baixo' : 'lines and spaces counted from the bottom'}: ${items.join('; ')}.`;
+}
+
 /** A screen-reader name for a staff with a key signature and no notes, sign by sign. */
 export function describeSignatureStaff(signature: KeyId, language: Language): string {
   return `${language === 'pt' ? 'Pauta na clave de sol' : 'Treble staff'}, ${describeSignature(signature, language, { places: true })}.`;

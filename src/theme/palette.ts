@@ -20,8 +20,6 @@ export const ROLES = [
   'hero', 'hero-line', 'zone',
   // Fixed meanings
   'danger', 'danger-soft', 'danger-line', 'root', 'warn',
-  // The keyboard picture
-  'key-white', 'key-black', 'key-ink', 'key-edge',
   // Overlays
   'scrim', 'shadow',
 ] as const;
@@ -306,11 +304,6 @@ export function derivePalette(seeds: Seeds, appearance: Appearance): Palette {
     danger, 'danger-soft': withAlpha(danger, softD),
     'danger-line': dark ? mix(danger, bg, 0.62) : mix(danger, bg, 0.5),
     root, warn,
-    // A real keyboard: white keys stay light, outlined so they read on a light page.
-    'key-white': dark ? '#e3e1d8' : '#fdfcf9',
-    'key-black': dark ? bg : hex(grey(0.24, 2)),
-    'key-ink': '#1b1e1b',
-    'key-edge': dark ? lineStrong : hex(fits(grey(0.66, 2), ['#fdfcf9'], CONTRAST.graphic)),
     scrim: dark ? 'rgba(0, 0, 0, 0.55)' : withAlpha(hex(grey(0.25, 2)), 0.32),
     shadow: dark ? 'rgba(0, 0, 0, 0.45)' : withAlpha(hex(grey(0.3, 2)), 0.16),
   };
@@ -389,8 +382,6 @@ export function contrastPairs(p: Palette, appearance: Appearance): ContrastPair[
   on('accent', roles('line'), graphic);
   on('fg', roles('outline'), graphic);
   on('accent-strong', roles('surface'), graphic);
-  on('key-ink', roles('key-white'), text);
-  on('key-edge', roles('key-white'), graphic);
   return pairs;
 }
 

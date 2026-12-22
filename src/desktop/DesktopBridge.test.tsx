@@ -45,7 +45,7 @@ describe('desktop bridge', () => {
     await act(() => new Promise(resolve => setTimeout(resolve, 150)));
     expect(invoke.mock.calls.filter(([command]) => command === 'window_ready')).toHaveLength(1);
     expect(onNavigate).toHaveBeenCalledWith('tuner');
-    expect(invoke).toHaveBeenCalledWith('set_tray_state', { update: { language: 'en', continueLabel: 'Up next: Staff I — Lines & Spaces', continueEnabled: true } });
+    expect(invoke).toHaveBeenCalledWith('set_tray_state', { update: { language: 'en', continueLabel: 'Up next: From Sound to Paper', continueEnabled: true } });
     act(() => handlers.get('navigate')!({ payload: 'continue' }));
     act(() => handlers.get('navigate')!({ payload: 'somewhere-else' }));
     expect(onNavigate.mock.calls).toEqual([['tuner'], ['continue']]);

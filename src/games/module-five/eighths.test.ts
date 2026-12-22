@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { soundingMidi } from '../../music/guitar';
 import { buildLine, lineProblems, parseRhythm, spokenCounts, type RhythmLine } from '../../music/timing';
 import type { FretboardQuestion, QuestionVisual } from '../fretboard/model';
-import { HALF, readingLine, rhythmInWords } from './counting';
-import { attacksIn, EIGHTH_COUNT_LINES, EIGHTH_HEAR_ITEMS, EIGHTH_RING_LINES, countingSubject, onePitchLine } from './eighths';
+import { attacksIn, HALF, onePitchLine, readingLine, rhythmInWords } from './counting';
+import { EIGHTH_COUNT_LINES, EIGHTH_HEAR_ITEMS, EIGHTH_RING_LINES, countingSubject } from './eighths';
 import { createQuestionDeck, createQuestionGroups, createQuestionPool } from './questions';
 
 // Every answer is recomputed here from the rhythm text alone, without the

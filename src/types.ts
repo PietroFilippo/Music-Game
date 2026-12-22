@@ -1,9 +1,8 @@
 import type { AppearancePreference, ThemeId } from './theme/themes';
 
 export const GAME_IDS = [
-  'pauta-i', 'pauta-ii', 'claves', 'clave-sol', 'nome-notas',
-  'notacao-alfabetica', 'nome-figuras', 'notas-descendentes',
-  'propriedades-som', 'notas-teclado', 'cordas-afinacao', 'notas-braco', 'sustenidos-bemois',
+  'som-partitura', 'notacao-alfabetica', 'cordas-afinacao', 'pauta-i', 'clave-sol', 'nome-notas',
+  'nome-figuras', 'pulso-compasso', 'primeiras-melodias', 'notas-braco', 'sustenidos-bemois',
   'oitavas', 'intervalos', 'escalas', 'leitura-braco',
   'triades', 'inversoes-triades', 'arpejos-triades', 'triades-progressoes',
   'tetrades', 'tetrades-formacoes', 'arpejos-tetrades', 'tetrades-aplicacao',

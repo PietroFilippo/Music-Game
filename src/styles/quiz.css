@@ -37,12 +37,7 @@
   position: sticky; top: var(--topbar-h, 56px); z-index: 2; align-self: stretch; display: flex; justify-content: center;
   background: var(--bg);
 }
-.question-hint { color: var(--muted); }
-.question-hint b { color: var(--fg); }
-.question-note { font-size: 72px; line-height: 1.15; color: var(--accent); font-weight: 700; }
-.question-keys { width: 100%; display: flex; justify-content: center; }
 .question-text { font-size: 40px; }
-.sound-scenario { max-width: 560px; margin: 0; padding: 24px; background: var(--surface); border-radius: 12px; font-size: 22px; line-height: 1.5; }
 /* How to answer. Hints about keys show only with a mouse or trackpad. */
 .quiz-hint { color: var(--muted); line-height: 1.5; }
 p.key-hint, span.key-hint { display: none; }
@@ -85,6 +80,9 @@ p.key-hint, span.key-hint { display: none; }
 .answer-drawing .vex-choice.vex-barring, .stage .answer-drawing .vex-choice.vex-barring { max-width: min(100%, 560px); }
 .answer-drawing .vex-choice svg { width: 100%; max-width: none; height: auto; }
 .answers-col .answer-figure .answer-drawing { justify-content: flex-start; }
+/* Single rhythm figures to choose from: small, two to a row when stacked. */
+.answer-drawing .rhythm-figure { width: 46px; color: inherit; }
+.answers-wide:has(.rhythm-figure) { grid-template-columns: 1fr 1fr; }
 /* On a right or wrong answer's colored button the staff lines keep 3 : 1 against it. */
 .answer-ok .answer-drawing, .answer-bad .answer-drawing { --staff-line: color-mix(in srgb, currentColor 60%, transparent); }
 /* Short windows: smaller drawings, so the column keeps room for the feedback. */
@@ -123,8 +121,6 @@ p.key-hint, span.key-hint { display: none; }
 .board-slot { width: min(100%, var(--neck-max)); }
 .stage .question-topic { margin-bottom: calc(var(--s3) * -1); }
 .stage .vis .note-sequence { font-size: clamp(30px, 18px + 2.2vw, 60px); }
-.stage .vis .question-note { font-size: clamp(88px, 40px + 5vw, 140px); }
-.stage .vis .sound-scenario { max-width: 720px; font-size: var(--t2); }
 .stage .vis .question-figure { zoom: 2.2; }
 /* Short windows (1366 × 768, 1100 × 720): a tighter column, so more of the
    answered round fits above Continue. */
@@ -209,10 +205,4 @@ p.key-hint, span.key-hint { display: none; }
     display: grid; grid-template-columns: minmax(300px, 36%) minmax(0, 1fr); gap: var(--s5); align-items: start;
     max-width: 1400px; padding-top: var(--s2);
   }
-}
-
-/* Read by screen readers, not shown. */
-
-@media (max-width: 600px) {
-  .sound-scenario { font-size: 18px; padding: 18px; }
 }

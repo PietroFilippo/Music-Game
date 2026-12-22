@@ -7,8 +7,10 @@ import { Said } from '../../components/Said';
 import { MeasureNotation, RhythmChoice } from '../../components/MeasureNotation';
 import { lineLayout, openLineWidth, STAFF_ONLY_HEIGHT } from '../../components/notation';
 import { PositionNotation } from '../../components/PositionNotation';
+import { RhythmFigure } from '../../components/RhythmFigure';
 import { BoardSlot, StageNotation, useStage } from '../../components/Stage';
 import { Staff } from '../../components/Staff';
+import { StaffDiagram } from '../../components/StaffDiagram';
 import { useI18n } from '../../hooks/useI18n';
 import type { QuizRound } from '../../hooks/useQuizRound';
 import { parsePositionKey, positionKey, samePosition, soundingMidi, type FretPosition } from '../../music/guitar';
@@ -22,6 +24,9 @@ type BoardRoom = 'interactive' | 'plain';
 
 /** The most marked positions the results name one by one: a seventh-chord arpeggio with its root an octave up. */
 const ASKED_MARKS = 5;
+
+/** Up to four notes on one staff, with room for the numbers or names under it. */
+const NOTES_SIZE = { width: 340, height: 165 };
 
 /** The share of the stage pane a line of measures may take. */
 const RHYTHM_SHARE = 0.85;
@@ -44,6 +49,12 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
           label={describeStaffNote(visual.vexKey, lang, visual)} />
       </StageNotation>
     );
+    case 'notes': return (
+      <StageNotation width={NOTES_SIZE.width} height={NOTES_SIZE.height} max={760} board={board} share={board === 'interactive' ? 0.5 : 0.75}>
+        <StaffDiagram {...NOTES_SIZE} clef={visual.clef} notes={visual.notes} label={visual.label} />
+      </StageNotation>
+    );
+    case 'figure': return <div className="question-figure"><RhythmFigure value={visual.value} label={visual.label} /></div>;
     case 'signature': return (
       <StageNotation width={220} height={140} max={620} board={board} share={0.6}>
         <Staff signature={visual.signature} width={220} label={describeSignatureStaff(visual.signature, lang)} />
@@ -87,14 +98,16 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
   }
 }
 
-// Choices with a rhythm drawn in their button, made once per question, so the bank's keys are not
+// Choices with a rhythm or a figure drawn in their button, made once per question, so the bank's keys are not
 // re-bound on every render (the round's timer renders it many times a second).
-const drawn = new WeakMap<Choice[], (Choice & { figure?: ReactNode })[]>();
+const isDrawn = (choices: Choice[]) => choices.some(c => c.notation || c.figure);
+const drawn = new WeakMap<Choice[], (Omit<Choice, 'figure'> & { figure?: ReactNode })[]>();
 function drawnChoices(choices: Choice[]) {
-  if (!choices.some(c => c.notation)) return choices;
+  if (!isDrawn(choices)) return choices;
   let mapped = drawn.get(choices);
   if (!mapped) {
-    mapped = choices.map(c => (c.notation ? { ...c, figure: <RhythmChoice line={c.notation} bars={c.bars} /> } : c));
+    mapped = choices.map(({ figure, ...c }) => (c.notation ? { ...c, figure: <RhythmChoice line={c.notation} bars={c.bars} /> }
+      : figure ? { ...c, figure: <RhythmFigure value={figure} /> } : c));
     drawn.set(choices, mapped);
   }
   return mapped;
@@ -249,6 +262,7 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
           case 'text': return visual.asked ? visual.text : undefined;
           case 'tab': return where(visual.position);
           case 'staff': return describeStaffNote(visual.vexKey, language, visual);
+          case 'figure': return visual.label;
           case 'signature': return describeSignatureStaff(visual.signature, language);
           // A single marked note is located by the prompt itself.
           case 'board': return marked(visual.board.markers, 2);
@@ -265,7 +279,7 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
         prompt: question.prompt, asked: asked(), correct, given: picked === undefined ? undefined : label(picked),
         spokenCorrect: answer.kind === 'choice' ? spoken(answer.correct) : undefined, spokenGiven: spoken(picked),
         // A drawn answer is marked on its button; the feedback need not name it again.
-        answerShown: answer.kind === 'choice' && answer.choices.some(c => c.notation),
+        answerShown: answer.kind === 'choice' && isDrawn(answer.choices),
       };
     },
   };
@@ -282,7 +296,7 @@ interface Props {
 export function FretboardQuiz({ gameId, createDeck, onExit }: Props) {
   const { t } = useI18n();
   return (
-    <DeckQuiz title={t(`games.${gameId}`)} scoreAs={gameId} onExit={onExit} renderers={{ fretboard: fretboardRound }}
-      createDeck={() => createDeck().map((question): QuizItem => ({ family: 'fretboard', gameId, question }))} />
+    <DeckQuiz title={t(`games.${gameId}`)} scoreAs={gameId} onExit={onExit} render={fretboardRound}
+      createDeck={() => createDeck().map((question): QuizItem => ({ gameId, question }))} />
   );
 }

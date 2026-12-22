@@ -1,58 +1,252 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createQuestionDeck, createQuestionPool, descendingNote, fillDeck, MODULE_ONE_IDS } from './questions';
+import { OPEN_STRING_MIDI, soundingMidi, vexKeyToMidi } from '../../music/guitar';
+import { LETTERS } from '../../music/notes';
+import type { FretboardQuestion, QuestionVisual } from '../fretboard/model';
+import { BEAT_ITEMS, COMPLETE_ITEMS, FULL_ITEMS, HEAR_ITEMS } from './beat';
+import { HEARD_MELODIES, MELODIES } from './melodies';
+import { createQuestionDeck, createQuestionGroups, createQuestionPool, MODULE_ONE_IDS, type ModuleOneId } from './questions';
+
+const pool = (id: ModuleOneId) => createQuestionPool(id, 'en', 'letter');
+const byPrefix = (id: ModuleOneId, prefix: string) => pool(id).filter(q => q.id.startsWith(prefix));
+const choice = (q: FretboardQuestion) => {
+  if (q.answer.kind !== 'choice') throw new Error(`${q.id}: expected choices`);
+  return q.answer;
+};
+const notesOf = (visual: QuestionVisual) => {
+  if (visual.kind !== 'notes') throw new Error('expected notes on a staff');
+  return visual.notes.map(n => n.vexKey);
+};
+/** Places on the staff from the bottom line (0) up, worked out from the letter and octave alone. */
+const step = (key: string) => 'cdefgab'.indexOf(key[0]) + 7 * Number(key.slice(-1)) - 30;
+const BEATS: Record<string, number> = { w: 4, h: 2, q: 1 };
+const beats = (rhythm: string) => rhythm.split('|').map(m => m.trim().split(' ').map(v => BEATS[v]));
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
 describe('module 1 question banks', () => {
-  it.each(MODULE_ONE_IDS)('%s has valid choices and ten rounds in both languages and all notation modes', id => {
+  it.each(MODULE_ONE_IDS)('%s has valid answers and ten rounds in both languages and all notation modes', id => {
     vi.spyOn(Math, 'random').mockReturnValue(0.37);
     for (const lang of ['pt', 'en'] as const) {
       for (const notation of ['letter', 'solfege', 'both'] as const) {
-        const pool = createQuestionPool(id, lang, notation);
-        expect(pool.length).toBeGreaterThanOrEqual(7);
-        expect(new Set(pool.map(q => q.id)).size).toBe(pool.length);
-        for (const question of pool) {
+        const questions = createQuestionPool(id, lang, notation);
+        expect(new Set(questions.map(q => q.id)).size).toBe(questions.length);
+        for (const question of questions) {
           expect(question.prompt.length).toBeGreaterThan(10);
-          expect(question.explanation.length).toBeGreaterThan(4);
-          expect(question.choices).toHaveLength(4);
-          expect(new Set(question.choices.map(c => c.value)).size).toBe(4);
-          expect(new Set(question.choices.map(c => c.label)).size).toBe(4);
-          expect(question.choices.filter(c => c.value === question.correct)).toHaveLength(1);
+          expect(question.explanation.length).toBeGreaterThan(10);
+          expect(question.explanation + question.prompt).not.toMatch(/undefined|NaN|\[object/);
+          if (question.answer.kind === 'choice') {
+            const { choices, correct } = question.answer;
+            expect(choices, question.id).toHaveLength(4);
+            expect(new Set(choices.map(c => c.value)).size, question.id).toBe(4);
+            expect(new Set(choices.map(c => c.label)).size, question.id).toBe(4);
+            expect(choices.filter(c => c.value === correct), question.id).toHaveLength(1);
+          } else {
+            expect(question.answer.accepts.length).toBeGreaterThan(0);
+          }
         }
         const deck = createQuestionDeck(id, lang, notation);
-        expect(deck).toHaveLength(10);
-        expect(new Set(deck.slice(0, Math.min(10, pool.length)).map(q => q.id)).size).toBe(Math.min(10, pool.length));
+        expect(new Set(deck.map(q => q.id)).size).toBe(10);
       }
     }
   });
 
-  it('never asks the same question twice in a row, however small the pool', () => {
-    for (let play = 0; play < 200; play++) {
-      const deck = fillDeck(['treble', 'alto', 'bass']);
-      expect(deck).toHaveLength(10);
-      deck.forEach((q, i) => { if (i) expect(q, deck.join(' ')).not.toBe(deck[i - 1]); });
-      // Still even: each is asked three or four times.
-      for (const q of ['treble', 'alto', 'bass']) expect([3, 4]).toContain(deck.filter(d => d === q).length);
+  it.each(MODULE_ONE_IDS)('%s spreads each deck across question types', id => {
+    const groups = createQuestionGroups(id, 'en', 'letter');
+    for (let i = 0; i < 20; i++) {
+      const deck = createQuestionDeck(id, 'en', 'letter');
+      const counts = groups.map(group => deck.filter(q => group.some(g => g.id === q.id)).length);
+      expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
     }
-    expect(fillDeck(['only'])).toHaveLength(10);
   });
 
-  it('counts descending steps across C without counting the starting note', () => {
-    expect(descendingNote('G', 1)).toBe('F');
-    expect(descendingNote('G', 2)).toBe('E');
-    expect(descendingNote('C', 1)).toBe('B');
-    expect(descendingNote('C', 2)).toBe('A');
-    expect(descendingNote('D', 4)).toBe('G');
-    expect(descendingNote('C', 7)).toBe('C');
+  it('keeps asking the questions earlier versions stored answers to', () => {
+    const ids = (id: ModuleOneId) => pool(id).map(q => q.id);
+    const staff = ['e/4', 'f/4', 'g/4', 'a/4', 'b/4', 'c/5', 'd/5', 'e/5', 'f/5'];
+    expect(ids('pauta-i')).toEqual(expect.arrayContaining(staff));
+    expect(ids('nome-notas')).toEqual(expect.arrayContaining(staff));
+    expect(ids('clave-sol')).toEqual(expect.arrayContaining(['g/4', 'a/4', 'b/4']));
+    expect(ids('notacao-alfabetica')).toEqual(expect.arrayContaining(LETTERS.flatMap(l => [`${l}-true`, `${l}-false`])));
+    expect(ids('nome-figuras')).toEqual(expect.arrayContaining(['whole', 'half', 'quarter', 'eighth', 'sixteenth']));
+    // The line or space was the answer in the first version, and still is.
+    expect(choice(pool('pauta-i').find(q => q.id === 'b/4')!).correct).toBe('line-3');
+  });
+});
+
+describe('from sound to paper', () => {
+  const contour = (heights: number[]) => {
+    const signs = heights.slice(1).map((h, i) => Math.sign(h - heights[i])).filter((s, i, all) => s !== all[i - 1]);
+    return { '1': 'up', '-1': 'down', '1,-1': 'arch', '-1,1': 'valley' }[signs.join(',')];
+  };
+
+  it('names the shape each melody draws', () => {
+    for (const q of byPrefix('som-partitura', 'shape-')) {
+      const a = choice(q);
+      expect(contour(notesOf(a.visual).map(step)), q.id).toBe(a.correct);
+    }
   });
 
-  it('does not give away alphabetical translations through the both-label setting', () => {
-    const pool = createQuestionPool('notacao-alfabetica', 'en', 'both');
-    const toLetter = pool.find(q => q.id === 'B-true')!;
-    expect(toLetter.visual).toEqual({ kind: 'text', text: 'Ti' });
-    expect(toLetter.choices.find(c => c.value === 'B')!.label).toBe('B');
-    const toSolfege = pool.find(q => q.id === 'B-false')!;
-    expect(toSolfege.visual).toEqual({ kind: 'text', text: 'B' });
-    expect(toSolfege.choices.find(c => c.value === 'B')!.label).toBe('Ti');
-    expect(createQuestionPool('notacao-alfabetica', 'pt', 'both').find(q => q.id === 'B-true')!.visual)
-      .toEqual({ kind: 'text', text: 'Si' });
+  it('offers one drawing of each shape for a melody heard, and plays the right one', () => {
+    for (const q of byPrefix('som-partitura', 'hear-')) {
+      const a = choice(q);
+      const drawn = a.choices.map(c => c.notation!.measures[0].map(n => (n.rest ? 0 : vexKeyToMidi(n.pitch!))));
+      expect(drawn.map(contour).sort()).toEqual(['arch', 'down', 'up', 'valley']);
+      const played = a.visual.kind === 'listen' && a.visual.rhythm.notes.map(n => n.midi + 12);
+      expect(played).toEqual(drawn[a.choices.findIndex(c => c.value === a.correct)]);
+    }
+  });
+
+  it('finds the highest and lowest of four notes and of four places', () => {
+    for (const q of pool('som-partitura').filter(x => /^(highest|lowest|higher|lower)-/.test(x.id))) {
+      const a = choice(q);
+      const heights = a.visual.kind === 'board' ? a.visual.board.markers!.map(soundingMidi) : notesOf(a.visual).map(vexKeyToMidi);
+      const most = q.id.startsWith('high') ? Math.max(...heights) : Math.min(...heights);
+      expect(heights.indexOf(most), q.id).toBe(Number(a.correct) - 1);
+      expect(heights.filter(h => h === most)).toHaveLength(1);
+    }
+  });
+});
+
+describe('note names in order', () => {
+  it('goes up and down the cycle', () => {
+    const order = 'CDEFGABCDEFGAB';
+    for (const letter of LETTERS) {
+      const at = order.indexOf(letter);
+      const correct = (id: string) => choice(pool('notacao-alfabetica').find(q => q.id === id)!).correct;
+      expect(correct(`above-${letter}`)).toBe(order[at + 1]);
+      expect(correct(`below-${letter}`)).toBe(order[at + 6]);
+      expect(correct(`skip-up-${letter}`)).toBe(order[at + 2]);
+      expect(correct(`skip-down-${letter}`)).toBe(order[at + 5]);
+    }
+    const missing = pool('notacao-alfabetica').find(q => q.id === 'missing-down-B')!;
+    expect(choice(missing).visual).toMatchObject({ text: 'D → C → ? → A → G' });
+  });
+});
+
+describe('strings and tuning', () => {
+  it('names strings and open notes from standard tuning', () => {
+    const questions = pool('cordas-afinacao');
+    expect(questions.find(q => q.id === 'open-5')!.answer).toMatchObject({ correct: 'E' });
+    expect(questions.find(q => q.id === 'open-2')!.answer).toMatchObject({ correct: 'G' });
+    const tunedToB = questions.find(q => q.id === 'tuned-1')!;
+    expect(tunedToB.prompt).toBe('Which open string is tuned to B?');
+    expect(tunedToB.answer).toMatchObject({ correct: '1' });
+    const tap = questions.find(q => q.id === 'tap-3')!.answer;
+    expect(tap.kind === 'board' && tap.accepts.every(p => p.string === 3)).toBe(true);
+    expect(createQuestionPool('cordas-afinacao', 'pt', 'solfege').find(q => q.id === 'tuned-1')!.prompt)
+      .toBe('Qual corda solta é afinada em Si?');
+  });
+});
+
+describe('the staff and the treble clef', () => {
+  it('measures steps and skips, and finds a note by its line or space', () => {
+    for (const q of byPrefix('pauta-i', 'move-')) {
+      const [from, to] = notesOf(choice(q).visual);
+      expect(String(step(to) - step(from)), q.id).toBe(choice(q).correct);
+    }
+    for (const q of byPrefix('pauta-i', 'which-')) {
+      const a = choice(q);
+      const notes = notesOf(a.visual);
+      expect(`which-${notes[Number(a.correct) - 1]}`).toBe(q.id);
+      const [, kind, n] = q.prompt.match(/(line|space) (\d)/)!;
+      const place = step(notes[Number(a.correct) - 1]);
+      expect(place).toBe(kind === 'line' ? 2 * (Number(n) - 1) : 2 * Number(n) - 1);
+    }
+  });
+
+  it('names the landmarks, the notes around them and the open strings they are', () => {
+    for (const q of pool('clave-sol')) {
+      const a = choice(q);
+      if (a.visual.kind === 'staff' && !q.id.startsWith('open-')) expect(a.correct).toBe(q.id[0].toUpperCase());
+      if (q.id.startsWith('find-')) {
+        const keys = notesOf(a.visual);
+        expect(keys[Number(a.correct) - 1]).toBe(q.id.slice(5));
+        // The letter asked for is on the staff once.
+        expect(keys.filter(k => k[0] === q.id[5])).toHaveLength(1);
+      }
+      if (q.id.startsWith('from-')) expect(a.correct).toBe(notesOf(a.visual)[1][0].toUpperCase());
+    }
+    const open = (key: string) => Number(choice(pool('clave-sol').find(q => q.id === `open-${key}`)!).correct);
+    for (const key of ['g/4', 'b/4', 'e/5']) expect(OPEN_STRING_MIDI[open(key)] + 12).toBe(vexKeyToMidi(key));
+    for (const string of [0, 1, 2]) {
+      const a = choice(pool('clave-sol').find(q => q.id === `which-open-${string}`)!);
+      expect(vexKeyToMidi(notesOf(a.visual)[Number(a.correct) - 1])).toBe(OPEN_STRING_MIDI[string] + 12);
+    }
+  });
+
+  it('accepts every drawn place that sounds the written note', () => {
+    for (const id of ['nome-notas', 'primeiras-melodias'] as const) {
+      for (const q of byPrefix(id, 'tap-')) {
+        if (q.answer.kind !== 'board') throw new Error('expected the neck');
+        const { visual, accepts } = q.answer;
+        const key = visual?.kind === 'staff' ? visual.vexKey
+          : MELODIES.find(m => q.id.includes(m.pitches.map(p => p.replace('/', '')).join('.')))!.pitches[Number(q.id.split('-').pop()) - 1];
+        const everywhere = Array.from({ length: 36 }, (_, i) => ({ string: Math.floor(i / 6), fret: i % 6 }))
+          .filter(p => soundingMidi(p) + 12 === vexKeyToMidi(key));
+        expect(accepts.map(p => `${p.string}:${p.fret}`).sort(), q.id).toEqual(everywhere.map(p => `${p.string}:${p.fret}`).sort());
+      }
+    }
+    for (const q of byPrefix('nome-notas', 'written-')) {
+      const [string, fret] = q.id.slice(8).split(':').map(Number);
+      const a = choice(q);
+      const midi = notesOf(a.visual).map(vexKeyToMidi);
+      expect(midi.indexOf(soundingMidi({ string, fret }) + 12), q.id).toBe(Number(a.correct) - 1);
+    }
+  });
+});
+
+describe('note values and measures', () => {
+  it('counts how many of one value last as long as another', () => {
+    const value: Record<string, number> = { whole: 4, half: 2, quarter: 1, eighth: 0.5, sixteenth: 0.25 };
+    for (const q of byPrefix('nome-figuras', 'fit-')) {
+      const [, short, long] = q.id.split('-');
+      expect(Number(choice(q).correct)).toBe(value[long] / value[short]);
+    }
+    for (const q of byPrefix('nome-figuras', 'beats-')) expect(Number(choice(q).correct)).toBe(value[q.id.slice(6)]);
+  });
+
+  it('starts the ringed note after the values before it in its measure, each beat as often', () => {
+    const answers = BEAT_ITEMS.map(({ rhythm, mark }, i) => {
+      const measures = beats(rhythm);
+      let index = mark - 1;
+      let m = 0;
+      while (index >= measures[m].length) index -= measures[m++].length;
+      const beat = sum(measures[m].slice(0, index)) + 1;
+      expect(choice(byPrefix('pulso-compasso', 'beat-')[i]).correct, rhythm).toBe(String(beat));
+      return beat;
+    });
+    for (const beat of [1, 2, 3, 4]) expect(answers.filter(a => a === beat)).toHaveLength(3);
+  });
+
+  it('has measures of four beats, and only one full measure among the four to choose from', () => {
+    for (const { rhythm, pitches } of [...BEAT_ITEMS, ...COMPLETE_ITEMS, ...MELODIES, ...HEARD_MELODIES.flat()]) {
+      expect(beats(rhythm).map(sum).every(total => total === 4), rhythm).toBe(true);
+      expect(pitches).toHaveLength(beats(rhythm).flat().length);
+    }
+    for (const rhythms of FULL_ITEMS) {
+      expect(rhythms.map(r => sum(beats(r)[0]) === 4)).toEqual([true, false, false, false]);
+    }
+    COMPLETE_ITEMS.forEach(({ rhythm, mark }, i) => {
+      const values = rhythm.replace('| ', '').split(' ');
+      expect(choice(byPrefix('pulso-compasso', 'complete-')[i]).correct).toBe(values[mark - 1]);
+    });
+  });
+
+  it('offers rhythms and melodies that sound different from each other', () => {
+    const onsets = (rhythm: string) => beats(rhythm).flat().reduce<number[]>((all, b) => [...all, (all[all.length - 1] ?? 0) + b], [0]).slice(0, -1).join();
+    for (const { rhythms } of HEAR_ITEMS) expect(new Set(rhythms.map(onsets)).size).toBe(4);
+    for (const melodies of HEARD_MELODIES) {
+      expect(new Set(melodies.map(m => `${onsets(m.rhythm)} ${m.pitches}`)).size).toBe(4);
+    }
+  });
+
+  it('keeps the first melodies on strings 1 to 3 and asks how long the ringed note lasts', () => {
+    for (const { pitches } of [...MELODIES, ...HEARD_MELODIES.flat()]) {
+      for (const key of pitches) {
+        expect(vexKeyToMidi(key)).toBeGreaterThanOrEqual(vexKeyToMidi('g/4'));
+        expect(vexKeyToMidi(key)).toBeLessThanOrEqual(vexKeyToMidi('g/5'));
+      }
+    }
+    byPrefix('primeiras-melodias', 'held-').forEach((q, i) => {
+      expect(Number(choice(q).correct)).toBe(beats(MELODIES[i].rhythm).flat()[MELODIES[i].held - 1]);
+    });
   });
 });

@@ -1,6 +1,6 @@
 # musicgame
 
-Sight-reading practice for electric guitar, built with React, TypeScript, Vite and VexFlow. The exercise structure is inspired by [jogosdemusica.com.br](https://jogosdemusica.com.br); lessons and questions in this repository are written for this app.
+Sight-reading practice for electric guitar, built with React, TypeScript, Vite and VexFlow. The first version of Module 1 followed the topics of [jogosdemusica.com.br](https://jogosdemusica.com.br); on 2026-12-22 it was replaced by a sequence of its own, built around the guitar. Lessons and questions in this repository are written for this app.
 
 The course has five module sections. On phones and narrow windows each can be expanded independently, and the menu remembers the selection; until then only the suggested topic's module is open. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4, and records Module 5, reading on the guitar, whose ten topics were built in three phases.
 
@@ -9,7 +9,7 @@ The course has five module sections. On phones and narrow windows each can be ex
 The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000 px wide, quizzes, lessons and results use two panes; narrower windows and phones get one column.
 
 - **Home** is a course board. On a first visit, before any quiz is finished, the band on top says what the app is and leads to the first lesson. After that it recommends the most recent topic if its last score was under 80%, otherwise the next unplayed topic, otherwise the weakest one: a topic not played yet offers its lesson first, one already played its quiz. Unplayed topics come in order (`nextUnplayed` in `src/curriculum.ts`): Modules 1 and 2 first; then Module 5's reading topics alongside those of Modules 3 and 4, taking the next one from whichever side was not played most recently (reading first). Below it, every module has a progress ring, a due-for-review badge and its topics, each with Learn and Practice; topics still to come, when a module has any, are listed after them. On wide windows the modules sit side by side (two columns from 1000 px, three from 1600 px; a last card alone in its row spans two columns and lists its topics in two) with every topic listed; in one column, only the recommended topic's module starts open.
-- **Review weak spots:** once a module has answer history, its card offers Review weak spots with the number of questions due, or says "Nothing to review today" and when the next review comes. A session takes up to ten due questions across the module's topics, missed ones first, and does not change scores. When a topic stops asking a question (Module 4 changed its voicings on 2026-12-07), review counts, due dates and Stats leave that question's answers out; they appear a moment after start, once the question banks have loaded. The answers stay stored and exported, and count again if the question returns.
+- **Review weak spots:** once a module has answer history, its card offers Review weak spots with the number of questions due, or says "Nothing to review today" and when the next review comes. A session takes up to ten due questions across the module's topics, missed ones first, and does not change scores. When a topic stops asking a question (Module 4 changed its voicings on 2026-12-07, and Module 1 was rebuilt on 2026-12-22), review counts, due dates and Stats leave that question's answers out; they appear a moment after start, once the question banks have loaded. The answers stay stored and exported, and count again if the question returns.
 - **The header** opens the Exercises, the Reference, Stats, the Tuner and Settings: icons with their names from 1000 px, icons alone below.
 - **Reference** is for looking things up rather than practicing, in three views:
   - **Notes** labels every position from the open strings to fret 12, sharps and flats in a quieter style, with a switch to naturals only and to flat names. Pick a note name, or tap a position, to light up every place that note is played; a tapped position also shows its tab, its written note and a Listen button.
@@ -22,7 +22,7 @@ The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000
 - **Quizzes:**
   - The header shows a round strip, correct and wrong counts, a countdown ring when timed, and a sound toggle.
   - In two panes the neck, staff or text is on the left (the neck up to 1160 px wide) and the question, answers and feedback are in a column on the right. After an answer the solution is drawn on the same neck and Continue stays at the bottom of the column; when the feedback is longer than the window, the page scrolls it into view above Continue. In one column the feedback follows the question, with Continue pinned to the bottom of the screen.
-  - Fretboard topics add a Listen button that plays the answer: one note, both notes of an interval, a scale, a strummed chord or an arpeggio. A measure plays in its rhythm, each note held for its value and rests silent; Module 5's rhythm topics count in one measure of clicks and click every count, louder on the main beats, at the meter's tempo: 80 quarter notes a minute, 60 dotted quarters in 6/8 and 60 half notes in ¢. A new Listen, a new round or leaving the screen stops the sound. Listening questions (Counting Eighths, Dots and Ties) put Listen in the question, to hear before answering, and draw their four choices as one-measure rhythms, named for screen readers by the rhythm in words; Time Signatures draws its four barrings of a line the same way, every value at the same place in each.
+  - Fretboard topics add a Listen button that plays the answer: one note, both notes of an interval, a scale, a strummed chord or an arpeggio. A measure plays in its rhythm, each note held for its value and rests silent; Module 5's rhythm topics count in one measure of clicks and click every count, louder on the main beats, at the meter's tempo: 80 quarter notes a minute, 60 dotted quarters in 6/8 and 60 half notes in ¢. A new Listen, a new round or leaving the screen stops the sound. Listening questions (three topics of Module 1, Counting Eighths, Dots and Ties) put Listen in the question, to hear before answering, and draw their four choices as short melodies or one-measure rhythms, named for screen readers in words; Time Signatures draws its four barrings of a line the same way, every value at the same place in each.
   - Keys 1–9 pick the matching answer; with a mouse, the answers show their number keys. On the neck, the arrow keys move and Enter selects. Enter or Space continues after an answer, and in automatic mode skips the wait. Each new question takes the keyboard focus, so a screen reader reads it and Tab goes on to the answers or the neck; answering on the neck round after round keeps the focus there.
   - Opening Settings mid-quiz pauses the timer and any automatic advance.
   - Results compare the score with the previous best and last play, list each missed round with what it asked about and the right answer, and offer Play again, Lesson and Back to course. They also say when something could not be saved. After misses, Review these N replays the missed questions once each, without changing scores. After a perfect score, the next recommended topic is offered.
@@ -34,32 +34,30 @@ The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000
 
 ## Module 1
 
-All ten topics have a six-step lesson and a ten-round quiz, in Portuguese and English.
+Nine topics take a complete beginner from sound to a first written melody, in Portuguese and English. Each has a six-step lesson, whose last step is something to play on a real guitar, and a ten-round quiz drawn evenly from three or four kinds of question.
 
 | Topic | Practice |
 | --- | --- |
-| Staff I | Identify the five lines and four spaces |
-| Staff II | Count positions up or down to find a note |
-| Clefs | Identify treble, alto and bass clef anchor notes |
-| Treble Clef | Read G, A and B |
-| Note Names | Read every line and space in treble clef, E4–F5 |
-| Alphabetical Notation | Translate letters and solfege in both directions |
-| Rhythm Note Names | Identify whole through sixty-fourth notes |
-| Descending Notes | Count backward through natural-note names, including C → B |
-| Sound Properties | Classify written scenarios as pitch, duration, loudness or timbre |
-| Keyboard Notes | Identify the seven white keys using black-key groups |
+| From Sound to Paper | Follow a melody up and down on the staff; hear four notes and pick their drawing; find the highest and lowest of four notes, and of four places on the neck |
+| Note Names | The seven names in order: the next one up or down, a missing one, one skipped; letters and solfège in both directions |
+| Strings and Tuning | Name the highlighted string, name open-string notes, find the string tuned to a note, and tap a string on the fretboard |
+| The Staff: Lines and Spaces | Name a note's line or space, find the note on a line or space, and tell a step from a skip |
+| Treble Clef and Landmark Notes | Name notes from three landmarks that are also open strings (G, B and high E), find a named note, and match the landmarks with their strings |
+| From the Staff to the Neck | E4 to G5 in first position: name a written note, tap it on the neck, and find the written note for a string and fret |
+| How Long Notes Last | Name whole to sixteenth notes, say how many beats each lasts, pick the figure for a length, and count how many of one fit in another |
+| Beat and Measure | In 4/4 with whole, half and quarter notes: the beat a note starts on, the value that completes a measure, the one measure that adds up to four, and a rhythm heard |
+| First Melodies | Short melodies on strings 1 to 3: name and tap the ringed note, say how long it lasts, and pick the notation of a melody heard |
 
-Lessons end with a Practice button. Guitar fretboard illustrations connect the concepts to the instrument; Treble Clef also shows tablature feedback. The sound-properties quiz uses text scenarios, not audio or microphone input. Keyboard exercises cover natural notes only.
+Names wait until direction and distance are clear, and the staff is read from landmarks instead of a memorized list of lines and spaces. Bass and alto clefs, the piano keyboard, sixty-fourth notes and the properties of sound, which the first version taught, are gone: a guitarist does not need them to start reading. Scores and answers of topics that no longer exist stay stored and exported, and questions that still exist keep their IDs, so their history goes on.
 
-Staff notes follow standard guitar notation, which is written one octave above the sounding pitch. The bottom line (E) is therefore the 4th string at fret 2, the G/A/B of Treble Clef are the open 3rd string, 3rd string fret 2 and open 2nd string, and the open 1st string is the E in the top space.
+Staff notes follow standard guitar notation, which is written one octave above the sounding pitch. The bottom line (E) is therefore the 4th string at fret 2, the landmarks G, B and E are the open 3rd, 2nd and 1st strings, and Listen plays every example an octave below what is written.
 
 ## Module 2
 
-All seven topics of the fretboard module are available in Portuguese and English, each with a six-step lesson and a ten-round quiz. Every lesson ends with a short exercise to play on a real guitar. The Intervals, Scales and Staff, Tab and Rhythm lessons have listen buttons that play each example.
+All six topics of the fretboard module are available in Portuguese and English, each with a six-step lesson and a ten-round quiz. Every lesson ends with a short exercise to play on a real guitar. The Intervals, Scales and Staff, Tab and Rhythm lessons have listen buttons that play each example.
 
 | Topic | Practice |
 | --- | --- |
-| Strings and Tuning | Name the highlighted string, name open-string notes, find the string tuned to a note, and tap a string on the fretboard |
 | Natural Notes on the Neck | Name a marked position or a tab number, and tap a requested note on a given string (highlighted on the neck), frets 0–12 |
 | Sharps and Flats | Name the frets between natural notes (with both spellings); name the note one or two frets up (with sharps) or down (with flats); find a sharp or flat on a string; read sharps and flats on the staff |
 | Octaves on the Neck | Tap the octave two strings over (two frets up, or three when crossing the 3rd and 2nd strings); tap the same pitch on the next string; classify two marked positions as one octave, two octaves, the same pitch or different notes |
@@ -245,9 +243,9 @@ src/
     Stage.tsx            The two-pane quiz layout and notation sizing in its left pane
     ErrorBoundary.tsx    The message shown in place of a screen that failed
   games/index.tsx        Lazy-loaded game registry
-  games/DeckQuiz.tsx     Quiz runner for decks that can mix question types
+  games/DeckQuiz.tsx     Quiz runner for a topic's deck or a review across topics
   games/fretboard/       Shared fretboard quiz: question model, balanced decks, renderer
-  games/module-one/      Module 1 quizzes and pure question banks
+  games/module-one/      Module 1 question banks, one file per topic
   games/module-two/      Module 2 question banks
   games/module-three/    Module 3 question banks
   games/module-four/     Module 4 question banks
@@ -273,13 +271,13 @@ src/
 
 To add a topic, register its ID in `src/types.ts`, its title in both i18n dictionaries, its game and lesson in their registries, and its question pool in `src/review/registry.ts` (one line), so its questions can be reviewed and redrawn when the language changes. Assign it to exactly one module in `src/curriculum.ts`; the menu uses that membership, while Stats lists all registered game IDs. Fretboard topics only need a question bank: `FretboardQuiz` shows any `FretboardQuestion` deck. Quizzes run on `DeckQuiz` and `useQuizRound`, which handle answers, timeouts, pausing, advancing, score recording and Review these N. Keep question generation independent from presentation, give every question a stable, language-independent ID, and add gameplay tests for new behavior.
 
-Games and lessons load on demand. VexFlow is imported with only its Bravura music font. It is the largest chunk, about 570 kB (160 kB gzipped), and is not part of the initial menu download; on a first visit it loads after Home is on screen, for the picture in the welcome band. Starting any quiz loads every question bank (about 150 kB, 46 kB gzipped), because review and mid-quiz language changes rebuild questions from their IDs.
+Games and lessons load on demand. VexFlow is imported with only its Bravura music font. It is the largest chunk, about 570 kB (160 kB gzipped), and is not part of the initial menu download; on a first visit it loads after Home is on screen, for the picture in the welcome band. Starting any quiz loads every question bank (about 170 kB, 52 kB gzipped), because review and mid-quiz language changes rebuild questions from their IDs.
 
 ## Current status
 
-All five modules are playable: 35 lesson/quiz pairs in Portuguese and English. Beside them, the [exercises and warm-ups](#exercises-and-warm-ups) have their first 38 exercises.
-- Module 1: ten reading-foundation topics.
-- Module 2: seven fretboard topics, from strings and tuning to staff, tab and rhythm.
+All five modules are playable: 33 lesson/quiz pairs in Portuguese and English. Beside them, the [exercises and warm-ups](#exercises-and-warm-ups) have their first 38 exercises.
+- Module 1: nine first-steps topics, from sound to a first written melody.
+- Module 2: six fretboard topics, from the natural notes to staff, tab and rhythm.
 - Module 3: four triad topics.
 - Module 4: four seventh-chord topics.
 - Module 5: ten reading topics (low notes, first position, rests, counting eighths, dots and ties, time signatures, key signatures, accidentals in the measure, high notes with 8va and the clef with an 8, fifth position).

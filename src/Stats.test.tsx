@@ -27,7 +27,7 @@ describe('stats empty state', () => {
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reset all progress' })).toBeNull();
     fireEvent.click(button('Start with Module 1'));
-    expect(onStart).toHaveBeenCalledWith('pauta-i');
+    expect(onStart).toHaveBeenCalledWith('som-partitura');
   });
 
   it('goes back to Home from the empty state without a start action', () => {
@@ -70,7 +70,7 @@ describe('stats tables', () => {
   it('sums plays, the average, topics played and due reviews in the tiles', () => {
     recordScore('pauta-i', 80, 'none');
     recordScore('pauta-i', 60, 'none');
-    recordAttempt('claves', 'bass', 'wrong', 900);
+    recordAttempt('clave-sol', 'b/4', 'wrong', 900);
     showStats();
     const tile = (label: string) => screen.getByText(label).parentElement!.querySelector('b')!.textContent;
     expect(tile('plays')).toBe('2');
@@ -83,18 +83,18 @@ describe('stats tables', () => {
 describe('stats resets and reviews', () => {
   it('resets a topic that has answer history but no score, review boxes included', () => {
     // One question answered, then the quiz was left: an attempt but no score.
-    recordAttempt('claves', 'bass', 'wrong', 900);
-    recordAttempt('notas-teclado', 'D', 'wrong', 900);
+    recordAttempt('clave-sol', 'b/4', 'wrong', 900);
+    recordAttempt('notacao-alfabetica', 'D-true', 'wrong', 900);
     const { button, confirm } = showStats();
-    const foundations = within(screen.getByRole('region', { name: 'Music-reading foundations' }));
+    const foundations = within(screen.getByRole('region', { name: 'First notes on the staff and the guitar' }));
     expect(foundations.getByText('2 due for review')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Reset Staff I — Lines & Spaces' })).toBeNull();
-    fireEvent.click(button('Reset Clefs'));
+    expect(screen.queryByRole('button', { name: 'Reset The Staff: Lines and Spaces' })).toBeNull();
+    fireEvent.click(button('Reset Treble Clef and Landmark Notes'));
     confirm();
-    expect(getAttempts('claves')).toEqual({});
-    expect(dueItems(['claves', 'notas-teclado']).map(c => c.itemId)).toEqual(['D']);
+    expect(getAttempts('clave-sol')).toEqual({});
+    expect(dueItems(['clave-sol', 'notacao-alfabetica']).map(c => c.itemId)).toEqual(['D-true']);
     expect(foundations.getByText('1 due for review')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Reset Clefs' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset Treble Clef and Landmark Notes' })).toBeNull();
     expect(button('Reset all progress')).toBeDefined();
   });
 

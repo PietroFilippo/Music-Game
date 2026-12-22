@@ -99,6 +99,7 @@
 .reference-card { padding: 14px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .lesson-panel .reference-card { background: var(--elevated); border-color: var(--line-strong); }
 .reference-card strong { display: block; color: var(--accent); }
+.rhythm-figure { width: 100px; max-width: 100%; color: var(--fg); }
 .rhythm-reference { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
 .rhythm-reference figure { margin: 0; width: 140px; }
 .rhythm-reference figcaption { font-size: 14px; line-height: 1.5; }

@@ -13,7 +13,7 @@ function Screens({ dialog = false, nested = false }: { dialog?: boolean; nested?
   return (
     <>
       <output>{route}</output>
-      {(['menu', 'claves', 'learn:claves', 'stats'] as const).map(to => <button key={to} onClick={() => go(to)}>{to}</button>)}
+      {(['menu', 'pulso-compasso', 'learn:pulso-compasso', 'stats'] as const).map(to => <button key={to} onClick={() => go(to)}>{to}</button>)}
       {dialog && <Confirm />}
       {nested && <Confirm />}
     </>
@@ -34,15 +34,15 @@ describe('the screen in the browser history', () => {
     render(<Screens />);
     expect(shown()).toBe('menu');
     const entries = window.history.length;
-    go('learn:claves');
+    go('learn:pulso-compasso');
     // From a lesson to its quiz: still one step from Home.
-    go('claves');
-    expect(shown()).toBe('claves');
+    go('pulso-compasso');
+    expect(shown()).toBe('pulso-compasso');
     expect(window.history.length).toBe(entries + 1);
     await traverse(() => window.history.back());
     expect(shown()).toBe('menu');
     await traverse(() => window.history.forward());
-    expect(shown()).toBe('claves');
+    expect(shown()).toBe('pulso-compasso');
   });
 
   it('leaves no entry behind when the app itself goes Home', async () => {
@@ -57,22 +57,22 @@ describe('the screen in the browser history', () => {
     render(<Screens />);
     go('stats');
     go('menu');
-    go('claves');
+    go('pulso-compasso');
     await settled();
-    expect(shown()).toBe('claves');
-    expect(window.history.state).toEqual({ route: 'claves' });
+    expect(shown()).toBe('pulso-compasso');
+    expect(window.history.state).toEqual({ route: 'pulso-compasso' });
     await traverse(() => window.history.back());
     expect(shown()).toBe('menu');
   });
 
   it('opens the screen of the entry after a reload, and Home for one it does not know', () => {
-    for (const route of ['learn:claves', 'practice', 'practice:sweep-three']) {
+    for (const route of ['learn:pulso-compasso', 'practice', 'practice:sweep-three']) {
       window.history.replaceState({ route }, '');
       const first = render(<Screens />);
       expect(shown()).toBe(route);
       first.unmount();
     }
-    for (const state of [{ route: 'learn:dropped-topic' }, { route: 'practice:dropped-exercise' }, { route: 'review:nothing' }, { route: 3 }, 'claves']) {
+    for (const state of [{ route: 'learn:dropped-topic' }, { route: 'practice:dropped-exercise' }, { route: 'review:nothing' }, { route: 3 }, 'pulso-compasso']) {
       window.history.replaceState(state, '');
       const next = render(<Screens />);
       expect(shown(), JSON.stringify(state)).toBe('menu');
@@ -82,15 +82,15 @@ describe('the screen in the browser history', () => {
 
   it('closes an open dialog instead of leaving the screen', async () => {
     const view = render(<Screens />);
-    go('claves');
+    go('pulso-compasso');
     view.rerender(<Screens dialog />);
     const push = vi.spyOn(window.history, 'pushState');
     await traverse(() => window.history.back());
     expect(backs).toBe(1);
-    expect(shown()).toBe('claves');
+    expect(shown()).toBe('pulso-compasso');
     view.rerender(<Screens />);
     await settled();
-    expect(window.history.state).toEqual({ route: 'claves' });
+    expect(window.history.state).toEqual({ route: 'pulso-compasso' });
     // Chrome would skip Home's entry on the next Back if this one had been added again.
     expect(push).not.toHaveBeenCalled();
     await traverse(() => window.history.back());
@@ -117,7 +117,7 @@ describe('the screen in the browser history', () => {
 
   it('follows a screen picked while the browser returns to the entry of a closed dialog', async () => {
     const view = render(<Screens />);
-    go('claves');
+    go('pulso-compasso');
     view.rerender(<Screens dialog />);
     await traverse(() => window.history.back());
     view.rerender(<Screens />);
@@ -156,11 +156,11 @@ describe('the screen in the browser history', () => {
     view.rerender(<Screens dialog />);
     await settled();
     expect(window.history.state).toEqual({ dialog: true });
-    go('claves');
+    go('pulso-compasso');
     view.rerender(<Screens />);
     await settled();
-    expect(shown()).toBe('claves');
-    expect(window.history.state).toEqual({ route: 'claves' });
+    expect(shown()).toBe('pulso-compasso');
+    expect(window.history.state).toEqual({ route: 'pulso-compasso' });
     await traverse(() => window.history.back());
     expect(window.history.state).toEqual({ first: true });
     expect(shown()).toBe('menu');

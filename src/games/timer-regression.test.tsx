@@ -2,27 +2,26 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setShellHidden } from '../hooks/usePageHidden';
 import { SettingsProvider } from '../SettingsContext';
-import { PautaI } from './pauta-i/PautaI';
-import { PautaII } from './pauta-ii/PautaII';
-import { Claves } from './claves/Claves';
-import { ClaveSol } from './clave-sol/ClaveSol';
-import { createStaffDeck } from './module-one/staff';
+import type { FretboardQuestion } from './fretboard/model';
+import { ModuleOneGame } from './module-one/ModuleOneGame';
+import { createQuestionDeck } from './module-one/questions';
 
 vi.mock('../components/Staff', () => ({ Staff: () => <div>Staff diagram</div> }));
 vi.mock('../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-describe.each([
-  ['Staff I', PautaI, 'pauta-i'], ['Staff II', PautaII, 'pauta-ii'], ['Clefs', Claves, 'claves'], ['Treble Clef', ClaveSol, 'clave-sol'],
-] as const)('%s timed rounds', (_name, Game, id) => {
+// Two topics whose rounds all have the base answer time.
+describe.each(['notacao-alfabetica', 'nome-figuras'] as const)('%s timed rounds', id => {
+  const Game = ({ onExit }: { onExit: () => void }) => <ModuleOneGame id={id} onExit={onExit} />;
   // Answers the first round of the deck the game builds with this Math.random.
-  const answerFirstRound = (deck: ReturnType<typeof createStaffDeck>) => {
-    const { choices, correct } = deck[0];
-    fireEvent.click(screen.getByRole('button', { name: choices.find(c => c.value === correct)!.label }));
+  const answerFirstRound = (deck: FretboardQuestion[]) => {
+    const { answer } = deck[0];
+    if (answer.kind !== 'choice') throw new Error('expected choices');
+    fireEvent.click(screen.getByRole('button', { name: answer.choices.find(c => c.value === answer.correct)!.label }));
   };
   const seededDeck = () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.37);
-    return createStaffDeck(id, 'en', 'letter');
+    return createQuestionDeck(id, 'en', 'letter');
   };
 
   it.each(['manual', 'auto'])('resets after a timeout with %s advance', advanceMode => {

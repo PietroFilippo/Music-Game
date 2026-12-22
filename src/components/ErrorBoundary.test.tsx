@@ -22,7 +22,7 @@ describe('a screen that fails', () => {
   it('shows a message in the saved language and a way back, and recovers on another screen', () => {
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'pt' }));
     const onHome = vi.fn();
-    const view = render(<ErrorBoundary screen="claves" onHome={onHome}><Broken broken /></ErrorBoundary>);
+    const view = render(<ErrorBoundary screen="pulso-compasso" onHome={onHome}><Broken broken /></ErrorBoundary>);
     expect(screen.getByRole('alert').textContent).toContain('Algo deu errado');
     expect(screen.getByRole('button', { name: 'Recarregar' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Voltar ao curso' }));

@@ -12,11 +12,12 @@ export function describeRhythmFigure(value: RhythmId, language: Language): strin
   return `A ${hollow ? 'hollow' : 'filled'} notehead ${tail}`;
 }
 
-// SVG keeps the seven symbols consistent across platforms without music-font fallbacks.
-export function RhythmFigure({ value, label }: { value: RhythmId; label: string }) {
+// SVG keeps the symbols consistent across platforms without music-font fallbacks.
+/** `label` names it for screen readers; without one it is decorative, as in an answer button that has its own name. */
+export function RhythmFigure({ value, label }: { value: RhythmId; label?: string }) {
   const figure = RHYTHM_VALUES.find(v => v.id === value)!;
   return (
-    <svg viewBox="0 0 120 130" role="img" aria-label={label} style={{ width: 100, maxWidth: '100%', color: 'var(--fg)' }}>
+    <svg className="rhythm-figure" viewBox="0 0 120 130" {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
       <ellipse cx={44} cy={103} rx={figure.stem ? 13 : 17} ry={9}
         transform={figure.stem ? 'rotate(-20 44 103)' : undefined}
         fill={figure.hollow ? 'none' : 'currentColor'} stroke="currentColor" strokeWidth={figure.hollow ? 4 : 1} />

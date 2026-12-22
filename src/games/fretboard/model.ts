@@ -1,4 +1,5 @@
 import type { FretMarker, StringLabelMode } from '../../components/Fretboard';
+import type { DiagramNote } from '../../components/StaffDiagram';
 import { STRING_COUNT, type FretPosition } from '../../music/guitar';
 import {
   noteLabel, pitchClassLabel, shortNoteLabel, shortPitchClassLabel, spelledLabel, spelledPitchClass,
@@ -8,6 +9,7 @@ import { shuffle } from '../../music/theory';
 import type { Language, Notation } from '../../types';
 import type { KeyId } from '../../music/keys';
 import type { MeasureNote } from '../../music/measure';
+import type { RhythmId } from '../../music/rhythm';
 import type { RhythmLine, RhythmTiming } from '../../music/timing';
 
 // Fretboard quizzes (modules 2–4) stay between the open strings and the octave at fret 12.
@@ -33,6 +35,13 @@ export type QuestionVisual =
    * signature after the clef; the note is drawn as `vexKey` says ('f/4' with no sign of its own).
    */
   | { kind: 'staff'; vexKey: string; ottava?: boolean; clef?: 'treble' | 'treble8'; signature?: KeyId }
+  /**
+   * Several notes on one staff, read from left to right, with their labels (numbers or names) under it.
+   * `clef: 'none'` draws the staff alone, for questions about places and direction rather than names.
+   */
+  | { kind: 'notes'; notes: DiagramNote[]; clef: 'treble' | 'none'; label: string }
+  /** One rhythm figure on its own, without a staff. */
+  | { kind: 'figure'; value: RhythmId; label: string }
   /** A key signature alone: which key it is for is the question. */
   | { kind: 'signature'; signature: KeyId }
   /** `highlight`: the index of the note the question asks about. `tab`: false draws the staff alone. */
@@ -71,6 +80,8 @@ export interface Choice {
   spoken?: string;
   /** A rhythm drawn in the button in place of the label (staff only, no clef): the picture is the choice. */
   notation?: RhythmLine;
+  /** A rhythm figure drawn in the button in place of the label, which describes its look. */
+  figure?: RhythmId;
   /** With `notation`, the bar lines to draw over its values instead of its own: a barring to choose. */
   bars?: ChoiceBars;
   /** For a wrong choice: the misreading that leads to it, shown in the feedback when it is picked. */

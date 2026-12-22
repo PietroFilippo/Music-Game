@@ -4,10 +4,11 @@ import App from '../App';
 import { DeckQuiz } from '../games/DeckQuiz';
 import { fretboardRound } from '../games/fretboard/FretboardQuiz';
 import { ModuleOneGame } from '../games/module-one/ModuleOneGame';
-import { createQuestionDeck } from '../games/module-one/questions';
+import { createQuestionDeck, createQuestionPool as createModuleOnePool } from '../games/module-one/questions';
 import { createQuestionPool as createSeventhPool } from '../games/module-four/questions';
 import { createQuestionPool } from '../games/module-two/questions';
 import { t } from '../i18n';
+import type { FretboardQuestion } from '../games/fretboard/model';
 import type { FretPosition } from '../music/guitar';
 import type { QuizItem } from '../review/registry';
 import { SettingsProvider } from '../SettingsContext';
@@ -44,17 +45,26 @@ function matchMedia(...matching: string[]) {
 // Two "find the note on a string" rounds, answered by tapping the neck.
 function neckRounds() {
   return createQuestionPool('notas-braco', 'en', 'letter').filter(q => q.answer.kind === 'board').slice(0, 2)
-    .map((question): QuizItem => ({ family: 'fretboard', gameId: 'notas-braco', question }));
+    .map((question): QuizItem => ({ gameId: 'notas-braco', question }));
 }
 
 function renderNeckRounds(items: QuizItem[]) {
-  render(<SettingsProvider><DeckQuiz title="Neck" scoreAs={null} onExit={() => {}} renderers={{ fretboard: fretboardRound }}
+  render(<SettingsProvider><DeckQuiz title="Neck" scoreAs={null} onExit={() => {}} render={fretboardRound}
     createDeck={() => items} /></SettingsProvider>);
 }
 
 const accepted = (item: QuizItem) => {
-  if (item.family !== 'fretboard' || item.question.answer.kind !== 'board') throw new Error('expected a neck question');
+  if (item.question.answer.kind !== 'board') throw new Error('expected a neck question');
   return item.question.answer.accepts[0];
+};
+
+const choicesOf = (question: FretboardQuestion) => {
+  if (question.answer.kind !== 'choice') throw new Error('expected choices');
+  return question.answer;
+};
+const rightLabel = (question: FretboardQuestion) => {
+  const { choices, correct } = choicesOf(question);
+  return choices.find(c => c.value === correct)!.label;
 };
 
 describe('quiz keys', () => {
@@ -64,7 +74,7 @@ describe('quiz keys', () => {
     useSettings({ advanceMode: 'auto', autoAdvanceDelayMs: 2000 });
     const deck = createQuestionDeck('notacao-alfabetica', 'en', 'letter');
     const pressRightKey = (round: number) =>
-      fireEvent.keyDown(window, { key: String(deck[round].choices.findIndex(c => c.value === deck[round].correct) + 1) });
+      fireEvent.keyDown(window, { key: String(choicesOf(deck[round]).choices.findIndex(c => c.value === choicesOf(deck[round]).correct) + 1) });
     render(<SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>);
     pressRightKey(0);
     expect(screen.getByRole('status')).toBeDefined();
@@ -109,7 +119,7 @@ describe('quiz keys', () => {
 
   it('shows the key hints only in the two-pane stage', () => {
     useSettings({ advanceMode: 'manual' });
-    render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
+    render(<SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>);
     expect(document.querySelector('.kbd')).toBeNull();
     expect(screen.queryByText(/to answer\.$/)).toBeNull();
   });
@@ -121,7 +131,7 @@ describe('feedback below 1000 px', () => {
     const scrollIntoView = vi.fn();
     proto.scrollIntoView = scrollIntoView;
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 900, bottom: 1600 } as DOMRect);
-    render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
+    render(<SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>);
     fireEvent.click(within(screen.getByRole('main')).getAllByRole('button')[0]);
     const feedback = screen.getByRole('region', { name: 'Answer feedback' });
     const main = screen.getByRole('main');
@@ -138,7 +148,7 @@ describe('feedback below 1000 px', () => {
     const scrollIntoView = vi.fn();
     proto.scrollIntoView = scrollIntoView;
     const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 900, bottom: 1600 } as DOMRect);
-    render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
+    render(<SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>);
     fireEvent.click(within(screen.getByRole('main')).getAllByRole('button')[0]);
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -155,18 +165,17 @@ describe('the two-pane stage from 1000 px', () => {
     useSettings({ advanceMode: 'manual' });
     matchMedia('(min-width: 1000px)');
     vi.spyOn(Math, 'random').mockReturnValue(0.37);
-    const question = createQuestionDeck('notas-teclado', 'en', 'letter')[0];
-    render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
+    const question = createQuestionDeck('notacao-alfabetica', 'en', 'letter')[0];
+    render(<SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>);
     const stage = screen.getByRole('main');
     expect(stage.className).toBe('stage');
     expect([...stage.querySelectorAll('.answers-col .kbd')].map(k => k.textContent))
-      .toEqual(question.choices.map((_, i) => String(i + 1)));
-    expect(within(stage).getByText(`Press 1–${question.choices.length} to answer.`)).toBeDefined();
-    const correct = question.choices.find(c => c.value === question.correct)!;
-    fireEvent.click(within(stage).getByRole('button', { name: correct.label }));
+      .toEqual(choicesOf(question).choices.map((_, i) => String(i + 1)));
+    expect(within(stage).getByText(`Press 1–${choicesOf(question).choices.length} to answer.`)).toBeDefined();
+    fireEvent.click(within(stage).getByRole('button', { name: rightLabel(question) }));
     expect(within(stage).getByRole('status').textContent).toContain('Correct!');
     // The answers stay above the verdict, the right one marked.
-    expect(within(stage).getByRole('button', { name: correct.label }).className).toContain('answer-ok');
+    expect(within(stage).getByRole('button', { name: rightLabel(question) }).className).toContain('answer-ok');
     const next = within(stage).getByRole('button', { name: 'Continue' });
     expect(document.activeElement).toBe(next);
     fireEvent.click(next);
@@ -186,8 +195,7 @@ describe('the two-pane stage from 1000 px', () => {
     const neck = screen.getByRole('group', { name: 'Guitar fretboard: choose a position' });
     expect(neck.getAttribute('aria-disabled')).toBe('true');
     expect(within(neck).getByText('✗')).toBeDefined();
-    const question = items[0].family === 'fretboard' ? items[0].question : null;
-    for (const marker of question!.reveal!.markers ?? []) expect(within(neck).getAllByText(marker.label!).length).toBeGreaterThan(0);
+    for (const marker of items[0].question.reveal!.markers ?? []) expect(within(neck).getAllByText(marker.label!).length).toBeGreaterThan(0);
   });
 });
 
@@ -195,12 +203,12 @@ describe('keyboard and screen readers', () => {
   it('moves the focus to the question, to Continue, to the next question and to the results', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.37);
     useSettings({ advanceMode: 'manual' });
-    const deck = createQuestionDeck('notas-teclado', 'en', 'letter');
-    render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
+    const deck = createQuestionDeck('notacao-alfabetica', 'en', 'letter');
+    render(<SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>);
     deck.forEach((question, i) => {
       expect(document.activeElement?.className).toBe('question-prompt');
       expect(document.activeElement?.textContent).toBe(question.prompt);
-      fireEvent.click(screen.getByRole('button', { name: question.choices.find(c => c.value === question.correct)!.label }));
+      fireEvent.click(screen.getByRole('button', { name: rightLabel(question) }));
       const next = screen.getByRole('button', { name: 'Continue' });
       expect(document.activeElement).toBe(next);
       // The round just answered counts at once.
@@ -239,9 +247,9 @@ describe('keyboard and screen readers', () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0.37);
     useSettings({ advanceMode: 'auto', autoAdvanceDelayMs: 1000 });
-    const [question] = createQuestionDeck('notas-teclado', 'en', 'letter');
-    render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
-    fireEvent.click(screen.getByRole('button', { name: question.choices.find(c => c.value === question.correct)!.label }));
+    const [question] = createQuestionDeck('notacao-alfabetica', 'en', 'letter');
+    render(<SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>);
+    fireEvent.click(screen.getByRole('button', { name: rightLabel(question) }));
     const settings = screen.getByRole('button', { name: 'Settings' });
     settings.focus();
     act(() => vi.advanceTimersByTime(1000));
@@ -251,14 +259,14 @@ describe('keyboard and screen readers', () => {
 });
 
 describe('results', () => {
-  function playKeyboardNotes(wrongRound?: number) {
+  function playNoteNames(wrongRound?: number) {
     vi.spyOn(Math, 'random').mockReturnValue(0.37);
     useSettings({ advanceMode: 'manual' });
-    const deck = createQuestionDeck('notas-teclado', 'en', 'letter');
+    const deck = createQuestionDeck('notacao-alfabetica', 'en', 'letter');
     return {
-      deck,
       play: () => deck.forEach((question, i) => {
-        const pick = question.choices.find(c => (c.value === question.correct) !== (i === wrongRound))!;
+        const { choices, correct } = choicesOf(question);
+        const pick = choices.find(c => (c.value === correct) !== (i === wrongRound))!;
         fireEvent.click(screen.getByRole('button', { name: pick.label }));
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
       }),
@@ -266,27 +274,27 @@ describe('results', () => {
   }
 
   it('offers the lesson and, after a perfect score, the topic up next', () => {
-    const { play } = playKeyboardNotes();
+    const { play } = playNoteNames();
     const learn = vi.fn();
     const open = vi.fn();
-    const upNext = vi.fn(() => ({ id: 'claves' as const, lesson: false, open }));
+    const upNext = vi.fn(() => ({ id: 'clave-sol' as const, lesson: false, open }));
     render(<QuizNavContext.Provider value={{ learn, upNext }}>
-      <SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>
+      <SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>
     </QuizNavContext.Provider>);
     play();
     expect(screen.getByRole('heading', { name: 'Game complete!' })).toBeDefined();
     expect(screen.getByRole('heading', { name: 'Every answer right!' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Lesson' }));
     expect(learn).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button', { name: 'Up next: Clefs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Up next: Treble Clef and Landmark Notes' }));
     expect(open).toHaveBeenCalledOnce();
   });
 
   it('suggests no other topic after a miss, and no lesson where none is given', () => {
-    const { play } = playKeyboardNotes(4);
+    const { play } = playNoteNames(4);
     const upNext = vi.fn(() => null);
     render(<QuizNavContext.Provider value={{ upNext }}>
-      <SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>
+      <SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>
     </QuizNavContext.Provider>);
     play();
     expect(screen.getByText('To review (1)')).toBeDefined();
@@ -297,17 +305,12 @@ describe('results', () => {
     expect(screen.getByRole('button', { name: 'Review this one' })).toBeDefined();
   });
 
-  it('says which key a missed question was about, and any place that was right on a string', () => {
-    const { deck, play } = playKeyboardNotes(4);
-    const view = render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
-    play();
-    const { visual } = deck[4];
-    expect(visual.kind).toBe('keyboard');
-    expect(document.querySelector('.missed-asked')!.textContent).toMatch(/black key/);
-    view.unmount();
+  it('says which figure a missed question was about, and any place that was right on a string', () => {
+    const figure = createModuleOnePool('nome-figuras', 'en', 'letter').find(q => q.id === 'half')!;
+    expect(fretboardRound({ question: figure }).describe(undefined, (key, vars) => t(key, 'en', vars), 'en').asked).toBe('A hollow notehead with a stem');
 
-    const whole = createQuestionPool('cordas-afinacao', 'en', 'letter').find(q => q.answer.kind === 'board' && q.answer.accepts.length === 13)!;
-    renderNeckRounds([{ family: 'fretboard', gameId: 'cordas-afinacao', question: whole }]);
+    const whole = createModuleOnePool('cordas-afinacao', 'en', 'letter').find(q => q.answer.kind === 'board' && q.answer.accepts.length === 13)!;
+    renderNeckRounds([{ gameId: 'cordas-afinacao', question: whole }]);
     const string = (whole.answer as { accepts: FretPosition[] }).accepts[0].string;
     fireEvent.click(screen.getByRole('button', { name: cellName({ string: (string + 1) % 6, fret: 0 }) }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -315,22 +318,19 @@ describe('results', () => {
   });
 
   it('says which marked positions a missed question was about, on a neck to read or to tap', () => {
-    const asked = (item: QuizItem) => {
-      if (item.family !== 'fretboard') throw new Error('expected a neck question');
-      return fretboardRound(item).describe(undefined, (key, vars) => t(key, 'en', vars), 'en').asked;
-    };
+    const asked = (item: QuizItem) => fretboardRound(item).describe(undefined, (key, vars) => t(key, 'en', vars), 'en').asked;
     const arpeggio = createSeventhPool('arpejos-tetrades', 'en', 'letter').find(q => q.id.startsWith('degree-'))!;
-    expect(asked({ family: 'fretboard', gameId: 'arpejos-tetrades', question: arpeggio })!.split(' · ')).toHaveLength(5);
+    expect(asked({ gameId: 'arpejos-tetrades', question: arpeggio })!.split(' · ')).toHaveLength(5);
     const tap = createSeventhPool('arpejos-tetrades', 'en', 'letter')
       .find(q => q.answer.kind === 'board' && !q.answer.visual && q.answer.board.markers?.length === 1)!;
-    expect(asked({ family: 'fretboard', gameId: 'arpejos-tetrades', question: tap })).toMatch(/^String \d, (open|fret \d+) \(R\)$/);
+    expect(asked({ gameId: 'arpejos-tetrades', question: tap })).toMatch(/^String \d, (open|fret \d+) \(R\)$/);
     const [find] = neckRounds();
     expect(asked(find)).toBeUndefined();
   });
 
   it('opens a replay of the missed questions at the top of the page', () => {
-    const { play } = playKeyboardNotes(4);
-    render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
+    const { play } = playNoteNames(4);
+    render(<SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>);
     play();
     const scrollTo = vi.mocked(window.scrollTo);
     scrollTo.mockClear();
@@ -340,9 +340,9 @@ describe('results', () => {
   });
 
   it('says when the score or the answers could not be saved', () => {
-    const { play } = playKeyboardNotes();
+    const { play } = playNoteNames();
     const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
-    render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
+    render(<SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>);
     play();
     expect(screen.getByRole('alert').textContent).toContain('Not everything could be saved');
     full.mockRestore();
@@ -351,16 +351,16 @@ describe('results', () => {
   });
 
   it('opens the topic’s lesson, or the next topic, from the app', async () => {
-    const { play } = playKeyboardNotes();
+    const { play } = playNoteNames();
     render(<App />);
-    fireEvent.click(within(screen.getByRole('article', { name: 'Keyboard Notes' })).getByRole('button', { name: 'Practice' }));
+    fireEvent.click(within(screen.getByRole('article', { name: 'Note Names' })).getByRole('button', { name: 'Practice' }));
     expect(await screen.findByText('Round 1 of 10', {}, { timeout: 5000 })).toBeDefined();
     play();
     // Nothing else is played yet, so the next topic starts with its lesson.
-    expect(screen.getByRole('button', { name: 'Up next: Staff I — Lines & Spaces' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Up next: From Sound to Paper' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Lesson' }));
     expect(await screen.findByRole('navigation', { name: 'Steps' }, { timeout: 5000 })).toBeDefined();
     expect(screen.getByText(/^Step 1 of/)).toBeDefined();
-    expect(screen.getByRole('heading', { level: 1, name: 'Keyboard Notes' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Note Names' })).toBeDefined();
   });
 });

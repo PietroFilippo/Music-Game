@@ -4,7 +4,8 @@ import { lineProblems, lineSound, playbackSchedule, spokenCounts, type RhythmLin
 import type { FretboardQuestion, QuestionVisual } from '../fretboard/model';
 import { readingLine } from './counting';
 import { DOT_COUNT_LINES, DOT_HEAR_ITEMS, PICK_LINES, START_LINES } from './dots-ties';
-import { countingSubject, onePitchLine } from './eighths';
+import { onePitchLine } from './counting';
+import { countingSubject } from './eighths';
 import { createQuestionDeck, createQuestionGroups, createQuestionPool } from './questions';
 
 // Every answer is recomputed here from the rhythm text alone, without the
