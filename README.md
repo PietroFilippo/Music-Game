@@ -22,14 +22,14 @@ The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000
   - The header shows a round strip, correct and wrong counts, a countdown ring when timed, and a sound toggle.
   - In two panes the neck, staff or text is on the left (the neck up to 1160 px wide) and the question, answers and feedback are in a column on the right. After an answer the solution is drawn on the same neck and Continue stays at the bottom of the column; when the feedback is longer than the window, the page scrolls it into view above Continue. In one column the feedback follows the question, with Continue pinned to the bottom of the screen.
   - Fretboard topics add a Listen button that plays the answer: one note, both notes of an interval, a scale, a strummed chord or an arpeggio. A measure plays in its rhythm, each note held for its value and rests silent; Module 5's rhythm topics count in one measure of clicks and click every count, louder on the main beats, at the meter's tempo: 80 quarter notes a minute, 60 dotted quarters in 6/8 and 60 half notes in ¢. A new Listen, a new round or leaving the screen stops the sound. Listening questions (Counting Eighths, Dots and Ties) put Listen in the question, to hear before answering, and draw their four choices as one-measure rhythms, named for screen readers by the rhythm in words; Time Signatures draws its four barrings of a line the same way, every value at the same place in each.
-  - Keys 1–9 pick the matching answer; with a mouse, the answers show their number keys. On the neck, the arrow keys move and Enter selects. Enter or Space continues after an answer, and in automatic mode skips the wait.
+  - Keys 1–9 pick the matching answer; with a mouse, the answers show their number keys. On the neck, the arrow keys move and Enter selects. Enter or Space continues after an answer, and in automatic mode skips the wait. Each new question takes the keyboard focus, so a screen reader reads it.
   - Opening Settings mid-quiz pauses the timer and any automatic advance.
-  - Results compare the score with the previous best and last play, list each missed round with the right answer, and offer Play again, Lesson and Back to course. After misses, Review these N replays the missed questions once each, without changing scores. After a perfect score, the next recommended topic is offered.
-- **Lessons:** in two panes, the step list, explanation and Previous/Next are on the left and the diagram, fretboard and Listen buttons in a panel on the right; in one column, a step strip and a sticky Previous/Next bar. The ← and → keys change steps (inside the fretboard explorer they move its cursor).
+  - Results compare the score with the previous best and last play, list each missed round with what it asked about and the right answer, and offer Play again, Lesson and Back to course. They also say when something could not be saved. After misses, Review these N replays the missed questions once each, without changing scores. After a perfect score, the next recommended topic is offered.
+- **Lessons:** in two panes, the step list, explanation and Previous/Next are on the left and the diagram, fretboard and Listen buttons in a panel on the right; in windows up to 800 px high the step list is a row of numbers, so the text has room. In one column, there is a step strip and a sticky Previous/Next bar. The ← and → keys change steps (inside the fretboard explorer they move its cursor).
 - **Notation** is drawn in the app's colors, without a white card: staff lines in a quiet grey, notes in the text color, a highlighted note in the theme's accent color with a ring and a bold label. Tabs draw their six lines like the fretboard's strings, named E B G D A E from string 1 at the top (or in solfège), with the played string lit. Staves grow with the room they have, about twice as large in the lesson panel.
-- **Back and reload:** the browser's Back button (the back gesture on phones) closes an open dialog, or returns to Home from any screen; reloading keeps the screen, starting its quiz or lesson again. If a screen fails, a message offers Home or a reload instead of a blank page, and saved progress is untouched.
+- **Back and reload:** the browser's Back button (the back gesture on phones) closes an open dialog, or returns to Home from any screen, where it was scrolled to; reloading keeps the screen, starting its quiz or lesson again. If a screen fails, a message offers Home or a reload instead of a blank page, and saved progress is untouched.
 - **Stats** shows totals (plays, average, topics played, due for review) and one table per module; scores under 60% are marked "low".
-- **Phones:** a selectable fretboard splits into frets 0–6 and 7–12, so each fret is a large touch target.
+- **Phones:** a selectable fretboard splits into frets 0–6 and 7–12, so each fret is a large touch target, and a staff to read stays in view above both halves. Wherever a neck is drawn narrower than 500 px (phones, lesson cards side by side), it shows only the frets around its notes, numbered, so the labels stay readable.
 
 ## Module 1
 
@@ -147,7 +147,7 @@ All settings live in one sheet, opened from the gear icon on the home screen or 
 
 - English (the default) or Portuguese; letter names, solfege, or both. The lessons of Modules 1 and 2 are written with letters in English and solfège in Portuguese, and switch to the other names when only those are chosen.
 - Fixed note-name mapping: C = Dó/Do and B = Si (PT) / Ti (EN). Alphabetical Notation uses the question's requested format so the answer is not revealed by the notation preference.
-- Automatic advance with a configurable 0.5–2 second delay, or manual Continue.
+- Automatic advance after a right answer, with a configurable 0.5–2 second delay, or manual Continue. A miss or a timeout always waits for Continue, so its explanation can be read.
 - Untimed practice, or 15-second Easy, 8-second Medium, and 4-second Hard rounds. Difficulty changes the time limit, not the question bank. A timeout counts as incorrect and the next round receives a fresh timer. Rounds count down to a deadline, so a busy or throttled page cannot stretch them.
 - Changing the language or notation mid-quiz keeps the rounds and redraws the questions in the new format.
 - Sound effects for correct and wrong answers, timeouts and finished quizzes, on by default. They are plucked-string sounds synthesized in the browser, so the app ships no audio files. Browsers usually play sound only after the page has been clicked or tapped.
@@ -159,7 +159,7 @@ Progress lives in `localStorage` under `musicgame.scores`, with settings under `
 
 Expanded module sections are stored separately under `musicgame.modules`. Score resets preserve this preference.
 
-If browser storage is blocked or full, the app still works, but settings, scores and module sections are not saved between visits.
+If browser storage is blocked or full, the app still works, but settings, scores and module sections are not saved between visits; the results screen says so.
 
 ## Development
 
@@ -198,10 +198,10 @@ Tests use Vitest and React Testing Library. They cover:
 - Chord theory and shapes: formulas, spelling, symbols, voicings and arpeggio shapes.
 - Review: Leitner scheduling, unscored sessions, Review these N and rebuilding questions from their IDs.
 - Audio: the synthesized reference tones are tuned within 1 cent; the microphone is released if audio setup fails.
-- Fretboard: pointer and keyboard selection, and the written-pitch guitar mapping.
+- Fretboard: pointer and keyboard selection, the frets shown where there is little room, its description for screen readers, and the written-pitch guitar mapping.
 - Storage: score and history compatibility, malformed records, invalid settings and blocked storage.
 - Navigation: Back, reload and dialogs in the browser history, and the error screen.
-- The menu's module sections, Stats resets and dialog focus handling.
+- The menu's module sections, Stats resets, and where the focus goes in dialogs, between screens and between rounds.
 - Notation: VexFlow draws to SVG in jsdom, which checks values, bar lines, widths and labels.
 - Texts: both languages have the same strings, and lesson copy follows the chosen note names.
 
@@ -236,7 +236,8 @@ src/
   lessons/               Module 1–5 lessons
   review/                Review weak spots: topic registry, deck builder and session screen
   hooks/                 Quiz rounds, progress, timers, microphone pitch, translations, and the
-                         current screen in the browser history (useRoute.ts)
+                         current screen in the browser history (useRoute.ts), with its scroll
+                         position and focus (screen.ts)
   i18n/                  Shared UI strings
   music/                 Notes, rhythm, guitar positions, intervals, scales, chords,
                          chord shapes and harmonized scales
@@ -244,7 +245,7 @@ src/
                          playback schedules
   store/                 Browser-local scores and safe storage access
   styles.css, styles/    Design tokens (styles/base.css) and one stylesheet per screen
-  test/                  Test environment setup
+  test/                  Test environment setup and helpers
 ```
 
 To add a topic, register its ID in `src/types.ts`, its title in both i18n dictionaries, its game and lesson in their registries, and its question pool in `src/review/registry.ts` (one line), so its questions can be reviewed and redrawn when the language changes. Assign it to exactly one module in `src/curriculum.ts`; the menu uses that membership, while Stats lists all registered game IDs. Fretboard topics only need a question bank: `FretboardQuiz` shows any `FretboardQuestion` deck. Quizzes run on `DeckQuiz` and `useQuizRound`, which handle answers, timeouts, pausing, advancing, score recording and Review these N. Keep question generation independent from presentation, give every question a stable, language-independent ID, and add gameplay tests for new behavior.

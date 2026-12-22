@@ -1,6 +1,6 @@
 # Guitar curriculum roadmap
 
-Updated 2026-12-08. Guitar and electric guitar are the primary instruments for this project.
+Updated 2026-12-21. Guitar and electric guitar are the primary instruments for this project.
 
 ## Original plan and present scope
 
@@ -62,13 +62,27 @@ All five sections can be expanded or collapsed independently, and the browser re
    - **Tétrades.pdf** has four rows of seven qualities (7M, m7, m7(♭5), 7, 7M(♯5), m7M, °), all with the root in the bass: 1–7–3–5 on strings 6–4–3–2, 1–5–7–3 on 4–3–2–1, 1–3–5–7 on 5–4–3–2 and 1–5–7–3 on 5–4–3–2. In the 1–3–5–7 row the m7 and 7 shapes are redrawn by hand as R–♭3–♭7–R and R–3–♭7–R, without the fifth, and the handout marks barres on three shapes.
    - **Module 4 now follows the handout.** It matched three of those layouts but built 1–3–5–7 on strings 4–3–2–1 instead of 5–4–3–2, and added 1–7–3–5 on strings 5–3–2–1, which the handout does not have. Its layouts are now read from the handout data. The quiz leaves out the two hand-drawn shapes and the 1–3–5–7 °7, whose six-fret stretch is over the quiz's limit. The 108 dropped shapes retired 540 of the voicing topic's 1,510 question IDs; the questions on the 194 shapes it kept keep their IDs (`legacy-degree-ids.json` guards this), and the other Module 4 topics take their shapes from the unchanged 6–4–3–2 row.
 3. **Answers to dropped questions are left out of review counts.** Review sessions already skipped question IDs a topic no longer builds, but Home kept counting them as due. Answer history stays one store that only answers, imports and Reset change; nothing moves or deletes records. Once the question banks have loaded, a moment after start, the app knows which questions this build asks (`src/review/eligibility.ts`), and Home, Stats and due dates count only answers to those; until then Home holds back review counts. The test is about questions, not records, so it holds for answers an import or another tab writes later, and nothing about it is saved. If the banks fail to load three times, counts are shown unfiltered for that page. Three review rounds shaped this: two earlier designs, which moved records between stores or saved a list of hidden IDs, could lose records or show stale counts when tabs of different builds interleaved. It relies on every topic building the same complete set of question IDs each time, in every language and notation, which `registry.test.ts` checks.
-4. **Known gaps in stored progress, older than this work:** two tabs saving at the same moment can overwrite each other's latest answer or score (localStorage has no transactions; the Web Locks API could serialize writes); a full storage drops a new answer without telling the player; importing scores can merge two plays that share a date and percentage; and importing answer history keeps, for each question, the record whose last answer is later, so a backup made on a device whose clock ran fast, or a second device used later, replaces the other record even when it has fewer answers. Combining two histories that diverged would need the player to choose, which the import does not offer yet.
+4. **Known gaps in stored progress, older than this work:** two tabs saving at the same moment can overwrite each other's latest answer or score (localStorage has no transactions; the Web Locks API could serialize writes); a full storage drops a new answer (since 2026-12-21 the results screen says so); importing scores can merge two plays that share a date and percentage; and importing answer history keeps, for each question, the record whose last answer is later, so a backup made on a device whose clock ran fast, or a second device used later, replaces the other record even when it has fewer answers. Combining two histories that diverged would need the player to choose, which the import does not offer yet.
 
 ### 2026-12-07: themes
 
 1. **Appearance and themes** in Settings: System, Light or Dark, and five built-in themes (Mint, Ocean, Ember, Iris, Graphite), each with a light and a dark version, plus a Custom theme derived from two picked colors. Mint's dark version is the stock palette unchanged.
 2. **Every color is a token.** The palette is derived from a canvas and an accent color (`src/theme/`); tests hold every built-in theme and fifty random custom pairs to the contrast targets, and keep the accent, the root marker and wrong apart. The design is in [REDESIGN.md, section 11](design/REDESIGN.md#11-themes).
 3. **Next step:** check the light themes on real phones in daylight, and the desktop window's background in a Windows build.
+
+### 2026-12-21: audit of the whole project
+
+No new topics; every part of the app was read, run or measured, and what was wrong was fixed.
+
+1. **Teaching content.** No question marked a wrong answer as right. Twenty corrections: prompts that accepted one octave while asking for any, a 4th above F written as A♯, choices that gave the answer away, phrases that did not play as described, terms used before they were explained, and wording in both languages.
+2. **Review.** A question moves up a box only when it was due, so one evening of playing a topic many times no longer schedules it two weeks away.
+3. **Quizzes.** A miss or a timeout always waits for Continue; the automatic delay was too short to read an explanation. Enter on the neck no longer skips the feedback. Results say what each missed question was about, and when something could not be saved.
+4. **Navigation.** Back and reload stay in the app, screens open at the top, Home returns to where it was, a failed screen shows a message, and focus goes to the new screen, question or result.
+5. **Small windows.** Necks narrower than 500 px show the frets around their notes instead of labels 6 px high, short windows show the lesson's steps as a row of numbers, and on phones the staff stays in view over the split neck.
+6. **Desktop and tuner.** Continue in the tray works again after the window is released, and CI now tests the shell. The tuner releases the microphone when hidden.
+7. **Tests that failed at random** were question banks taking longer than Vitest's 5 seconds on a busy machine; the limit is now 30.
+
+Left as they are: after changing the language mid-quiz, the results keep the misses answered before it in the old language; and the gaps in stored progress listed under Reference above.
 
 ## Module 2: fretboard and intervals
 
