@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TWO_PANE } from './hooks/useMediaQuery';
 import { Menu, recommendTopic } from './Menu';
@@ -117,6 +117,20 @@ describe('the band on top', () => {
     fireEvent.click(within(welcome).getByRole('button', { name: quiz }));
     expect(onPlay).toHaveBeenCalledWith('pauta-i');
     expect(await within(welcome).findByRole('img', { name: picture })).toBeDefined();
+  });
+
+  it('does without the picture when it cannot load', async () => {
+    vi.resetModules();
+    vi.doMock('./components/WelcomePicture', () => { throw new Error('offline'); });
+    const fresh = { ...await import('./Menu'), ...await import('./SettingsContext') };
+    const { container } = render(<fresh.SettingsProvider>
+      <fresh.Menu onPlay={() => {}} onLearn={() => {}} onReview={() => {}} onNavigate={() => {}} />
+    </fresh.SettingsProvider>);
+    expect(container.querySelector('.home-picture')).not.toBeNull();
+    await waitFor(() => expect(container.querySelector('.home-picture')).toBeNull());
+    expect(band('Learn to read music on the guitar')).toBeDefined();
+    vi.doUnmock('./components/WelcomePicture');
+    vi.resetModules();
   });
 
   it('puts the lesson first for a topic not played yet', () => {

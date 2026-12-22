@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Icon, type IconName } from './components/Icon';
 import { SettingsSheet } from './components/SettingsSheet';
 import { COURSE_MODULES, nextUnplayed } from './curriculum';
@@ -11,8 +11,9 @@ import { getScore } from './store/scores';
 import { readStored, writeStored } from './store/storage';
 import type { GameId, ScoreRecord } from './types';
 
-// The notation it draws with is large, and Home is there before it.
-const WelcomePicture = lazy(() => import('./components/WelcomePicture').then(m => ({ default: m.WelcomePicture })));
+// The notation it draws with is large, so Home shows before it, and does without it if it cannot load.
+const WelcomePicture = lazy<ComponentType>(() =>
+  import('./components/WelcomePicture').then(m => ({ default: m.WelcomePicture }), () => ({ default: () => null })));
 
 const EXPANSION_KEY = 'musicgame.modules';
 const GOOD_ENOUGH = 80;
