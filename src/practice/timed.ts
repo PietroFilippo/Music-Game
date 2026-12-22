@@ -1,6 +1,6 @@
-import { keepSession, type PracticeSession } from '../store/practice';
+import { allPractice, keepSession, noteSession, practiceRecord, type PracticeSession } from '../store/practice';
 import { readStored, removeStored, writeStored } from '../store/storage';
-import { isPracticeId } from './ids';
+import { isPracticeId, type PracticeId } from './ids';
 import { BLOCK_KINDS, LENGTHS, type Block, type SessionLength } from './plan';
 
 // The timed session under way. It is saved as it goes, so leaving the screen
@@ -40,6 +40,8 @@ function parseBlock(value: unknown): Block[] {
 
 // The session as it is, when it could not be saved: kept for as long as the app is open.
 let unsaved: Timed | null = null;
+// It gives way to what another tab writes, before any screen here reads that.
+window.addEventListener('storage', event => { if (event.key === null || event.key === TIMED_KEY) unsaved = null; });
 
 export function loadTimed(): Timed | null {
   if (unsaved) return unsaved;
@@ -76,8 +78,6 @@ export function pauseTimed(): void {
   const timed = loadTimed();
   if (timed?.owner) saveTimed({ ...timed, owner: '' });
 }
-/** Another tab has written here: what this one could not save gives way to it. */
-export const heedStorage = (): void => { unsaved = null; };
 
 export const total = ({ spent }: Timed): number => spent.reduce((sum, ms) => sum + ms, 0);
 /** Milliseconds left in the block under way. */
@@ -88,15 +88,30 @@ export const minutesLeft = (timed: Timed): number =>
 /** What to keep of a session, or null when it was too short. It is dated when it was last practiced, however late it is ended. */
 export function entryOf(timed: Timed): PracticeSession | null {
   if (total(timed) < SHORTEST) return null;
+  const tried = (id: PracticeId) => !!practiceRecord(id)?.runs.some(run => run.within === timed.from);
   return {
     at: timed.last, from: timed.from, seconds: Math.round(total(timed) / 1000), minutes: timed.length,
-    exercises: timed.blocks.flatMap(({ id }, i) => (id && timed.spent[i] >= SHORTEST ? [id] : [])), note: '',
+    exercises: timed.blocks.flatMap(({ id }, i) => (id && (timed.spent[i] >= SHORTEST || tried(id)) ? [id] : [])), note: '',
   };
 }
-/** Ends a session. It stays under way when it could not be kept: false then, to try again. */
+/**
+ * Keeps an ended session, and forgets it as one under way. It stays under way
+ * when it could not be kept: false then, to try again. By that time another
+ * tab may have gone further with it: what that one has is left alone.
+ */
+export function keepEnded(entry: PracticeSession): boolean {
+  const under = loadTimed();
+  if (under?.from === entry.from && under.last > entry.at) return true;
+  const there = allPractice().sessions.find(session => session.from === entry.from);
+  const further = !!there && there.at >= entry.at;
+  const kept = !further ? keepSession(entry) : !entry.note || !!there.note || noteSession(entry.from, entry.note);
+  if (kept) clearTimed(entry.from);
+  return kept;
+}
+/** Ends a session without its closing screen. */
 export function closeTimed(timed: Timed): boolean {
   const entry = entryOf(timed);
-  if (entry && !keepSession(entry)) return false;
+  if (entry) return keepEnded(entry);
   clearTimed(timed.from);
   return true;
 }

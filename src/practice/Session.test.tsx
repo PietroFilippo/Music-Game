@@ -1,16 +1,16 @@
-import { act, configure, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import type { LoopOptions } from '../audio/loop';
 import { setShellHidden } from '../hooks/usePageHidden';
-import { allPractice, keepSession, practicedSince } from '../store/practice';
+import { allPractice, keepSession, practicedSince, saveTempo } from '../store/practice';
 // App loads these on demand. Loaded here first, that takes little.
 import './ExercisePage';
 import { exerciseOf } from './library';
 import './Practice';
 import './SessionPage';
 import { loadSession } from './session';
-import { heedStorage, loadTimed, pauseTimed, TIMED_KEY } from './timed';
+import { loadTimed, pauseTimed, TIMED_KEY } from './timed';
 
 configure({ asyncUtilTimeout: 5000 });
 vi.mock('./PatternStaff', () => ({ PatternStaff: () => <div>Staff</div> }));
@@ -64,7 +64,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
-  heedStorage();
+  // What could not be saved is kept by the page: nothing of it is left for the next test.
+  window.dispatchEvent(new StorageEvent('storage', { key: null }));
 });
 
 describe('choosing a session', () => {
@@ -299,6 +300,61 @@ describe('a session under way', () => {
       expect(playEffect).not.toHaveBeenCalled();
       expect(allPractice().sessions).toEqual([]);
     });
+
+  it('leaves alone what another tab made of it while it could not be kept here', async () => {
+    await start();
+    wait(65);
+    const { setItem } = Storage.prototype;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === 'musicgame.practice') throw new Error('full');
+      setItem.call(this, key, value);
+    });
+    click('Pause');
+    click('End session');
+    expect(screen.getByText(/^Could not save/)).toBeDefined();
+    full.mockRestore();
+    // The other tab went on with it for a minute, ended it and wrote a note.
+    const further = { from: '2026-12-22T10:00:00.000Z', at: '2026-12-22T10:05:00.000Z', seconds: 125, minutes: 10, exercises: [], note: 'from there' };
+    act(() => { keepSession(further); });
+    otherTab(null);
+    click('Done');
+    await settle();
+    expect(allPractice().sessions).toEqual([further]);
+  });
+
+  it('lets a free play go on when it is ended, and goes on from the tempo reached in another tab', async () => {
+    await start();
+    const { blocks, owner } = loadTimed()!;
+    const { parts: [part] } = exerciseOf(blocks[0].id!);
+    wait(35);
+    otherTab(JSON.stringify({ ...loadTimed()!, owner: `not ${owner}` }));
+    act(() => { saveTempo(blocks[0].id!, part.id, part.tempo.start + 7); });
+    click('Resume');
+    expect(screen.getByRole('slider', { name: 'Tempo' }).getAttribute('value')).toBe(String(part.tempo.start + 7));
+    otherTab(JSON.stringify({ ...loadTimed()!, owner: '' }));
+    localStorage.setItem('musicgame.practiceSession', JSON.stringify({ before: 0, since: Date.now(), note: '' }));
+    click('End session');
+    expect(screen.getByRole('heading', { name: 'Session done' })).toBeDefined();
+    expect(loadSession().since).not.toBeNull();
+  });
+
+  it('lists an exercise that was tried, however short its block, and keeps the note however the screen is left', async () => {
+    await start();
+    const { blocks } = loadTimed()!;
+    click('Play along');
+    act(() => { loop!.options.onEnd!({ finished: true, laps: 3, seconds: 20, tempo: 60 }); });
+    wait(5);
+    click('Next block');
+    wait(40);
+    click('Pause');
+    click('End session');
+    const title = exerciseOf(blocks[0].id!).title.en;
+    expect(screen.getByText(title).parentElement!.textContent).toContain('1 try');
+    fireEvent.change(screen.getByLabelText('A note for next time'), { target: { value: 'slower' } });
+    // As when the tray's menu opens the tuner.
+    cleanup();
+    expect(allPractice().sessions).toMatchObject([{ exercises: [blocks[0].id, blocks[1].id], note: 'slower' }]);
+  });
 
   it('outlives a computer clock that is set back', async () => {
     await start();

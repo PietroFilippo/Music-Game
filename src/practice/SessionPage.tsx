@@ -7,14 +7,14 @@ import { useI18n } from '../hooks/useI18n';
 import { useShellHidden } from '../hooks/usePageHidden';
 import { closeOnBack } from '../hooks/useRoute';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { keepSession, MAX_NOTE, noteSession, practiceRecord, type PracticeSession } from '../store/practice';
+import { MAX_NOTE, noteSession, practiceRecord, type PracticeSession } from '../store/practice';
 import { ExerciseBody, useProse } from './ExercisePage';
 import type { PracticeId } from './ids';
 import { InSessionContext } from './in-session';
 import { exerciseOf } from './library';
 import { Metronome } from './Metronome';
 import { clock, pauseFreePlay } from './session';
-import { clearTimed, entryOf, heedStorage, leftInBlock, loadTimed, saveTimed, TIMED_KEY, type Timed } from './timed';
+import { clearTimed, entryOf, keepEnded, leftInBlock, loadTimed, saveTimed, TIMED_KEY, type Timed } from './timed';
 
 const TICK = 250;
 /** With this much time between two ticks the computer was asleep: a hidden page may tick only once a minute. */
@@ -75,6 +75,8 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
   const me = useRef<string | null>(null);
   // Counts what came from another tab, for the clock to start over from it.
   const [news, setNews] = useState(0);
+  // Counts the times it came back from another tab: the exercise reads again what was practiced there.
+  const [returns, setReturns] = useState(0);
   const hidden = useShellHidden();
   useWakeLock(!paused);
 
@@ -109,22 +111,23 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
     setFailed(!saveTimed(timed.current));
     return true;
   };
-  /** Takes the session as it is by now, whoever wrote it last. False when it is over. */
-  const take = (): boolean => {
+  /** Takes the session as it is by now, whoever wrote it last, to go on with it or to end it. False when it is over. */
+  const take = (toGoOn: boolean): boolean => {
     const stored = loadTimed();
     if (stored?.from !== first.from) {
       follow(stored);
       return false;
     }
+    if (me.current && stored.owner !== me.current) setReturns(n => n + 1);
     me.current = `${Date.now()} ${Math.random()}`;
     timed.current = { ...stored, owner: me.current };
     setIndex(stored.index);
     setFailed(!saveTimed(timed.current));
     // One clock at a time.
-    pauseFreePlay();
+    if (toGoOn) pauseFreePlay();
     return true;
   };
-  useEffect(() => { if (going) take(); }, []);
+  useEffect(() => { if (going) take(true); }, []);
   const exit = () => {
     save();
     onExit();
@@ -135,7 +138,7 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
     onEnd(timed.current);
   };
   /** The button of a paused session, which another tab may have written last. */
-  const end = () => { if (mine() ? save() : take()) finish(); };
+  const end = () => { if (mine() ? save() : take(false)) finish(); };
   /** On to the next block, by itself with the time that has already gone by in it. */
   const goOn = (by?: number) => {
     // Another tab has just taken it: that one goes on.
@@ -152,7 +155,7 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
   latest.current = goOn;
   const pause = (to: boolean) => {
     if (to) save();
-    else if (!take()) return;
+    else if (!take(true)) return;
     setPaused(to);
   };
   // The window has gone to the tray: nobody is practicing with it.
@@ -162,9 +165,7 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
   calls.current = { follow, save };
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (over.current || (event.key !== null && event.key !== TIMED_KEY)) return;
-      heedStorage();
-      calls.current.follow(loadTimed());
+      if (!over.current && (event.key === null || event.key === TIMED_KEY)) calls.current.follow(loadTimed());
     };
     // A page can be closed without warning.
     const keep = () => calls.current.save();
@@ -221,7 +222,7 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
       </section>
       <main className={`page-main practice-main${paused ? ' practice-waits' : ''}`} aria-labelledby="timed-title" {...(paused ? { inert: '' } : {})}>
         <InSessionContext.Provider value={session}>
-          {exercise ? <ExerciseBody key={index} exercise={exercise} after={after} />
+          {exercise ? <ExerciseBody key={`${index} ${returns}`} exercise={exercise} after={after} />
             : <Music focus={blocks.find(b => b.kind === 'focus')?.id} rest={length === 30} />}
         </InSessionContext.Provider>
       </main>
@@ -333,11 +334,8 @@ function Done({ session, leave, onExit }: { session: PracticeSession; leave: Mut
   const keep = (): boolean => {
     const text = draft.current;
     if (text === kept.current) return true;
-    const done = kept.current === null ? keepSession({ ...session, note: text }) : noteSession(session.from, text);
-    if (done) {
-      if (kept.current === null) clearTimed(session.from);
-      kept.current = text;
-    }
+    const done = kept.current === null ? keepEnded({ ...session, note: text }) : noteSession(session.from, text);
+    if (done) kept.current = text;
     setFailed(!done);
     return done;
   };
@@ -347,7 +345,10 @@ function Done({ session, leave, onExit }: { session: PracticeSession; leave: Mut
   useEffect(() => {
     keep();
     window.addEventListener('pagehide', keep);
-    return () => window.removeEventListener('pagehide', keep);
+    return () => {
+      window.removeEventListener('pagehide', keep);
+      keep();
+    };
   }, []);
   // The note is kept as it is written, a moment after the last key.
   useEffect(() => {

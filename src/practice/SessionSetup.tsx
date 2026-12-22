@@ -9,7 +9,7 @@ import { Past } from './Past';
 import { PLAYED_WITH } from './pick';
 import { canSwap, LENGTHS, planSession, swapBlock, type Block } from './plan';
 import { loadPrefs, savePrefs, type SessionPrefs } from './prefs';
-import { clearTimed, closeTimed, heedStorage, loadTimed, minutesLeft, saveTimed, startTimed, TIMED_KEY } from './timed';
+import { clearTimed, closeTimed, loadTimed, minutesLeft, saveTimed, startTimed, TIMED_KEY } from './timed';
 
 const plan = (choices: SessionPrefs) => planSession(choices.length, choices, { last: lastPracticed });
 
@@ -46,7 +46,6 @@ export function SessionSetup({ onStart }: { onStart: () => void }) {
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== null && event.key !== TIMED_KEY) return;
-      heedStorage();
       setPaused(loadTimed());
       setFailed(false);
     };
