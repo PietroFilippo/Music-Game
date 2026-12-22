@@ -17,7 +17,7 @@ export interface PracticeRun {
   at: string;
   part: string;
   tempo: number;
-  /** What the player said; null when it was stopped before the end. */
+  /** What the player said; null when they did not. */
   clean: boolean | null;
   seconds: number;
   /** Chord changes in a counted exercise. */
@@ -99,18 +99,24 @@ function update(id: PracticeId, change: (record: ExerciseRecord) => ExerciseReco
 export const saveTempo = (id: PracticeId, part: string, tempo: number): boolean =>
   update(id, record => ({ ...record, parts: { ...record.parts, [part]: { ...record.parts[part], tempo } } }));
 
-/** Adds a try, with what it leaves for the next one: the tempo to go on from, and a result that may be the best so far. */
-export function recordRun(id: PracticeId, run: PracticeRun, { tempo, result }: { tempo?: number; result?: number } = {}): boolean {
-  return update(id, ({ parts, runs }) => {
-    const part = parts[run.part] ?? {};
+/** Adds a try as it ends, before the player says how it went. */
+export const recordRun = (id: PracticeId, run: PracticeRun): boolean =>
+  update(id, record => ({ ...record, runs: [...record.runs, run].slice(-MAX_RUNS) }));
+
+/** Adds the player's answer to a try, with what it leaves for the next one: the tempo to go on from and, when it counts, a result. */
+export function settleRun(
+  id: PracticeId, at: string, answer: Partial<Pick<PracticeRun, 'clean' | 'count'>>, { tempo, result }: { tempo?: number; result?: number } = {},
+): boolean {
+  return update(id, record => {
+    const run = record.runs.find(r => r.at === at);
+    if (!run) return record;
+    const part = record.parts[run.part] ?? {};
     return {
       parts: {
-        ...parts,
-        [run.part]: {
-          ...part, ...(tempo !== undefined && { tempo }), ...(result !== undefined && { best: Math.max(result, part.best ?? 0) }),
-        },
+        ...record.parts,
+        [run.part]: { ...part, ...(tempo !== undefined && { tempo }), ...(result !== undefined && { best: Math.max(result, part.best ?? 0) }) },
       },
-      runs: [...runs, run].slice(-MAX_RUNS),
+      runs: record.runs.map(r => (r === run ? { ...r, ...answer } : r)),
     };
   });
 }

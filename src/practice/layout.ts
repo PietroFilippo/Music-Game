@@ -15,10 +15,12 @@ const HEAD_FIRST = 60;
 /** From a bar line to the bar's first note, and from the end of the last beat to a line's end. */
 const BAR_PAD = 18;
 const END_PAD = 6;
+/** More of it when a bar's first written note has a sharp or flat before it. */
+const SIGN_ROOM = 14;
 /** The least room a note takes, the least a beat takes, and the most a beat is stretched to. */
 const NOTE_ROOM = 24;
 const MIN_BEAT = 46;
-const MAX_BEAT = 132;
+const MAX_BEAT = 150;
 /** A line may be drawn down to this share of its natural size before it is split. */
 const MIN_SHRINK = 0.88;
 /** Without a container to measure. */
@@ -45,11 +47,19 @@ export interface PatternLayout {
 
 const beatsOf = (chunk: { from: number; to: number }) => (chunk.to - chunk.from) / TICKS_PER_QUARTER;
 
-export function layoutPattern(events: readonly PatternEvent[], bars: number, available = DEFAULT_WIDTH): PatternLayout {
+interface Options {
+  /** The width to fill, in drawing units. */
+  available?: number;
+  /** Leaves room for a sign before a bar's first note. */
+  signs?: boolean;
+}
+
+export function layoutPattern(events: readonly PatternEvent[], bars: number, { available = DEFAULT_WIDTH, signs = false }: Options = {}): PatternLayout {
+  const pad = BAR_PAD + (signs ? SIGN_ROOM : 0);
   const most = Math.max(1, ...Array.from({ length: bars }, (_, b) => notesPerBeat(events, b)).flat());
   const natural = Math.max(MIN_BEAT, most * NOTE_ROOM);
   const room = (beats: number, chunks: number, first: boolean) =>
-    NAMES_ROOM + (first ? HEAD_FIRST : HEAD) + chunks * BAR_PAD + beats * natural + END_PAD;
+    NAMES_ROOM + (first ? HEAD_FIRST : HEAD) + chunks * pad + beats * natural + END_PAD;
   const limit = available / MIN_SHRINK;
   // A bar stays whole where a line can hold it; otherwise it is split in halves, or into its beats.
   const split = [1, 2, BEATS].find(parts => room(BEATS / parts, 1, true) <= limit) ?? BEATS;
@@ -71,7 +81,7 @@ export function layoutPattern(events: readonly PatternEvent[], bars: number, ava
   const placed = lines.map((line, i) => {
     let x = NAMES_ROOM + (i === 0 ? HEAD_FIRST : HEAD);
     return line.map((piece): Chunk => {
-      const start = x + BAR_PAD;
+      const start = x + pad;
       const end = start + beatsOf(piece) * beatWidth;
       const chunk = { ...piece, x, start, end };
       x = end;
@@ -80,6 +90,21 @@ export function layoutPattern(events: readonly PatternEvent[], bars: number, ava
   });
   const width = Math.ceil(Math.max(...placed.map(line => line[line.length - 1].end)) + END_PAD);
   return { width, beatWidth, lines: placed };
+}
+
+/**
+ * How large a pattern is drawn in `pixels`, from `least` to `most`: as large as
+ * it goes without needing another line, and no larger once it takes three.
+ */
+export function fitScale(events: readonly PatternEvent[], bars: number, { pixels, least, most, signs }: {
+  pixels: number; least: number; most: number; signs?: boolean;
+}): number {
+  const linesAt = (scale: number) => layoutPattern(events, bars, { available: pixels / scale, signs }).lines.length;
+  const lines = linesAt(least);
+  if (lines > 2) return least;
+  let scale = least;
+  while (scale + 0.1 <= most + 0.001 && linesAt(scale + 0.1) === lines) scale += 0.1;
+  return scale;
 }
 
 /** The place of a tick on a line, or null when another line holds it. */

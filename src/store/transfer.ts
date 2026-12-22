@@ -1,10 +1,11 @@
 import type { Language } from '../types';
 import { allAttempts, mergeAttempts, parseAttempts, saveAllAttempts } from './attempts';
+import { allPractice, mergePractice, parsePractice, saveAllPractice } from './practice';
 import { allScores, mergeScores, parseScores, saveAllScores } from './scores';
 import { readStored, writeStored } from './storage';
 
 // Moving progress between the browser and the desktop app, which keep separate
-// storage. An export holds scores and answer history, not settings: those
+// storage. An export holds scores, answer history and practice, not settings: those
 // belong to each device. Importing merges and never replaces; Stats already
 // has Reset all for starting over.
 
@@ -18,10 +19,15 @@ export interface ProgressExport {
   language: Language;
   scores: unknown;
   attempts: unknown;
+  /** Missing in exports from before the practice section. */
+  practice?: unknown;
 }
 
 export function buildExport(language: Language, now = new Date()): ProgressExport {
-  return { app: 'musicgame', version: EXPORT_VERSION, exportedAt: now.toISOString(), language, scores: allScores(), attempts: allAttempts() };
+  return {
+    app: 'musicgame', version: EXPORT_VERSION, exportedAt: now.toISOString(), language,
+    scores: allScores(), attempts: allAttempts(), practice: allPractice(),
+  };
 }
 
 /** musicgame-progress-YYYY-MM-DD.json, in local time. */
@@ -41,7 +47,7 @@ export function lastExport(): Date | null {
 }
 
 export type ImportCheck =
-  | { ok: true; plays: number; topics: number; answers: number; apply: () => boolean }
+  | { ok: true; plays: number; topics: number; answers: number; practice: number; apply: () => boolean }
   | { ok: false; error: 'notExport' | 'newer' };
 
 /** Reads an export and reports what importing it would add, without saving anything yet. */
@@ -58,6 +64,7 @@ export function checkImport(text: string): ImportCheck {
   if (file.version > EXPORT_VERSION) return { ok: false, error: 'newer' };
   const incomingScores = parseScores(file.scores);
   const incomingAttempts = parseAttempts(file.attempts);
+  const incomingPractice = parsePractice(file.practice);
   const scores = mergeScores(allScores(), incomingScores);
   const attempts = mergeAttempts(allAttempts(), incomingAttempts);
   return {
@@ -65,6 +72,7 @@ export function checkImport(text: string): ImportCheck {
     plays: scores.newPlays,
     topics: scores.topics,
     answers: attempts.changed,
+    practice: mergePractice(allPractice(), incomingPractice).added,
     /** False if storage refused part of the import. */
     apply: () => {
       // Merged again with what is stored now, so answers given since the
@@ -73,8 +81,10 @@ export function checkImport(text: string): ImportCheck {
       const savedScores = saveAllScores(mergeScores(allScores(), incomingScores).merged);
       const answers = mergeAttempts(allAttempts(), incomingAttempts);
       const savedAttempts = answers.changed === 0 || saveAllAttempts(answers.merged);
+      const practice = mergePractice(allPractice(), incomingPractice);
+      const savedPractice = practice.added === 0 || saveAllPractice(practice.merged);
       window.dispatchEvent(new Event(PROGRESS_CHANGED));
-      return savedScores && savedAttempts;
+      return savedScores && savedAttempts && savedPractice;
     },
   };
 }

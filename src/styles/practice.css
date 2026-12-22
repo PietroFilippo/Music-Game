@@ -1,0 +1,227 @@
+/* The practice section: the list of exercises, an exercise's page with its
+   pattern, the metronome and free play (docs/design/PRACTICE.md). */
+.practice-main { gap: var(--s4); }
+.practice-views { width: 100%; max-width: 560px; align-self: center; }
+.practice-text, .practice-purpose, .practice-pattern-head p, .practice-past-note { -webkit-user-select: text; user-select: text; }
+
+/* Labels: technique, level, time, styles */
+.practice-labels { display: flex; flex-wrap: wrap; gap: 5px; }
+.practice-labels .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }
+.practice-labels .practice-technique { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.practice-level rect { fill: var(--line-strong); }
+.practice-level rect.on { fill: currentColor; }
+
+/* One picked at random */
+.practice-pick { display: flex; flex-direction: column; gap: var(--s3); }
+.practice-pick-text { display: flex; flex-direction: column; gap: 6px; }
+.card.practice-pick h2 { margin: 0; font-size: var(--t2); line-height: 1.25; }
+.practice-pick-text > p:not(.label) { line-height: 1.5; color: var(--fg-2); }
+.practice-pick-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.practice-pick-actions .btn { flex: 1 1 auto; }
+
+/* Filters */
+.practice-filter-bar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s2) var(--s3); }
+.practice-shown { margin-left: auto; align-self: center; }
+.practice-shown:empty { display: none; }
+.practice-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); align-items: end; }
+.practice-choice { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.practice-choice:first-child { grid-column: 1 / -1; }
+.practice-choice select {
+  width: 100%; min-height: var(--tap-sm); padding: 6px 10px; border: 1px solid var(--outline); border-radius: 10px;
+  background: var(--elevated); color: var(--fg); font: inherit; font-size: 15px; text-overflow: ellipsis;
+}
+.practice-choice.on select { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* The list: a card for each section, a row for each exercise */
+.practice-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.practice-section { padding-bottom: 6px; }
+.card.practice-section h2 { margin-bottom: 10px; font-size: var(--t1); font-weight: 700; }
+.practice-section ul { margin: 0; padding: 0; list-style: none; }
+.practice-section li { border-top: 1px solid var(--line); }
+.practice-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px var(--s2);
+  width: calc(100% + 16px); margin: 0 -8px; padding: 12px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--fg); text-align: left;
+}
+.practice-row:hover { background: var(--surface-hover); }
+.practice-row:focus-visible { outline-offset: -2px; }
+.practice-row > .ic { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); }
+.practice-row-title { font-size: var(--t0); font-weight: 600; line-height: 1.3; }
+.practice-row-about { display: flex; flex-direction: column; gap: 7px; }
+.practice-row-purpose { font-size: 14px; line-height: 1.45; color: var(--muted); }
+.practice-row-last { font-size: var(--t-1); color: var(--accent); }
+.practice-reset { align-self: center; color: var(--muted); }
+
+/* An exercise */
+.practice-intro { display: flex; flex-direction: column; gap: 10px; }
+.practice-purpose { font-size: var(--t1); line-height: 1.5; color: var(--fg-2); text-wrap: pretty; }
+.practice-before { font-size: 14px; color: var(--muted); }
+.practice-link { padding: 4px 0; border: 0; background: none; color: var(--accent); font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.practice-parts { display: flex; flex-wrap: wrap; gap: 8px; }
+.practice-parts .toggle-chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; }
+.practice-parts .toggle-chip .readout { opacity: 0.7; }
+
+.practice-pattern { display: flex; flex-direction: column; gap: var(--s4); --diagram-bg: var(--surface); }
+.practice-pattern-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
+.practice-pattern-head .toggle-chip { flex: none; }
+.card .practice-pattern-head h2 { margin: 0; font-size: var(--t2); line-height: 1.3; }
+.practice-pattern-head p { margin-top: 4px; max-width: 72ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.practice-loop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.practice-loop .toggle-chip { min-width: var(--tap-sm); padding: 6px 12px; }
+.practice-grips { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.practice-grips li { display: flex; flex-direction: column; align-items: center; max-width: 190px; }
+
+/* The pattern: tab, rhythm and marks in one drawing, the staff above it */
+/* Drawn as large as its lines allow, between the two scales (layout.ts). */
+.pattern { --pattern-scale: 1; --pattern-scale-max: 1.2; display: flex; flex-direction: column; align-items: center; gap: var(--s5); width: 100%; min-width: 0; }
+.pattern-line { position: relative; max-width: 100%; scroll-margin: calc(var(--topbar-h, 56px) + 4px) 0 196px; }
+.pattern-staff { width: 100%; }
+.pattern-staff > div { line-height: 0; }
+.pattern-staff svg, .pattern-tab { display: block; width: 100%; height: auto; }
+.pattern-tab { overflow: visible; font-family: var(--font); }
+.pattern-cursor {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; border-radius: 1px;
+  background: var(--accent); opacity: 0; pointer-events: none;
+}
+.pattern-cursor::before { content: ''; position: absolute; inset: 0 -9px; background: var(--accent); opacity: 0.16; border-radius: 6px; }
+.pattern-only { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+.pattern-string { stroke: var(--staff-line); }
+.pattern-barline { stroke: var(--staff-line); stroke-width: 1.2; }
+.pattern-repeat { fill: var(--staff-line); }
+.pattern-name { font-size: 11px; fill: var(--muted); }
+.pattern-clef { font-size: 14px; font-weight: 800; fill: var(--muted); }
+.pattern-meter { font-family: var(--font-readout); font-size: 22px; font-weight: 700; fill: var(--fg-2); }
+.pattern-chord { font-family: var(--font-readout); font-size: 16px; font-weight: 700; fill: var(--fg); }
+.pattern-count { font-family: var(--font-readout); font-size: 13px; fill: var(--muted); }
+.pattern-count.on { font-size: 14px; font-weight: 700; fill: var(--fg); }
+.pattern-group path { fill: none; stroke: var(--accent); stroke-width: 1.4; }
+.pattern-group text { font-family: var(--font-readout); font-size: 14px; font-weight: 700; fill: var(--accent); }
+.pattern-rhythm { color: var(--fg-2); stroke: currentColor; }
+.pattern-rhythm .solid { fill: currentColor; stroke: none; }
+.pattern-triplet { font-family: var(--font-readout); font-size: 12px; font-weight: 700; fill: currentColor; stroke: none; }
+.pattern-fret {
+  font-family: var(--font-readout); font-size: 15px; font-weight: 700; fill: var(--fg);
+  paint-order: stroke; stroke: var(--surface); stroke-width: 6px; stroke-linejoin: round;
+}
+.pattern-fret.quiet { font-weight: 500; fill: var(--muted); }
+.pattern-rest { color: var(--fg-2); fill: currentColor; }
+.pattern-rest circle { stroke: none; }
+.pattern-slur { fill: none; stroke: var(--fg-2); }
+.pattern-reach { font-size: 11px; font-style: italic; fill: var(--fg-2); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.pattern-stroke { color: var(--fg-2); }
+.pattern-stroke-letter { font-size: 13px; font-weight: 600; font-style: italic; fill: var(--fg-2); }
+.pattern-finger { font-family: var(--font-readout); font-size: 13px; fill: var(--muted); }
+.pattern-degree { font-family: var(--font-readout); font-size: 13px; font-weight: 600; fill: var(--fg-2); }
+.pattern-degree.root { fill: var(--root); }
+.pattern-dot { fill: var(--fg-2); }
+.pattern-mark text { font-size: 12px; font-style: italic; fill: var(--muted); }
+.pattern-mark path { fill: none; stroke: var(--muted); }
+
+/* The controls stay at the bottom of the window while the pattern scrolls. */
+.practice-transport {
+  position: sticky; bottom: 0; z-index: 4; display: flex; flex-direction: column; gap: 10px;
+  margin: 0 calc(-1 * var(--gutter)); padding: 12px var(--gutter) max(12px, env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--line-strong); box-shadow: 0 -10px 24px var(--shadow);
+}
+.practice-told:empty { display: none; }
+.practice-told p { line-height: 1.45; font-weight: 500; }
+.practice-buttons { display: flex; align-items: center; gap: 10px; }
+.practice-buttons .btn { flex: 1; }
+.practice-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); font-size: 14px; color: var(--fg-2); }
+.practice-line .toggle-chip { flex: none; }
+.practice-count-in { font-size: var(--t1); font-weight: 700; color: var(--accent); }
+.practice-clock { flex: 1; font-size: var(--t3); font-weight: 700; text-align: center; }
+.practice-ask { display: flex; flex-direction: column; gap: 10px; }
+.practice-question { font-size: var(--t1); font-weight: 700; outline: none; }
+.practice-ask .practice-skip { flex: none; }
+.practice-number {
+  flex: 1; min-width: 0; min-height: var(--tap); padding: 6px 14px; border: 1px solid var(--outline); border-radius: var(--r-ctl);
+  background: var(--bg-sunken); color: var(--fg); font-size: 20px; font-weight: 600;
+}
+
+.practice-tempo { display: flex; align-items: center; gap: 10px; }
+.practice-tempo .setting-slider { flex: 1; min-width: 0; }
+.practice-step {
+  flex: none; width: var(--tap-sm); height: var(--tap-sm); border: 1px solid var(--outline); border-radius: 10px;
+  background: var(--elevated); color: var(--fg); font-size: 20px; line-height: 1;
+}
+.practice-step:hover:not(:disabled) { background: var(--elevated-hover); }
+.practice-step:disabled { opacity: 0.4; }
+.practice-bpm { flex: none; min-width: 76px; text-align: right; font-size: var(--t-1); color: var(--muted); }
+.practice-bpm b { font-size: var(--t2); color: var(--fg); }
+
+.practice-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-items: start; line-height: 1.55; }
+.card .practice-text h2, .practice-text .card h2 { margin-bottom: 8px; font-size: var(--t1); }
+.practice-text p + h2 { margin-top: var(--s4); }
+.practice-text ol, .practice-text ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.practice-text .practice-marks { padding-left: 18px; font-size: 14px; color: var(--fg-2); }
+.practice-text dl { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.practice-text dt { font-weight: 600; }
+.practice-text dd { margin: 2px 0 0; color: var(--fg-2); }
+
+/* Metronome */
+.practice-metronome { display: flex; flex-direction: column; gap: var(--s4); width: 100%; max-width: 560px; align-self: center; }
+.practice-big { font-size: var(--t4); font-weight: 600; line-height: 1; text-align: center; }
+.practice-big small { margin-left: 8px; font-size: var(--t1); font-weight: 500; color: var(--muted); }
+.practice-beats { display: flex; justify-content: center; gap: 10px; }
+.practice-beats span {
+  flex: 0 1 44px; aspect-ratio: 1; display: grid; place-items: center; border: 2px solid var(--outline); border-radius: 50%;
+  color: var(--fg-2); font: 600 16px/1 var(--font-readout);
+}
+.practice-beats .first { border-color: var(--accent); }
+.practice-beats .quiet { border-style: dashed; color: var(--muted); }
+.practice-beats .now { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }
+.practice-metronome .practice-tempo .practice-bpm { display: none; }
+
+/* Free play */
+.practice-free { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.practice-session { display: flex; flex-direction: column; gap: var(--s4); }
+.practice-free-intro { font-size: 14px; line-height: 1.55; color: var(--muted); }
+.practice-note { display: flex; flex-direction: column; gap: 6px; }
+.practice-note textarea {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--outline); border-radius: var(--r-ctl); resize: vertical;
+  background: var(--bg-sunken); color: var(--fg); font: inherit; line-height: 1.5;
+}
+.practice-note textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.practice-past ul { margin: 0; padding: 0; list-style: none; }
+.practice-past li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); padding: 10px 0; border-top: 1px solid var(--line); }
+.practice-past li > div { min-width: 0; }
+.practice-past-note { margin-top: 2px; line-height: 1.5; color: var(--fg-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (min-width: 640px) {
+  .pattern { --pattern-scale: 1.1; }
+  .practice-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .practice-choice:first-child { grid-column: auto; }
+  .practice-ask { flex-direction: row; align-items: center; justify-content: space-between; }
+  .practice-ask .actions .btn, .practice-number { flex: none; }
+  .practice-number { width: 120px; }
+  .practice-pick-actions .btn { flex: none; }
+}
+@media (min-width: 1000px) {
+  .practice-main { max-width: 1480px; padding-bottom: var(--s5); }
+  .pattern { --pattern-scale: 1.2; --pattern-scale-max: 1.5; }
+  .pattern-line { scroll-margin-bottom: 104px; }
+  .practice-pick { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s5); padding: 18px 22px; }
+  .practice-pick-actions { flex: none; }
+  .practice-filters { flex: 1 1 auto; display: flex; flex-wrap: wrap; }
+  .practice-choice { width: 150px; }
+  .practice-choice:first-child { width: 230px; }
+  .practice-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .practice-text { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .practice-free { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .practice-pattern { padding: var(--s5); }
+  /* One row: what to press, the tempo, then what is going on. */
+  .practice-transport {
+    flex-flow: row wrap; align-items: center; gap: 10px var(--s5); margin: 0; bottom: 12px; padding: 12px 16px;
+    border: 1px solid var(--line-strong); border-radius: var(--r-card); box-shadow: 0 10px 32px var(--shadow);
+  }
+  .practice-told { flex: 1 0 100%; }
+  .practice-transport > .btn-block { width: auto; }
+  .practice-buttons .btn { flex: none; min-width: 150px; }
+  .practice-metronome .practice-buttons .btn, .practice-session .practice-buttons .btn { flex: 1; }
+  .practice-transport .practice-tempo { flex: 1 1 320px; order: 1; }
+  .practice-line { gap: var(--s4); order: 2; }
+  .practice-ask { flex: 1; }
+}
+@media (min-width: 1600px) {
+  .practice-sections { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

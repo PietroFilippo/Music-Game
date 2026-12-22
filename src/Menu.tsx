@@ -18,7 +18,7 @@ const WelcomePicture = lazy<ComponentType>(() =>
 const EXPANSION_KEY = 'musicgame.modules';
 const GOOD_ENOUGH = 80;
 
-export type Destination = 'reference' | 'stats' | 'tuner';
+export type Destination = 'practice' | 'reference' | 'stats' | 'tuner';
 
 interface Props {
   /** The screen shown before Home, or null on a fresh start. */
@@ -132,6 +132,7 @@ export function Menu({ from = null, onPlay, onLearn, onReview, onNavigate }: Pro
     <div className="page home">
       <header className="topbar" data-tauri-drag-region="deep">
         <h1 ref={title} className="wordmark" tabIndex={-1}>{t('menu.title')}</h1>
+        <TopbarButton icon="practice" text={t('menu.tab.practice')} label={t('practice.title')} onClick={() => onNavigate('practice')} />
         <TopbarButton icon="neck" text={t('reference.title')} label={t('menu.tab.reference')} onClick={() => onNavigate('reference')} />
         <TopbarButton icon="stats" text={t('menu.tab.stats')} onClick={() => onNavigate('stats')} />
         <TopbarButton icon="tuner" text={t('menu.tab.tuner')} onClick={() => onNavigate('tuner')} />

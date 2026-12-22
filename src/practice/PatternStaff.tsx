@@ -49,7 +49,7 @@ export function PatternStaff({ events, bars, line, width, beatWidth, room, first
     ctx.restore();
 
     const ink = { fillStyle: INK.glyph, strokeStyle: INK.glyph };
-    const signs = neededSigns(events, bars);
+    const signs = neededSigns(events, bars, line[0].from);
     const inLine = events.filter(e => placeOf(line, e.start, beatWidth) !== null);
     const notes = inLine.map(event => {
       const code = `${event.duration}${event.dot ? 'd' : ''}`;
@@ -100,8 +100,11 @@ export function PatternStaff({ events, bars, line, width, beatWidth, room, first
     }
     const svg = el.querySelector('svg');
     svg?.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    // As wide as its line, like the tab below it.
     svg?.removeAttribute('width');
     svg?.removeAttribute('height');
+    svg?.style.removeProperty('width');
+    svg?.style.removeProperty('height');
   }, [events, bars, line, width, beatWidth, height, top, first, palette]);
   return <div ref={ref} />;
 }

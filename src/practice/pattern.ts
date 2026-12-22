@@ -164,7 +164,7 @@ export function notesPerBeat(events: readonly PatternEvent[], barIndex: number):
 /** Which beats of a bar the click sounds on. */
 export const CLICK_MODES = ['every', 'two-four', 'one'] as const;
 export type ClickMode = typeof CLICK_MODES[number];
-const CLICKED: Record<ClickMode, readonly number[]> = { every: [0, 1, 2, 3], 'two-four': [1, 3], one: [0] };
+export const CLICKED: Record<ClickMode, readonly number[]> = { every: [0, 1, 2, 3], 'two-four': [1, 3], one: [0] };
 
 export interface SoundOptions {
   /** Notes go on ringing until their string is played again, as written "let ring". */

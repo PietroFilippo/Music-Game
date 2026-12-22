@@ -14,6 +14,8 @@ interface Props {
   /** Fret columns in the frame. Diagrams side by side pass the same number so their shapes compare. */
   columns: number;
   barre?: { fret: number; strings: [number, number] };
+  /** Strings not played, marked with an x at their end. */
+  muted?: number[];
   /** Caption under the first fret column, e.g. "5fr". */
   fretLabel: (fret: number) => string;
 }
@@ -33,7 +35,7 @@ const PAD_B = 24;
  * to right, the root hollow when the dots are unlabeled. Shapes that use open
  * strings get the nut and an open-string column.
  */
-export function ChordDiagram({ dots, frets, columns, barre, fretLabel }: Props) {
+export function ChordDiagram({ dots, frets, columns, barre, muted = [], fretLabel }: Props) {
   const open = frets.from === 0;
   const span = frets.to - frets.from + 1;
   const fretW = BOARD_W / columns;
@@ -63,6 +65,10 @@ export function ChordDiagram({ dots, frets, columns, barre, fretLabel }: Props) 
       {!open && (
         <text x={x(first)} y={height - 6} fontSize={10} textAnchor="middle" fill="var(--muted)">{fretLabel(first)}</text>
       )}
+      {muted.map(s => (
+        <text key={'x' + s} x={open ? x(0) : PAD_X} y={y(s) + 4} fontSize={12} fontWeight={700} textAnchor="middle" fill="var(--fg-2)"
+          stroke="var(--diagram-bg, var(--surface))" strokeWidth={4} paintOrder="stroke">×</text>
+      ))}
       {barre && (
         <rect x={x(barre.fret) - 3.5} y={y(barre.strings[1])} width={7} height={y(barre.strings[0]) - y(barre.strings[1])}
           rx={3.5} fill="var(--fg-2)" />

@@ -8,6 +8,12 @@ const ICONS = {
   tuner: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
   // A chord box: strings, two frets and a fingered note.
   neck: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M8.5 5v14M15.5 5v14M2 12h20" /><circle cx="12" cy="12" r="2.25" fill="currentColor" /></>,
+  // A metronome.
+  practice: <><path d="M8.5 3h7l4 18h-15z" /><path d="M5.8 15h12.4" /><path d="M12 15l5-9" /></>,
+  dice: <><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" strokeWidth={2.75} /></>,
+  filter: <path d="M4 6h16M7 12h10M10 18h4" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="1.5" />,
+  pause: <path d="M8 5v14M16 5v14" />,
   play: <polygon points="6 4 20 12 6 20 6 4" />,
   book: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></>,
   chevronDown: <path d="M6 9l6 6 6-6" />,

@@ -5,6 +5,7 @@ import { DesktopChrome } from './desktop/DesktopChrome';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { QuizNavContext, type QuizNav } from './components/QuizNav';
 import { askedTestLoaded, ATTEMPTS_KEY, setAskedTest } from './store/attempts';
+import { PRACTICE_KEY } from './store/practice';
 import { SCORES_KEY } from './store/scores';
 import { PROGRESS_CHANGED } from './store/transfer';
 import { Menu, recommendTopic } from './Menu';
@@ -12,11 +13,14 @@ import { GAMES } from './games';
 import { LESSONS } from './lessons';
 import { useI18n } from './hooks/useI18n';
 import { useRoute } from './hooks/useRoute';
+import type { PracticeId } from './practice/ids';
 import type { GameId } from './types';
 
 const Stats = lazy(() => import('./Stats').then(m => ({ default: m.Stats })));
 const Tuner = lazy(() => import('./Tuner').then(m => ({ default: m.Tuner })));
 const Reference = lazy(() => import('./reference/Reference').then(m => ({ default: m.Reference })));
+const Practice = lazy(() => import('./practice/Practice').then(m => ({ default: m.Practice })));
+const ExercisePage = lazy(() => import('./practice/ExercisePage').then(m => ({ default: m.ExercisePage })));
 const ReviewSession = lazy(() => import('./review/ReviewSession').then(m => ({ default: m.ReviewSession })));
 
 function Loading() {
@@ -72,7 +76,7 @@ export default function App() {
   // Another tab answered, imported or reset: read progress again.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === ATTEMPTS_KEY || event.key === SCORES_KEY) progressChanged();
+      if (event.key === null || event.key === ATTEMPTS_KEY || event.key === SCORES_KEY || event.key === PRACTICE_KEY) progressChanged();
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -99,10 +103,12 @@ export default function App() {
     },
   } : {};
   const reviewModule = route.startsWith('review:') ? route.slice('review:'.length) : null;
+  const exerciseIn = (r: string | null) => (r?.startsWith('practice:') ? r.slice('practice:'.length) as PracticeId : null);
+  const exercise = exerciseIn(route);
 
   return (
     <SettingsProvider>
-      <DesktopBridge onNavigate={openFromTray} screen={route} busy={!!Game || !!reviewModule} />
+      <DesktopBridge onNavigate={openFromTray} screen={route} busy={!!Game || !!reviewModule || !!exercise} />
       <ErrorBoundary screen={route} onHome={route === 'menu' ? undefined : back}>
         <Suspense fallback={<Loading />}>
           {route === 'menu' && (
@@ -117,6 +123,8 @@ export default function App() {
           {route === 'stats' && <Stats onBack={back} onStart={id => setRoute(`learn:${id}`)} />}
           {route === 'tuner' && <Tuner onBack={back} />}
           {route === 'reference' && <Reference onBack={back} />}
+          {route === 'practice' && <Practice from={exerciseIn(from)} onBack={back} onOpen={id => setRoute(`practice:${id}`)} />}
+          {exercise && <ExercisePage key={route} id={exercise} onExit={() => setRoute('practice')} onOpen={id => setRoute(`practice:${id}`)} />}
           {Game && <QuizNavContext.Provider value={nav}><Game key={route} onExit={back} /></QuizNavContext.Provider>}
           {reviewModule && <ReviewSession key={route} moduleId={reviewModule} onExit={back} />}
           {lesson}

@@ -46,7 +46,7 @@ const readText = (file: File) => new Promise<string>((resolve, reject) => {
   reader.readAsText(file);
 });
 
-// Export and import of scores and answer history, in the Settings sheet of
+// Export and import of scores, answer history and practice, in the Settings sheet of
 // both builds, so progress can move between the browser and the desktop app.
 export function ProgressTransfer() {
   const { t, lang } = useI18n();
@@ -73,7 +73,7 @@ export function ProgressTransfer() {
     if (!chosen) return;
     const check = checkImport(await readText(chosen).catch(() => ''));
     if (!check.ok) return setMessage(t(check.error === 'newer' ? 'transfer.newer' : 'transfer.notExport'));
-    if (check.plays === 0 && check.answers === 0) return setMessage(t('transfer.nothingNew'));
+    if (check.plays === 0 && check.answers === 0 && check.practice === 0) return setMessage(t('transfer.nothingNew'));
     setMessage(null);
     setPending(check);
   };
@@ -101,7 +101,7 @@ export function ProgressTransfer() {
               plays: count(pending.plays, 'transfer.playOne', 'transfer.playMany'),
               topics: count(pending.topics, 'transfer.topicOne', 'transfer.topicMany'),
             })
-            : t('transfer.confirmHistory')}
+            : t(pending.answers > 0 ? 'transfer.confirmHistory' : 'transfer.confirmPractice')}
           note={t('transfer.note')}
           cancelLabel={t('stats.cancel')}
           confirmLabel={t('transfer.confirmButton')}

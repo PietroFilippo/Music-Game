@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { COURSE_MODULES } from '../curriculum';
+import { isPracticeId, type PracticeId } from '../practice/ids';
 import { GAME_IDS, type GameId } from '../types';
 import { pageScroll, scrollPage } from './screen';
 
-export type Route = 'menu' | 'stats' | 'tuner' | 'reference' | GameId | `learn:${GameId}` | `review:${string}`;
+export type Route = 'menu' | 'stats' | 'tuner' | 'reference' | 'practice' | GameId | `learn:${GameId}` | `review:${string}` | `practice:${PracticeId}`;
 
-const SCREENS: readonly string[] = ['menu', 'stats', 'tuner', 'reference'];
+const SCREENS: readonly string[] = ['menu', 'stats', 'tuner', 'reference', 'practice'];
 const isGame = (id: string) => (GAME_IDS as readonly string[]).includes(id);
 
 // A history entry outlives the build that wrote it, so only screens this one has are followed.
@@ -13,6 +14,7 @@ function isRoute(value: unknown): value is Route {
   if (typeof value !== 'string') return false;
   if (value.startsWith('learn:')) return isGame(value.slice('learn:'.length));
   if (value.startsWith('review:')) return COURSE_MODULES.some(m => m.id === value.slice('review:'.length));
+  if (value.startsWith('practice:')) return isPracticeId(value.slice('practice:'.length));
   return SCREENS.includes(value) || isGame(value);
 }
 
@@ -28,6 +30,7 @@ const routeOf = (state: unknown): Route => {
 };
 
 // Dialogs open over a screen, the newest last: Back closes the top one instead of leaving the screen.
+// An exercise counts as one too: it opens over the list it was chosen from.
 // Over Home, the first entry, an open dialog gets an entry of its own for Back to leave.
 const dialogs: (() => void)[] = [];
 let settleHistory: (() => void) | null = null;

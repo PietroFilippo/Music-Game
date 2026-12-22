@@ -1,5 +1,9 @@
 import type { PracticeId } from './ids';
-import type { Exercise, Hands, Level, Style, Technique } from './library';
+import { SECTION_IDS, SECTIONS, sectionOf, type Exercise, type Hands, type Level, type SectionId, type Style, type Technique } from './library/types';
+
+/** A whole section, or one of its techniques. */
+export type Area = SectionId | Technique;
+export const AREAS: readonly Area[] = SECTION_IDS.flatMap(id => [id, ...SECTIONS[id]]);
 
 /** How long an exercise takes: up to 3 minutes, 4 or 5, or more. */
 export const TIMES = ['short', 'medium', 'long'] as const;
@@ -12,18 +16,18 @@ export type PlayedWith = typeof PLAYED_WITH[number];
 const SUITS: Record<PlayedWith, readonly Hands[]> = { pick: ['pick', 'any', 'hybrid'], fingers: ['fingers', 'any'] };
 
 export interface Filters {
-  technique: Technique | null;
+  area: Area | null;
   level: Level | null;
   style: Style | null;
   time: Time | null;
   hands: PlayedWith | null;
   warmup: boolean;
 }
-export const NO_FILTERS: Filters = { technique: null, level: null, style: null, time: null, hands: null, warmup: false };
+export const NO_FILTERS: Filters = { area: null, level: null, style: null, time: null, hands: null, warmup: false };
 export const isFiltered = (filters: Filters): boolean => Object.values(filters).some(Boolean);
 
-export const matches = (e: Exercise, { technique, level, style, time, hands, warmup }: Filters): boolean =>
-  (!technique || e.technique === technique) && (!level || e.level === level) && (!style || e.styles.includes(style))
+export const matches = (e: Exercise, { area, level, style, time, hands, warmup }: Filters): boolean =>
+  (!area || e.technique === area || sectionOf(e.technique) === area) && (!level || e.level === level) && (!style || e.styles.includes(style))
   && (!time || timeOf(e.minutes) === time) && (!hands || SUITS[hands].includes(e.hands)) && (!warmup || !!e.warmup);
 
 const DAY = 24 * 60 * 60 * 1000;

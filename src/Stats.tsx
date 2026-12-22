@@ -5,6 +5,7 @@ import { ScreenTitle } from './components/ScreenTitle';
 import { COURSE_MODULES } from './curriculum';
 import { useI18n } from './hooks/useI18n';
 import { dueItems, hasAnyHistory, hasAttempts, historyChecked, resetAttempts } from './store/attempts';
+import { resetExercises } from './store/practice';
 import { getScore, resetAllScores, resetScore } from './store/scores';
 import { GAME_IDS, type GameId, type PlayRecord } from './types';
 
@@ -53,6 +54,7 @@ export function Stats({ onBack, onStart }: Props) {
     if (pending === 'all') {
       resetAllScores();
       resetAttempts();
+      resetExercises();
     } else if (pending) {
       resetScore(pending);
       resetAttempts(pending);

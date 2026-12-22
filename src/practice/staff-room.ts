@@ -22,13 +22,14 @@ export const writtenKeys = (event: PatternEvent, bars: readonly Bar[]): string[]
 
 /**
  * The sign each written note needs, by event and then by note: a sharp or flat
- * holds until the bar line, and a natural sign takes it back.
+ * holds until the bar line, and a natural sign takes it back. A line of the
+ * page that begins inside a bar, at tick `lineStart`, writes them again.
  */
-export function neededSigns(events: readonly PatternEvent[], bars: readonly Bar[]): ('' | '#' | 'b' | 'n')[][] {
+export function neededSigns(events: readonly PatternEvent[], bars: readonly Bar[], lineStart = 0): ('' | '#' | 'b' | 'n')[][] {
   let bar = -1;
   let inForce = new Map<string, string>();
   return events.map(event => {
-    if (event.bar !== bar) {
+    if (event.bar !== bar || event.start === lineStart) {
       bar = event.bar;
       inForce = new Map();
     }

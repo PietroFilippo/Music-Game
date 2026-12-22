@@ -2,9 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, u
 import { useStringNames } from '../components/useStringNames';
 import { useI18n } from '../hooks/useI18n';
 import { TICKS_PER_QUARTER } from '../music/timing';
-import { layoutPattern, NAMES_ROOM, placeOf, type Chunk } from './layout';
+import { fitScale, layoutPattern, NAMES_ROOM, placeOf, type Chunk } from './layout';
 import { BAR_TICKS, BEATS, beamed, beatOf, degreeOf, isPlayed, placeBars, triplets, type Bar, type PatternEvent } from './pattern';
-import { staffHeight } from './staff-room';
+import { neededSigns, staffHeight } from './staff-room';
 import { chordText } from './text';
 
 // The staff is drawn with VexFlow, which is large: it loads only when it is shown.
@@ -25,6 +25,8 @@ interface Props {
   groups?: boolean;
   /** The notes go on sounding over each other, marked "let ring". */
   ring?: boolean;
+  /** The one measure being repeated, from 0. */
+  only?: number | null;
   cursor?: Ref<PatternCursor>;
 }
 
@@ -70,23 +72,26 @@ export function StrokeMark({ x, y, up }: { x: number; y: number; up: boolean }) 
     : <path d={`M${x - 5},${y + 5} V${y - 5} H${x + 5} V${y + 5}`} fill="none" stroke="currentColor" strokeWidth={1.4} />;
 }
 
-/** The drawing units a container offers at its scale; undefined until measured, and in tests. */
-function useUnits(box: React.RefObject<HTMLElement | null>): number | undefined {
-  const [units, setUnits] = useState<number>();
+/** A container's width and the sizes its stylesheet allows the drawing; undefined until measured, and in tests. */
+function useRoom(box: React.RefObject<HTMLElement | null>): { pixels: number; least: number; most: number } | undefined {
+  const [room, setRoom] = useState<{ pixels: number; least: number; most: number }>();
   useEffect(() => {
     const el = box.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
-      const scale = parseFloat(getComputedStyle(el).getPropertyValue('--pattern-scale')) || 1;
+      const style = getComputedStyle(el);
+      const least = parseFloat(style.getPropertyValue('--pattern-scale')) || 1;
+      const most = parseFloat(style.getPropertyValue('--pattern-scale-max')) || least;
       // Rounded, so dragging a window's edge does not lay the pattern out again at every step.
-      if (el.clientWidth > 0) setUnits(Math.floor(el.clientWidth / scale / 10) * 10);
+      const pixels = Math.floor(el.clientWidth / 10) * 10;
+      if (pixels > 0) setRoom(was => (was?.pixels === pixels && was.least === least && was.most === most ? was : { pixels, least, most }));
     };
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     measure();
     return () => observer.disconnect();
   }, [box]);
-  return units;
+  return room;
 }
 
 /**
@@ -94,11 +99,15 @@ function useUnits(box: React.RefObject<HTMLElement | null>): number | undefined 
  * strokes to use, with the staff above it. It wraps by bars, or by beats on a
  * phone. A play-along moves a line over it through `cursor`, without rendering.
  */
-export function PatternView({ bars, label, staff = false, groups = false, ring = false, cursor }: Props) {
+export function PatternView({ bars, label, staff = false, groups = false, ring = false, only = null, cursor }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const available = useUnits(box);
+  const space = useRoom(box);
   const events = useMemo(() => placeBars(bars), [bars]);
-  const { width, beatWidth, lines } = useMemo(() => layoutPattern(events, bars.length, available), [events, bars.length, available]);
+  const { scale, width, beatWidth, lines } = useMemo(() => {
+    const signs = staff && neededSigns(events, bars).some((needed, i) => events[i].onset === 0 && needed.some(Boolean));
+    const scale = space ? fitScale(events, bars.length, { ...space, signs }) : 1;
+    return { scale, ...layoutPattern(events, bars.length, { available: space && space.pixels / scale, signs }) };
+  }, [events, bars, space, staff]);
   const room = useMemo(() => (staff ? staffHeight(events, bars) : null), [staff, events, bars]);
 
   const lineRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -114,11 +123,13 @@ export function PatternView({ bars, label, staff = false, groups = false, ring =
       mark.style.opacity = x === null ? '0' : '1';
       if (x !== null) mark.style.left = `${(x / width) * 100}%`;
     });
-    // On a small screen a long pattern follows the line being played.
-    if (on !== shownLine.current && on >= 0 && lines.length > 1) {
+    // The page follows the line being played, clear of the top bar and the controls: its scroll margins.
+    if (on !== shownLine.current && on >= 0) {
       const el = lineRefs.current[on];
       const place = el?.getBoundingClientRect();
-      if (el && place && (place.top < 60 || place.bottom > window.innerHeight - 90)) {
+      const margin = el && getComputedStyle(el);
+      if (el && place && margin && (place.top < (parseFloat(margin.scrollMarginTop) || 0)
+        || place.bottom > window.innerHeight - (parseFloat(margin.scrollMarginBottom) || 0))) {
         const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         el.scrollIntoView?.({ block: 'center', behavior: still ? 'auto' : 'smooth' });
       }
@@ -131,7 +142,7 @@ export function PatternView({ bars, label, staff = false, groups = false, ring =
     <div className="pattern" ref={box} role="img" aria-label={label}>
       {lines.map((line, i) => (
         <div key={line[0].from} className="pattern-line" ref={el => { lineRefs.current[i] = el; }}
-          style={{ width: `calc(${width}px * var(--pattern-scale, 1))` }}>
+          style={{ width: width * scale }}>
           {room && (
             <div className="pattern-staff" style={{ aspectRatio: `${width} / ${room.height}` }}>
               <Suspense fallback={null}>
@@ -139,7 +150,7 @@ export function PatternView({ bars, label, staff = false, groups = false, ring =
               </Suspense>
             </div>
           )}
-          <TabLine events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} first={i === 0} groups={groups} ring={ring} />
+          <TabLine events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} first={i === 0} groups={groups} ring={ring} only={only} />
           <span className="pattern-cursor" aria-hidden="true" ref={el => { cursorRefs.current[i] = el; }} />
         </div>
       ))}
@@ -156,10 +167,11 @@ interface TabLineProps {
   first: boolean;
   groups: boolean;
   ring: boolean;
+  only: number | null;
 }
 
 /** One line of tab, with everything written around it. */
-function TabLine({ events, bars, line, width, beatWidth, first, groups, ring }: TabLineProps) {
+function TabLine({ events, bars, line, width, beatWidth, first, groups, ring, only }: TabLineProps) {
   const { lang } = useI18n();
   const names = useStringNames();
   // The rows that this pattern uses, on every line of it: where each starts.
@@ -197,6 +209,9 @@ function TabLine({ events, bars, line, width, beatWidth, first, groups, ring }: 
 
   return (
     <svg className="pattern-tab" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
+      {line.filter(c => c.bar === only).map(c => (
+        <rect key={c.from} x={c.x} y={stringY(0) - 8} width={c.end - c.x} height={STRINGS + 16} rx={6} className="pattern-only" />
+      ))}
       {names.map((name, s) => (
         <g key={s}>
           <line x1={NAMES_ROOM} x2={end} y1={stringY(s)} y2={stringY(s)} className="pattern-string" strokeWidth={0.8 + s * 0.22} />

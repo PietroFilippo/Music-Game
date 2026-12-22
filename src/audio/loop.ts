@@ -41,9 +41,11 @@ export interface LoopOptions {
   /** Whether the notes are heard, or the clicks alone. */
   notes?: boolean;
   countIn?: boolean;
-  /** It stopped: true after the last lap, false when it was stopped before. */
-  onEnd?: (finished: boolean) => void;
+  onEnd?: (end: LoopEnd) => void;
 }
+
+/** How a playback ended: after its last lap or stopped before it, and the whole laps it played. */
+export interface LoopEnd { finished: boolean; laps: number }
 
 export interface LoopPosition {
   /** Ticks into the lap; negative while counting in. */
@@ -147,9 +149,16 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
   };
 
   let stopped = false;
+  // The moment being heard: the clock runs ahead of the speakers, by a lot over Bluetooth.
+  const heard = () => {
+    const now = ctx.currentTime - (ctx.outputLatency || 0);
+    const { time, tick, rate } = now >= anchor.time ? anchor : before;
+    return Math.min(endTick, tick + (now - time) / rate);
+  };
   const finish = (finished: boolean) => {
     if (stopped) return;
     stopped = true;
+    const played = finished ? laps! : Math.max(0, Math.floor(heard() / plan.length));
     window.clearInterval(timer);
     release();
     const now = ctx.currentTime;
@@ -160,7 +169,7 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
       if (ends < now) continue;
       try { source.stop(now + 0.3); } catch { /* already stopped */ }
     }
-    onEnd?.(finished);
+    onEnd?.({ finished, laps: played });
   };
   const pump = () => {
     const now = ctx.currentTime;
@@ -192,10 +201,7 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
     setNotes: on => { notes = on; },
     position: () => {
       if (stopped) return null;
-      // The moment being heard: the clock runs ahead of the speakers, by a lot over Bluetooth.
-      const now = ctx.currentTime - (ctx.outputLatency || 0);
-      const { time, tick, rate } = now >= anchor.time ? anchor : before;
-      const at = Math.min(endTick, tick + (now - time) / rate);
+      const at = heard();
       if (at < 0) return { tick: Math.max(-lead, at), lap: 0 };
       const n = Math.min(Math.floor(at / plan.length), laps === undefined ? Infinity : laps - 1);
       return { tick: at - n * plan.length, lap: n };

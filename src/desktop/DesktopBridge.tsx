@@ -23,7 +23,7 @@ export function DesktopBridge({ onNavigate, screen, busy }: {
   onNavigate: (route: DesktopRoute) => void;
   /** The current screen; the recommendation can change when it does. */
   screen: string;
-  /** A quiz is running, so the tray must not replace it. */
+  /** A quiz is running or an exercise is open, so the tray must not replace it. */
   busy: boolean;
 }) {
   const { settings } = useSettings();
