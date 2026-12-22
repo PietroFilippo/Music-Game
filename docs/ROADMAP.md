@@ -208,7 +208,7 @@ What is too much for Module 5:
 
 A section for what to play on the guitar in a practice session, outside the course: warm-ups and exercises, each shown and taught step by step, with a button that picks one at random. Not started; this is the plan to refine.
 
-The research on which exercises to include, their purpose and the evidence behind them is in [PRACTICE-RESEARCH.md](PRACTICE-RESEARCH.md) (2026-12-22). It suggests seven sections by skill instead of the six areas below, warm-ups matched to the skill, and a first set of 14 exercises; those wait for the user's answers.
+The research on which exercises to include, their purpose and the evidence behind them is in [PRACTICE-RESEARCH.md](PRACTICE-RESEARCH.md) (2026-12-22). It suggests seven sections by skill with sub-sections instead of the six areas below, warm-ups matched to the skill, a twelve-step arpeggio and sweep path from the teacher's triad sheet, and a first set of 16 exercises. Three detailed reports with exact tabs are in [`docs/practice/`](practice/PICKING-ARPEGGIOS.md). Building waits for the user's answers to its questions.
 
 **Why it fits.** The course teaches reading and theory; this turns them into daily playing. Most building blocks exist: tab, staff and neck drawings, rhythm lines with Listen, a click and a count-in (Module 5), the tuner's pitch detection, the Reference screen's shapes in any key, and the answer history that knows the learner's weak spots.
 
