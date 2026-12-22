@@ -222,8 +222,8 @@ A section outside the course for what to play on the guitar: warm-ups and exerci
 
 **Phases:**
 1. **Built (2026-12-22).** 38 exercises in six sections with labels (technique, level, time, style), search and filters, "Pick one for me", the exercise page with Listen and Play along, best clean tempos, a metronome, and free play with notes. The screen stays awake while something plays.
-2. **Built (2026-12-22).** Sessions of 10, 20 or 30 minutes as timed blocks (warm-up, one skill, another one from the neck or rhythm, music) that move on by themselves, with a note for next time; in Stats, the tempo history of each exercise and the time practiced lately, with no streaks. A reading block waits for the drills of phase 3.
-3. **Later.** Drills generated from the course: a random first-position melody to sight-read with the click, rhythm lines on muted strings, scales and arpeggios in any key from the Reference shapes; the random pick leaning toward weak spots in the answer history.
+2. **Built (2026-12-22).** Sessions of 10, 20 or 30 minutes as timed blocks (warm-up, one skill, another one from the neck or rhythm, music) that move on by themselves, with a note for next time; in Stats, the tempo history of each exercise and the time practiced lately, with no streaks. The reading block came with phase 3.
+3. **Built (2026-12-22).** Drills made from the course: new lines of rhythm and of melody to read at first sight, in first and in fifth position and in keys up to four sharps and two flats; the teacher's ten triad shapes and six scale shapes in any key; a reading block in the sessions. The lines take more of the notes missed in the quizzes, and the random pick leans to the topics missed there.
 4. **Research.** Feedback through the microphone, first pitch on slow single-note exercises with the tuner's detection, later timing; depends on the tuner's tests on real guitars.
 
 Still needed for phase 1: someone to play the tabs on a guitar. Fingers and tempos are judgment until then.

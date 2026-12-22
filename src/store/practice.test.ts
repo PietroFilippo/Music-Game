@@ -80,8 +80,8 @@ describe('what was practiced', () => {
 
   it('refuses a try whose measure or clock is damaged, since it would pass for another kind', () => {
     const read = (extra: object) => parsePractice({ exercises: { swing: { parts: {}, runs: [{ ...run('01'), ...extra }] } } }).exercises.swing!.runs;
-    expect(read({ measure: 2, within: 'free' })).toEqual([run('01', { measure: 2, within: 'free' })]);
-    for (const extra of [{ measure: '2' }, { measure: 0 }, { measure: 1.5 }, { within: 'then' }, { within: 3 }]) expect(read(extra), JSON.stringify(extra)).toEqual([]);
+    expect(read({ measure: 2, within: 'free', seen: true })).toEqual([run('01', { measure: 2, within: 'free', seen: true })]);
+    for (const extra of [{ measure: '2' }, { measure: 0 }, { measure: 1.5 }, { within: 'then' }, { within: 3 }, { seen: 'yes' }]) expect(read(extra), JSON.stringify(extra)).toEqual([]);
   });
 
   it('removes one of two sessions that ended at the same moment', () => {

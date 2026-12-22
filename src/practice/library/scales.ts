@@ -1,10 +1,18 @@
 import { OPEN_STRING_MIDI } from '../../music/guitar';
 import { LETTERS, PITCH_CLASS } from '../../music/notes';
 import { bar } from '../pattern';
-import type { Exercise } from './types';
+import { namesIn, scaleIn, type ScaleShape } from '../shapes';
+import type { Text } from '../text';
+import type { Exercise, Part } from './types';
 
 /** Where a natural note is on each string between frets 1 and 12, from the 6th string to the 1st. */
 const everywhere = (pitch: number) => [6, 5, 4, 3, 2, 1].map(s => `${s}/${(pitch - OPEN_STRING_MIDI[s - 1] + 119) % 12 + 1}`);
+
+/** A scale shape as a part that can be played in any key. */
+const inAnyKey = (id: string, name: Text, start: number, goal: number, shape: ScaleShape): Part => {
+  const inKey = (pitch: number) => scaleIn(shape, pitch);
+  return { id, name, tempo: { start, goal }, inKey, keyNames: shape.mode, bars: inKey(9), notes: namesIn(inKey(9)) };
+};
 
 export const SCALES: Exercise[] = [
   {
@@ -91,6 +99,49 @@ export const SCALES: Exercise[] = [
       { fault: { pt: 'Os dedos tocam de memória, sem você saber as notas.', en: 'The fingers play from memory, without you knowing the notes.' }, fix: { pt: 'Pare em qualquer clique e diga a nota.', en: 'Stop on any click and name the note.' } },
     ],
     music: { pt: 'Toque uma melodia da lição “Quinta posição” e leia pela pauta, com a tablatura coberta.', en: 'Play a melody from the “Fifth Position” lesson, reading the staff with the tab covered.' },
+  },
+  {
+    id: 'scale-any-key', technique: 'positions', level: 'medium', styles: [], minutes: 5, hands: 'pick',
+    title: { pt: 'Escalas em qualquer tom', en: 'Scales in any key' },
+    purpose: {
+      pt: 'Levar o mesmo desenho de escala para qualquer tom, a partir da fundamental na corda 6 ou 5.',
+      en: 'Take one scale shape to any key, from its root on string 6 or 5.',
+    },
+    before: ['fifth-position'],
+    how: [
+      { pt: 'Ache a fundamental do tom na corda que o nome da parte diz e ponha nela o dedo da tablatura.', en: 'Find the root of the key on the string the name of the part gives, and put the finger from the tab on it.' },
+      { pt: 'Diga o nome das notas enquanto toca: o desenho é o mesmo, os nomes mudam.', en: 'Name the notes as you play: the shape is the same, the names change.' },
+      { pt: 'Quando sair limpo, sorteie outro tom.', en: 'Once it is clean, draw another key.' },
+    ],
+    parts: [
+      inAnyKey('major-6', { pt: 'Maior, corda 6', en: 'Major, string 6' }, 60, 92, {
+        from: 7, mode: 'major', notes: '6/3 6/5 5/2 5/3 5/5 4/2 4/4 4/5 3/2 3/4 3/5 2/3 2/5 1/2 1/3', fingers: '2 4 1 2 4 1 3 4 1 3 4 2 4 1 2', twice: true,
+      }),
+      inAnyKey('major-5', { pt: 'Maior, corda 5', en: 'Major, string 5' }, 60, 92, {
+        from: 2, mode: 'major', notes: '5/5 5/7 4/4 4/5 4/7 3/4 3/6 3/7', fingers: '2 4 1 2 4 1 3 4',
+      }),
+      inAnyKey('minor-6', { pt: 'Menor, corda 6', en: 'Minor, string 6' }, 60, 92, {
+        from: 9, mode: 'minor', notes: '6/5 6/7 6/8 5/5 5/7 5/8 4/5 4/7 3/4 3/5 3/7 2/5 2/6 2/8 1/5', fingers: '1 3 4 1 3 4 1 3 1 2 4 1 2 4 1', twice: true,
+      }),
+      inAnyKey('minor-5', { pt: 'Menor, corda 5', en: 'Minor, string 5' }, 60, 92, {
+        from: 2, mode: 'minor', notes: '5/5 5/7 5/8 4/5 4/7 4/8 3/5 3/7', fingers: '1 3 4 1 3 4 1 3',
+      }),
+      inAnyKey('pentatonic-6', { pt: 'Pentatônica menor, corda 6', en: 'Minor pentatonic, string 6' }, 60, 100, {
+        from: 9, mode: 'minor', notes: '6/5 6/8 5/5 5/7 4/5 4/7 3/5 3/7 2/5 2/8 1/5 1/8', fingers: '1 4 1 3 1 3 1 3 1 4 1 4',
+      }),
+      inAnyKey('pentatonic-5', { pt: 'Pentatônica menor, corda 5', en: 'Minor pentatonic, string 5' }, 60, 100, {
+        from: 2, mode: 'minor', notes: '5/5 5/8 4/5 4/7 3/5 3/7 2/6 2/8 1/5 1/8', fingers: '1 4 1 3 1 3 2 4 1 4',
+      }),
+    ],
+    done: {
+      pt: 'Três tons sorteados seguidos, limpos na meta, dizendo as notas.',
+      en: 'Three keys drawn in a row, clean at the goal, naming the notes.',
+    },
+    faults: [
+      { fault: { pt: 'A mão sabe o desenho, mas você não sabe as notas.', en: 'The hand knows the shape, but you do not know the notes.' }, fix: { pt: 'Toque devagar e pare em qualquer nota para dizer o nome dela.', en: 'Play slowly, and stop on any note to name it.' } },
+      { fault: { pt: 'Perto da casa 1, os esticões cansam a mão.', en: 'Near fret 1, the stretches tire the hand.' }, fix: { pt: 'Comece num tom do meio do braço, onde as casas são menores.', en: 'Start in a key around the middle of the neck, where the frets are closer together.' } },
+    ],
+    music: { pt: 'Descubra o tom de uma música e improvise poucas notas com a escala dele.', en: 'Find the key of a song and improvise with a few notes of its scale.' },
   },
   {
     id: 'three-per-string', technique: 'three-per-string', level: 'medium', styles: ['rock', 'metal', 'jazz'], minutes: 5, hands: 'pick',

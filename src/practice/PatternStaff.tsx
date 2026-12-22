@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Accidental, Articulation, Barline, Beam, Dot, Formatter, Modifier, Stave, StaveNote, StaveTie, Tuplet, Voice } from 'vexflow/bravura';
 import { INK, startDrawing, styleStave } from '../components/notation';
+import { KEY_SIGNATURES } from '../music/keys';
 import { TICKS_PER_QUARTER } from '../music/timing';
 import { usePaletteVersion } from '../theme/useTheme';
 import { middleOf, NAMES_ROOM, placeOf, type Chunk } from './layout';
@@ -16,13 +17,15 @@ interface Props {
   room: StaffRoom;
   /** The first line carries the time signature. */
   first: boolean;
+  /** Played once: it ends with a double bar line instead of a repeat sign. */
+  once?: boolean;
 }
 
 /** VexFlow leaves four spaces of 10 units above a staff's top line. */
 const ABOVE_STAFF = 40;
 const STAFF = 40;
 
-function drawLine(el: HTMLDivElement, { events, bars, line, width, beatWidth, room: { height, top }, first }: Props) {
+function drawLine(el: HTMLDivElement, { events, bars, line, width, beatWidth, room: { height, top }, first, once }: Props) {
   const ctx = startDrawing(el, width, height);
   const svg = el.querySelector('svg');
   svg?.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -33,8 +36,10 @@ function drawLine(el: HTMLDivElement, { events, bars, line, width, beatWidth, ro
   svg?.style.removeProperty('height');
   const end = line[line.length - 1];
   const stave = new Stave(NAMES_ROOM, top - ABOVE_STAFF, end.end - NAMES_ROOM).addClef('treble');
+  const { key } = bars[0];
+  if (key && KEY_SIGNATURES[key].letters.length) stave.addKeySignature(key);
   if (first) stave.addTimeSignature('4/4');
-  stave.setEndBarType(end.to === bars.length * BAR_TICKS ? Barline.type.REPEAT_END : end.closes ? Barline.type.SINGLE : Barline.type.NONE);
+  stave.setEndBarType(end.to === bars.length * BAR_TICKS ? (once ? Barline.type.END : Barline.type.REPEAT_END) : end.closes ? Barline.type.SINGLE : Barline.type.NONE);
   styleStave(stave).setContext(ctx).draw();
   ctx.save();
   ctx.setStrokeStyle(INK.line);
@@ -111,7 +116,7 @@ function drawLine(el: HTMLDivElement, { events, bars, line, width, beatWidth, ro
 export function PatternStaff(props: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const palette = usePaletteVersion();
-  const { events, bars, line, width, beatWidth, room, first } = props;
+  const { events, bars, line, width, beatWidth, room, first, once } = props;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -119,6 +124,6 @@ export function PatternStaff(props: Props) {
     // Each line takes a while on a slow phone: after the first they are drawn one by one, so the page is not held.
     const later = window.setTimeout(() => drawLine(el, props));
     return () => window.clearTimeout(later);
-  }, [events, bars, line, width, beatWidth, room, first, palette]);
+  }, [events, bars, line, width, beatWidth, room, first, once, palette]);
   return <div ref={ref} />;
 }

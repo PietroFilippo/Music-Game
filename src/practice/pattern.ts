@@ -1,4 +1,5 @@
 import { OPEN_STRING_MIDI, soundingMidi, vexKeyToMidi, type FretPosition } from '../music/guitar';
+import type { KeyId } from '../music/keys';
 import { DURATION_TICKS, TICKS_PER_QUARTER, type Duration } from '../music/timing';
 import type { LoopClick, LoopPlan, LoopVoice } from '../audio/loop';
 
@@ -58,6 +59,8 @@ export interface Bar {
   root?: string;
   /** One written note that takes its neighbor's name, for a raised or lowered chord tone: "f=e#". */
   respell?: string;
+  /** Its key signature, by the major key: the same in every bar of a pattern. */
+  key?: KeyId;
 }
 
 interface Rows {

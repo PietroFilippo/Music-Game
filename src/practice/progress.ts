@@ -22,16 +22,21 @@ export type Verdict =
   | 'faster'
   /** Clean in one measure: back to the whole pattern. */
   | 'whole'
+  /** Clean, on a line seen before: on to a new one, at the same tempo. */
+  | 'learned'
   /** Not yet: once more the same. */
   | 'again'
   /** Not yet, twice in a row: slower, or one measure alone. */
   | 'slower';
 
 /** What to do after a try, and at what tempo. `misses` counts the tries in a row before it that were not clean. */
-export function afterTry({ tempo, goal, whole, clean, misses }: {
+export function afterTry({ tempo, goal, whole, clean, misses, seen = false }: {
   tempo: number; goal: number; whole: boolean; clean: boolean; misses: number;
+  /** A line to read at first sight, but not for the first time. */
+  seen?: boolean;
 }): { verdict: Verdict; tempo: number } {
   if (clean && !whole) return { verdict: 'whole', tempo };
+  if (clean && seen) return { verdict: 'learned', tempo };
   if (clean && tempo >= goal) return { verdict: 'goal', tempo };
   if (clean) return { verdict: 'faster', tempo: Math.min(goal, Math.max(tempo + 2, Math.round(tempo * FASTER))) };
   if (misses === 0) return { verdict: 'again', tempo };

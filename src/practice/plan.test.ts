@@ -8,7 +8,7 @@ import { canSwap, LENGTHS, planSession, swapBlock, type Block, type PlanChoices 
 import { clearTimed, entryOf, loadTimed, minutesLeft, saveTimed, startTimed, type Timed } from './timed';
 
 const never = { last: () => undefined };
-const CHOICES: PlanChoices[] = [null, ...SECTION_IDS].flatMap(section => LEVELS.flatMap(level => [null, ...PLAYED_WITH].map(hands => ({ section, level, hands }))));
+const CHOICES: PlanChoices[] = [null, ...SECTION_IDS].flatMap(section => LEVELS.flatMap(level => [null, ...PLAYED_WITH].flatMap(hands => [true, false].map(reading => ({ section, level, hands, reading })))));
 const dice = [0, 0.33, 0.66, 0.99];
 const sectionIn = (id?: PracticeId) => sectionOf(exerciseOf(id!).technique);
 
@@ -19,6 +19,7 @@ function checkShape(plan: readonly Block[], what: string) {
   expect(new Set(focus).size, what).toBe(1);
   for (const { kind, minutes, id } of plan) {
     if (kind === 'other') expect(sectionIn(id), what).not.toBe(focus[0]);
+    if (kind === 'reading') expect(sectionIn(id), what).toBe('reading');
     // A long exercise has all the time it needs.
     if (id && kind !== 'warmup' && exerciseOf(id).minutes >= 6) expect(minutes, `${what} ${id}`).toBeGreaterThanOrEqual(exerciseOf(id).minutes);
   }
@@ -37,7 +38,11 @@ describe('the plan of a session', () => {
           expect(plan[0], what).toMatchObject({ kind: 'warmup' });
           expect(exerciseOf(plan[0].id!).warmup, what).toBe(true);
           expect(plan.at(-1), what).toEqual({ kind: 'music', minutes: expect.any(Number) });
-          expect(plan.some(b => b.kind === 'other'), what).toBe(length > 10);
+          // Reading has a block of its own unless it is the skill of the session, and in 20 minutes it takes the other skill's.
+          const reads = choices.reading && choices.section !== 'reading' && length > 10;
+          expect(plan.some(b => b.kind === 'reading'), what).toBe(reads);
+          expect(plan.some(b => b.kind === 'other'), what).toBe(length === 30 || (length === 20 && !reads));
+          if (!choices.section) expect(sectionIn(plan.find(b => b.kind === 'focus')!.id), what).not.toBe('reading');
           checkShape(plan, what);
           for (const id of ids) {
             const e = exerciseOf(id);
@@ -52,26 +57,42 @@ describe('the plan of a session', () => {
 
   it('works on the section asked for, then on another one', () => {
     for (const section of SECTION_IDS) {
-      const plan = planSession(20, { section, level: 'medium', hands: null }, { ...never, random: () => 0.5 });
+      const plan = planSession(20, { section, level: 'medium', hands: null, reading: false }, { ...never, random: () => 0.5 });
       expect(sectionIn(plan.find(b => b.kind === 'focus')!.id)).toBe(section);
       expect(sectionIn(plan.find(b => b.kind === 'other')!.id)).not.toBe(section);
     }
   });
 
+  it('puts the reading after the skill, and can leave it out', () => {
+    const kinds = (length: 10 | 20 | 30, reading: boolean) =>
+      planSession(length, { section: 'chords', level: 'medium', hands: null, reading }, { ...never, random: () => 0 }).map(b => `${b.kind} ${b.minutes}`);
+    expect(kinds(20, true)).toEqual(['warmup 3', 'focus 6', 'reading 4', 'music 7']);
+    expect(kinds(30, true).slice(-3)).toEqual(['reading 4', 'other 4', 'music 10']);
+    expect(kinds(20, false)).toEqual(['warmup 3', 'focus 6', 'other 4', 'music 7']);
+    expect(kinds(10, true)).toEqual(kinds(10, false));
+  });
+
+  it('leans to what the quizzes say needs work', () => {
+    const counted = (needsWork?: (id: PracticeId) => boolean) => Array.from({ length: 100 }, (_, i) =>
+      planSession(20, { section: 'scales', level: 'medium', hands: null, reading: true }, { ...never, needsWork, random: () => i / 100 })
+        .find(b => b.kind === 'focus')!.id).filter(id => id === 'scale-any-key').length;
+    expect(counted(id => id === 'scale-any-key')).toBeGreaterThan(counted() * 1.8);
+  });
+
   it('gives the focus of half an hour two exercises, or all of its time to a long one', () => {
-    const focus = (level: 'easy' | 'hard', at: number) => planSession(30, { section: 'arpeggios', level, hands: null }, { ...never, random: () => at }).filter(b => b.kind === 'focus');
+    const focus = (level: 'easy' | 'hard', at: number) => planSession(30, { section: 'arpeggios', level, hands: null, reading: false }, { ...never, random: () => at }).filter(b => b.kind === 'focus');
     expect(focus('easy', 0).map(b => b.minutes)).toEqual([4, 4]);
     expect(dice.flatMap(at => focus('hard', at)).filter(b => b.id === 'sweep-long')).toMatchObject([{ minutes: 8 }]);
   });
 
   it('has enough to choose from at every level, and keeps the warm-ups for the warm-up where it can', () => {
     const focuses = (level: 'easy' | 'hard') => new Set(Array.from({ length: 50 }, (_, i) =>
-      planSession(10, { section: null, level, hands: null }, { ...never, random: () => i / 50 }).find(b => b.kind === 'focus')!.id!));
+      planSession(10, { section: null, level, hands: null, reading: false }, { ...never, random: () => i / 50 }).find(b => b.kind === 'focus')!.id!));
     expect(focuses('hard').size).toBeGreaterThan(10);
     expect([...focuses('easy')].some(id => exerciseOf(id).warmup)).toBe(false);
     // In half an hour too, the warm-up stays with its skill where that has one.
     for (let i = 0; i < 50; i++) {
-      const plan = planSession(30, { section: null, level: 'easy', hands: null }, { ...never, random: () => i / 50 });
+      const plan = planSession(30, { section: null, level: 'easy', hands: null, reading: false }, { ...never, random: () => i / 50 });
       expect(sectionIn(plan[0].id), String(i)).toBe(sectionIn(plan[1].id));
     }
   });
@@ -96,15 +117,15 @@ describe('the plan of a session', () => {
         });
       }
     }
-    const plan = planSession(10, { section: null, level: 'easy', hands: null }, never);
-    expect(canSwap(plan, plan.length - 1, 10, { section: null, level: 'easy', hands: null })).toBe(false);
+    const plan = planSession(10, { section: null, level: 'easy', hands: null, reading: false }, never);
+    expect(canSwap(plan, plan.length - 1, 10, { section: null, level: 'easy', hands: null, reading: false })).toBe(false);
   });
 
   it('brings back what was not practiced lately', () => {
     const now = Date.parse('2026-12-22T12:00:00Z');
     const easy = EXERCISES.filter(e => e.level === 'easy' && !e.warmup && sectionOf(e.technique) === 'chords').map(e => e.id);
     const last = (id: PracticeId) => (id === easy[0] ? undefined : new Date(now - 60_000).toISOString());
-    const plans = dice.map(at => planSession(10, { section: 'chords', level: 'easy', hands: null }, { last, now, random: () => at }));
+    const plans = dice.map(at => planSession(10, { section: 'chords', level: 'easy', hands: null, reading: false }, { last, now, random: () => at }));
     expect(new Set(plans.map(p => p[1].id))).toEqual(new Set([easy[0]]));
   });
 });
@@ -148,7 +169,7 @@ describe('the history of a part', () => {
     ({ at: new Date(2026, 11, day, 12, tempo % 60).toISOString(), part: 'a', tempo, clean, seconds: 20, ...extra });
 
   it('has a point for each day: the fastest clean try, or the last one tried', () => {
-    const runs = [run(1, 60, true), run(1, 70, true), run(1, 80, false), run(2, 72, false), run(2, 65, null), run(3, 90, true, { measure: 2 }), run(4, 74, true, { part: 'b' })];
+    const runs = [run(1, 60, true), run(1, 70, true), run(1, 80, false), run(2, 72, false), run(2, 65, null), run(3, 90, true, { measure: 2 }), run(3, 95, true, { seen: true }), run(4, 74, true, { part: 'b' })];
     expect(practiceDays(runs, 'a', false).map(d => [d.value, d.clean])).toEqual([[70, true], [65, null]]);
   });
 

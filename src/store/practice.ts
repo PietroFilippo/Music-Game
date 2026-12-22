@@ -28,6 +28,8 @@ export interface PracticeRun {
   count?: number;
   /** The measure it stayed on, from 1, when it was not the whole part. */
   measure?: number;
+  /** A line to read at first sight that had been played, heard or looked up before. */
+  seen?: true;
   /** The clock it was played under, which counts its time: when its session began, or free play. */
   within?: string;
 }
@@ -77,15 +79,17 @@ const dateOf = (at: string) => new Date(at).toISOString();
 
 function parseRun(value: unknown): PracticeRun[] {
   if (!isObject(value) || !isDate(value.at) || typeof value.part !== 'string' || !isAmount(value.tempo) || !isAmount(value.seconds)) return [];
-  const { measure, within } = value;
+  const { measure, within, seen } = value;
   // Without them it would pass for a try of the whole part, or count twice.
   if (measure !== undefined && !(Number.isInteger(measure) && (measure as number) > 0)) return [];
+  if (seen !== undefined && seen !== true) return [];
   if (within !== undefined && within !== FREE_PLAY && !isDate(within)) return [];
   return [{
     at: dateOf(value.at), part: value.part, tempo: Math.min(value.tempo, clampTempo(value.tempo)), seconds: value.seconds,
     clean: typeof value.clean === 'boolean' ? value.clean : null,
     ...(isAmount(value.count) && { count: value.count }),
     ...(measure !== undefined && { measure: measure as number }),
+    ...(seen && { seen }),
     ...(within !== undefined && { within: within === FREE_PLAY ? FREE_PLAY : dateOf(within as string) }),
   }];
 }

@@ -12,6 +12,9 @@ export const NAMES_ROOM = 26;
 /** Room for the clef, and for the clef and the time signature on the first line. */
 const HEAD = 38;
 const HEAD_FIRST = 60;
+/** More of it for a key signature: for each of its signs, and once after them. */
+const KEY_SIGN = 11;
+const KEY_PAD = 14;
 /** From a bar line to the bar's first note, and from the end of the last beat to a line's end. */
 const BAR_PAD = 18;
 const END_PAD = 6;
@@ -20,6 +23,9 @@ const SIGN_ROOM = 14;
 /** The least room a note takes, the least a beat takes, and the most a beat is stretched to. */
 const NOTE_ROOM = 24;
 const MIN_BEAT = 46;
+/** The same where no fret has two digits, as in the lines to read: a phone holds a whole bar of them, and a line is easier to read in one piece. */
+const TIGHT_NOTE = 15;
+const TIGHT_BEAT = 36;
 const MAX_BEAT = 150;
 /** A line may be drawn down to this share of its natural size before it is split. */
 const MIN_SHRINK = 0.88;
@@ -52,20 +58,28 @@ interface Options {
   available?: number;
   /** Leaves room for a sign before a bar's first note. */
   signs?: boolean;
+  /** How many sharps or flats its key signature has, on every line. */
+  keySigns?: number;
+  /** Notes closer to each other: none of its frets has two digits. */
+  tight?: boolean;
   /** The notes of the pattern's fullest beat, when they are already known. */
   fullest?: number;
 }
+
+/** The room a key signature takes after the clef. */
+export const keyRoom = (signs: number): number => (signs ? signs * KEY_SIGN + KEY_PAD : 0);
 
 const fullestBeat = (events: readonly PatternEvent[], bars: number) =>
   Math.max(1, ...Array.from({ length: bars }, (_, b) => notesPerBeat(events, b)).flat());
 
 export function layoutPattern(
-  events: readonly PatternEvent[], bars: number, { available = DEFAULT_WIDTH, signs = false, fullest = fullestBeat(events, bars) }: Options = {},
+  events: readonly PatternEvent[], bars: number, { available = DEFAULT_WIDTH, signs = false, keySigns = 0, tight = false, fullest = fullestBeat(events, bars) }: Options = {},
 ): PatternLayout {
   const pad = BAR_PAD + (signs ? SIGN_ROOM : 0);
-  const natural = Math.max(MIN_BEAT, fullest * NOTE_ROOM);
+  const natural = tight ? Math.max(TIGHT_BEAT, fullest * TIGHT_NOTE) : Math.max(MIN_BEAT, fullest * NOTE_ROOM);
+  const head = (first: boolean) => NAMES_ROOM + (first ? HEAD_FIRST : HEAD) + keyRoom(keySigns);
   const room = (beats: number, chunks: number, first: boolean) =>
-    NAMES_ROOM + (first ? HEAD_FIRST : HEAD) + chunks * pad + beats * natural + END_PAD;
+    head(first) + chunks * pad + beats * natural + END_PAD;
   const limit = available / MIN_SHRINK;
   // A bar stays whole where a line can hold it; otherwise it is split in halves, or into its beats.
   const split = [1, 2, BEATS].find(parts => room(BEATS / parts, 1, true) <= limit) ?? BEATS;
@@ -93,7 +107,7 @@ export function layoutPattern(
   const beatWidth = Math.min(MAX_BEAT, ...lines.map((line, i) =>
     natural + Math.max(0, available - room(beatsIn(line), line.length, i === 0)) / beatsIn(line)));
   const placed = lines.map((line, i) => {
-    let x = NAMES_ROOM + (i === 0 ? HEAD_FIRST : HEAD);
+    let x = head(i === 0);
     return line.map((piece): Chunk => {
       const start = x + pad;
       const end = start + beatsOf(piece) * beatWidth;
@@ -110,11 +124,9 @@ export function layoutPattern(
  * How large a pattern is drawn in `pixels`, from `least` to `most`: as large as
  * it goes without needing another line, and no larger once it takes three.
  */
-export function fitScale(events: readonly PatternEvent[], bars: number, { pixels, least, most, signs }: {
-  pixels: number; least: number; most: number; signs?: boolean;
-}): number {
+export function fitScale(events: readonly PatternEvent[], bars: number, { pixels, least, most, ...options }: Omit<Options, 'available' | 'fullest'> & { pixels: number; least: number; most: number }): number {
   const fullest = fullestBeat(events, bars);
-  const linesAt = (scale: number) => layoutPattern(events, bars, { available: pixels / scale, signs, fullest }).lines.length;
+  const linesAt = (scale: number) => layoutPattern(events, bars, { ...options, available: pixels / scale, fullest }).lines.length;
   const lines = linesAt(least);
   if (lines > 2) return least;
   let scale = least;

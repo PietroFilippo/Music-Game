@@ -14,13 +14,14 @@ const dayOf = (at: string) => new Date(at).toDateString();
 
 /**
  * How a part went, a point for each day it was played whole: one measure alone
- * goes faster, and says nothing of the part. Days without any practice are no
+ * goes faster, and a line read before is no longer at first sight: neither says
+ * anything of the part. Days without any practice are no
  * gaps, only the next point.
  */
 export function practiceDays(runs: readonly PracticeRun[], part: string, counted: boolean): PracticeDay[] {
   const days = new Map<string, PracticeDay>();
   for (const run of runs) {
-    if (run.part !== part || run.measure !== undefined) continue;
+    if (run.part !== part || run.measure !== undefined || run.seen) continue;
     const value = counted ? run.count : run.tempo;
     if (!value) continue;
     const clean = counted || run.clean;

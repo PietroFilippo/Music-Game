@@ -79,8 +79,24 @@ describe('choosing a session', () => {
     fireEvent.change(screen.getByLabelText('Work on'), { target: { value: 'chords' } });
     click('30 min');
     const { session } = JSON.parse(localStorage.getItem('musicgame.practicePrefs')!);
-    expect(session).toEqual({ length: 30, section: 'chords', level: 'easy', hands: null });
+    expect(session).toEqual({ length: 30, section: 'chords', level: 'easy', hands: null, reading: true });
     expect(plan().at(-1)).toBe('Music');
+  });
+
+  it('has a block of reading in the longer ones, which can be left out', async () => {
+    await openSetup();
+    const kinds = () => [...document.querySelectorAll('.practice-plan .label')].map(e => e.textContent);
+    expect(kinds()).toContain('Reading');
+    click('Sight-reading');
+    expect(kinds()).toEqual(['Warm-up', 'Focus', 'Another skill']);
+    click('Sight-reading');
+    // Ten minutes have no room for it; as the skill of the session it needs no block of its own.
+    click('10 min');
+    expect(screen.queryByRole('button', { name: 'Sight-reading' })).toBeNull();
+    click('20 min');
+    fireEvent.change(screen.getByLabelText('Work on'), { target: { value: 'reading' } });
+    expect(screen.queryByRole('button', { name: 'Sight-reading' })).toBeNull();
+    expect(kinds()).toEqual(['Warm-up', 'Focus', 'Another skill']);
   });
 
   it('shows the note left last time', async () => {

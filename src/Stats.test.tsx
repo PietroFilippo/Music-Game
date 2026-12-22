@@ -127,7 +127,7 @@ describe('practice on the guitar', () => {
     const tile = (label: string) => practice.getByText(label).parentElement!.querySelector('b')!.textContent;
     expect(tile('in the last 7 days')).toBe('20 min');
     expect(tile('in the last 30 days')).toBe('1 h 20');
-    expect(tile('exercises practiced')).toBe('1/38');
+    expect(tile('exercises practiced')).toBe('1/44');
     expect(practice.getByText(/^\d+ \w+: 60 bpm$/, { selector: 'li' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Start with Module 1' })).toBeDefined();
   });

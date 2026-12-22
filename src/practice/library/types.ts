@@ -4,6 +4,7 @@ import type { Text } from '../text';
 
 /** The sections of the library and the techniques in each, in the order they are listed. */
 export const SECTIONS = {
+  reading: ['rhythm-reading', 'melody-reading'],
   fretting: ['muting', 'independence', 'legato', 'shifts', 'bends', 'vibrato'],
   picking: ['alternate', 'string-changes', 'palm-muting', 'hybrid', 'fingerstyle', 'tapping'],
   arpeggios: ['triads', 'sevenths', 'sweep'],
@@ -34,6 +35,12 @@ export interface Part {
   id: string;
   name: Text;
   bars: Bar[];
+  /** Makes a new line from a seed, with more of the written notes in `weak` when it can; `bars` is one of them. */
+  deal?: (seed: number, weak?: readonly string[]) => Bar[];
+  /** The same in another key, by its pitch class from C; `bars` is one of them. */
+  inKey?: (pitch: number) => Bar[];
+  /** How `inKey` names its keys: by a scale, or by the root of its chords. */
+  keyNames?: 'major' | 'minor' | 'root';
   /** Beats a minute to begin at and to aim for. */
   tempo: { start: number; goal: number };
   /** What to know about this part only. */
@@ -69,6 +76,8 @@ export interface Exercise {
   faults: { fault: Text; fix: Text }[];
   /** Where to use it in music. */
   music: Text;
+  /** Read from the staff: its lines are made anew, played once, and their tab is hidden until then. */
+  reads?: true;
   /** Counted against the clock instead of played to it: how many in this many seconds. */
   count?: { seconds: number; goal: number };
 }

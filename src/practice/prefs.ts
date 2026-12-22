@@ -40,7 +40,7 @@ const KEY = 'musicgame.practicePrefs';
 const DEFAULTS: PracticePrefs = {
   view: 'exercises', filters: NO_FILTERS, staff: true, notes: false,
   metronome: { tempo: 80, beats: 4, subdivision: 1, on: 'every', accent: true },
-  session: { length: 20, section: null, level: 'easy', hands: null },
+  session: { length: 20, section: null, level: 'easy', hands: null, reading: true },
 };
 
 type Saved<T> = Partial<Record<keyof T, unknown>>;
@@ -72,6 +72,7 @@ export function loadPrefs(): PracticePrefs {
     session: {
       length: oneOf(session.length, LENGTHS, DEFAULTS.session.length), section: oneOf(session.section, SECTION_IDS, null),
       level: oneOf(session.level, LEVELS, DEFAULTS.session.level), hands: oneOf(session.hands, PLAYED_WITH, null),
+      reading: flag(session.reading, DEFAULTS.session.reading),
     },
   };
 }

@@ -1,9 +1,10 @@
 import { lazy, memo, Suspense, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useStringNames } from '../components/useStringNames';
 import { useI18n } from '../hooks/useI18n';
+import { KEY_SIGNATURES } from '../music/keys';
 import { TICKS_PER_QUARTER } from '../music/timing';
-import { describeBars } from './describe';
-import { fitScale, layoutPattern, middleOf, NAMES_ROOM, placeOf, type Chunk } from './layout';
+import { describeBars, describeStaff } from './describe';
+import { fitScale, keyRoom, layoutPattern, middleOf, NAMES_ROOM, placeOf, type Chunk } from './layout';
 import { BAR_TICKS, BEATS, beamed, beatOf, degreeOf, isPlayed, placeBars, triplets, type Bar, type PatternEvent } from './pattern';
 import { neededSigns, staffHeight } from './staff-room';
 import { chordText } from './text';
@@ -24,6 +25,10 @@ interface Props {
   label: string;
   /** The written notes above the tab. */
   staff?: boolean;
+  /** The tab, and with it the count: left out of a line to read from the staff. */
+  tab?: boolean;
+  /** A line to read: played once, not around and around, and with its notes closer together. */
+  once?: boolean;
   /** Marks how many notes each click holds. */
   groups?: boolean;
   /** The notes go on sounding over each other, marked "let ring". */
@@ -104,16 +109,18 @@ function useRoom(box: React.RefObject<HTMLElement | null>): { pixels: number; le
  * phone. A play-along moves a line over it through `cursor`, without rendering:
  * the page around it renders at every beat, the pattern does not.
  */
-export const PatternView = memo(function PatternView({ bars, label, staff = false, groups = false, ring = false, only = null, cursor }: Props) {
+export const PatternView = memo(function PatternView({ bars, label, staff = false, tab = true, once = false, groups = false, ring = false, only = null, cursor }: Props) {
   const { t, lang } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const space = useRoom(box);
   const events = useMemo(() => placeBars(bars), [bars]);
+  const keySigns = staff ? KEY_SIGNATURES[bars[0].key ?? 'C'].letters.length : 0;
   const { scale, width, beatWidth, lines } = useMemo(() => {
     const signs = staff && neededSigns(events, bars).some((needed, i) => events[i].onset === 0 && needed.some(Boolean));
-    const scale = space ? fitScale(events, bars.length, { ...space, signs }) : 1;
-    return { scale, ...layoutPattern(events, bars.length, { available: space && space.pixels / scale, signs }) };
-  }, [events, bars, space, staff]);
+    const options = { signs, keySigns, tight: once };
+    const scale = space ? fitScale(events, bars.length, { ...space, ...options }) : 1;
+    return { scale, ...layoutPattern(events, bars.length, { ...options, available: space && space.pixels / scale }) };
+  }, [events, bars, space, staff, keySigns, once]);
   const room = useMemo(() => (staff ? staffHeight(events, bars) : null), [staff, events, bars]);
 
   const lineRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -155,16 +162,19 @@ export const PatternView = memo(function PatternView({ bars, label, staff = fals
             {room && (
               <div className="pattern-staff" style={{ aspectRatio: `${width} / ${room.height}` }}>
                 <Suspense fallback={null}>
-                  <PatternStaff events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} room={room} first={i === 0} />
+                  <PatternStaff events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} room={room} first={i === 0} once={once} />
                 </Suspense>
               </div>
             )}
-            <TabLine events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} first={i === 0} groups={groups} ring={ring} only={only} />
+            {tab && (
+              <TabLine events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} first={i === 0} once={once} keySigns={keySigns}
+                groups={groups} ring={ring} only={only} />
+            )}
             <span className="pattern-cursor" aria-hidden="true" ref={el => { cursorRefs.current[i] = el; }} />
           </div>
         ))}
       </div>
-      <div className="visually-hidden">{describeBars(bars, t, lang).map((text, i) => <p key={i}>{text}</p>)}</div>
+      <div className="visually-hidden">{(tab ? describeBars(bars, t, lang) : describeStaff(bars, t, lang)).map((text, i) => <p key={i}>{text}</p>)}</div>
     </>
   );
 });
@@ -176,13 +186,16 @@ interface TabLineProps {
   width: number;
   beatWidth: number;
   first: boolean;
+  once: boolean;
+  /** Sharps or flats of the key signature on the staff above. */
+  keySigns: number;
   groups: boolean;
   ring: boolean;
   only: number | null;
 }
 
 /** One line of tab, with everything written around it. */
-function TabLine({ events, bars, line, width, beatWidth, first, groups, ring, only }: TabLineProps) {
+function TabLine({ events, bars, line, width, beatWidth, first, once, keySigns, groups, ring, only }: TabLineProps) {
   const { lang } = useI18n();
   const names = useStringNames();
   // The rows that this pattern uses, on every line of it: where each starts.
@@ -234,14 +247,14 @@ function TabLine({ events, bars, line, width, beatWidth, first, groups, ring, on
         <text key={letter} x={NAMES_ROOM + 13} y={stringY(1) + 6 + i * 16} textAnchor="middle" className="pattern-clef">{letter}</text>
       ))}
       {first && [0, 1].map(i => (
-        <text key={i} x={NAMES_ROOM + 42} y={stringY(1) + 12 + i * 23} textAnchor="middle" className="pattern-meter">{BEATS}</text>
+        <text key={i} x={NAMES_ROOM + 42 + keyRoom(keySigns)} y={stringY(1) + 12 + i * 23} textAnchor="middle" className="pattern-meter">{BEATS}</text>
       ))}
       {line.filter(c => c.closes).map(c => (c.to === bars.length * BAR_TICKS ? (
-        // A repeat sign: the pattern goes round.
+        // A repeat sign: the pattern goes round. Without its dots, the end of a line played once.
         <g key={c.to} className="pattern-repeat">
           <rect x={c.end - 3} y={stringY(0)} width={3} height={STRINGS} />
           <rect x={c.end - 6.5} y={stringY(0)} width={1} height={STRINGS} />
-          <circle cx={c.end - 11} cy={stringY(2)} r={2} /><circle cx={c.end - 11} cy={stringY(3)} r={2} />
+          {!once && <><circle cx={c.end - 11} cy={stringY(2)} r={2} /><circle cx={c.end - 11} cy={stringY(3)} r={2} /></>}
         </g>
       ) : <line key={c.to} x1={c.end} x2={c.end} y1={stringY(0)} y2={stringY(5)} className="pattern-barline" />))}
 

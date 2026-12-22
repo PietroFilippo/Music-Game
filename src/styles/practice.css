@@ -21,6 +21,7 @@
 .practice-pick-text { display: flex; flex-direction: column; gap: 6px; }
 .card.practice-pick h2 { margin: 0; font-size: var(--t2); line-height: 1.25; }
 .practice-pick-text > p:not(.label) { line-height: 1.5; color: var(--fg-2); }
+.practice-pick-text > p.practice-pick-why:not(.label) { font-size: 14px; color: var(--accent); }
 .practice-pick-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .practice-pick-actions .btn { flex: 1 1 auto; }
 
@@ -72,7 +73,18 @@
 
 .practice-pattern { display: flex; flex-direction: column; gap: var(--s4); --diagram-bg: var(--surface); }
 .practice-pattern-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
-.practice-pattern-head .toggle-chip { flex: none; }
+.practice-pattern-head .toggle-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+/* A new line, another key, the tab, the staff: beside the title where there is room, under it where there is none. */
+.practice-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.practice-key {
+  min-height: var(--tap-sm); padding: 6px 10px; border: 1px solid var(--outline); border-radius: 10px;
+  background: var(--elevated); color: var(--fg); font: inherit; font-size: 16px;
+}
+.practice-pattern-head .practice-missed { color: var(--accent); }
+@media (max-width: 599px) {
+  .practice-pattern-head:has(.practice-tools > :nth-child(2)) { flex-direction: column; }
+  .practice-tools { justify-content: flex-start; }
+}
 .card .practice-pattern-head h2 { margin: 0; font-size: var(--t2); line-height: 1.3; }
 .practice-pattern-head h2:focus { outline: none; }
 .practice-pattern-head p { margin-top: 4px; max-width: 72ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
@@ -206,6 +218,7 @@
 
 /* A timed session: what it holds before it starts */
 .practice-session .practice-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.practice-session .practice-warmups { grid-column: 1 / -1; justify-self: start; }
 .practice-last-note { padding: 10px 14px; border-left: 3px solid var(--accent); border-radius: 4px 10px 10px 4px; background: var(--bg-sunken); }
 .practice-plan { margin: 0; padding: 0; list-style: none; }
 .practice-plan li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: var(--s2); padding: 12px 0; border-top: 1px solid var(--line); }

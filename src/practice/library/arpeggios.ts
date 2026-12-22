@@ -1,4 +1,5 @@
 import { bar } from '../pattern';
+import { namesIn, triadIn, type TriadShape } from '../shapes';
 import type { Exercise } from './types';
 
 const reversed = (row: string) => row.split(' ').reverse().join(' ');
@@ -10,6 +11,18 @@ const sweep = (notes: string, fingers: string, root: string, chord: string) =>
 const lastSweep = (notes: string, fingers: string, root: string, chord: string) =>
   bar('8t*9 q', `${notes} ${reversed(notes)} ${notes}`.split(' ').slice(0, 9).join(' ') + ` =${notes.split(' ')[2]}`,
     { fingers: `${fingers} ${reversed(fingers)} ${fingers} -`, strokes: 'D*3 U*3 D*3 -', chords: `${chord} -*9`, root });
+
+// The teacher's ten shapes (src/music/handouts.ts), in A, with the fingers of
+// docs/practice/PICKING-ARPEGGIOS.md, part 4. Major and minor of a shape share its place on the neck.
+const SHAPES: Record<'E' | 'A' | 'D' | 'C' | 'G', TriadShape> = {
+  E: { major: '6/5 5/4 5/7 4/7 3/6 2/5 1/5', majorFingers: '2 1 4 4 3 2 2', minor: '6/5 6/8 5/7 4/7 3/5 2/5 1/5 1/8', minorFingers: '1 4 3 3 1 1 1 4' },
+  A: { major: '6/12 5/12 4/11 4/14 3/14 2/14 1/12', majorFingers: '2 2 1 3 3 3 1', minor: '6/12 5/12 5/15 4/14 3/14 2/13 1/12', minorFingers: '1 1 4 3 3 2 1' },
+  D: { major: '6/9 5/7 4/7 3/6 3/9 2/10 1/9', majorFingers: '4 2 2 1 1 2 1', minor: '6/8 5/7 4/7 4/10 3/9 2/10 1/8', minorFingers: '2 1 1 4 3 4 2' },
+  C: { major: '6/9 6/12 5/12 4/11 3/9 2/10 1/9 1/12', majorFingers: '1 4 4 3 1 2 1 4', minor: '6/12 5/12 4/10 3/9 2/10 2/13 1/12', minorFingers: '4 4 2 1 2 4 3' },
+  G: { major: '6/5 5/4 4/2 3/2 2/2 2/5 1/5', majorFingers: '4 3 1 1 1 4 4', minor: '6/5 5/3 4/2 3/2 3/5 2/5 1/5', minorFingers: '4 2 1 1 4 4 4' },
+};
+/** Where the lowest root of each shape is. */
+const ROOT_STRING = { E: 6, A: 5, D: 4, C: 5, G: 6 };
 
 export const ARPEGGIOS: Exercise[] = [
   {
@@ -116,6 +129,37 @@ export const ARPEGGIOS: Exercise[] = [
       { fault: { pt: 'Uma corda apaga a outra.', en: 'One string mutes another.' }, fix: { pt: 'Fique na ponta dos dedos. Na terceira parte é o contrário: o dedo 1 deita e segura as cordas na mesma casa.', en: 'Stay on your fingertips. The third part is the opposite: finger 1 lies flat and holds the strings at the same fret.' } },
     ],
     music: { pt: 'Pegue uma música em tom maior e troque um dos acordes maiores pelo menor: ouça o que muda.', en: 'Take a song in a major key and make one of its chords minor: hear what changes.' },
+  },
+  {
+    id: 'arpeggio-any-key', technique: 'triads', level: 'medium', styles: [], minutes: 5, hands: 'pick',
+    title: { pt: 'Arpejos em qualquer tom', en: 'Arpeggios in any key' },
+    purpose: {
+      pt: 'Tocar as dez formas de tríade a partir de qualquer fundamental, a maior e a menor no mesmo lugar do braço.',
+      en: 'Play the ten triad shapes from any root, major and minor in the same place on the neck.',
+    },
+    before: ['triad-shape', 'major-to-minor'],
+    how: [
+      { pt: 'Ache primeiro a fundamental mais grave, na corda que o nome da parte diz, e só então toque.', en: 'First find the lowest root, on the string the name of the part gives, and only then play.' },
+      { pt: 'Suba até a nota mais aguda, desça até a mais grave e volte à fundamental. Depois, o mesmo na menor.', en: 'Go up to the highest note, down to the lowest, and back to the root. Then do the same in minor.' },
+      { pt: 'Quando sair limpo, sorteie outro tom: a forma é a mesma, em outra casa.', en: 'Once it is clean, draw another key: the shape is the same, at another fret.' },
+    ],
+    parts: (['E', 'A', 'D', 'C', 'G'] as const).map(shape => {
+      const inKey = (pitch: number) => triadIn(SHAPES[shape], pitch);
+      return {
+        id: `shape-${shape.toLowerCase()}`, tempo: { start: 50, goal: 80 }, inKey, keyNames: 'root' as const, bars: inKey(9), notes: namesIn(inKey(9)),
+        name: { pt: `Forma ${shape}, corda ${ROOT_STRING[shape]}`, en: `${shape} shape, string ${ROOT_STRING[shape]}` },
+        ...(shape === 'D' && { note: { pt: 'Na maior, o dedo 1 desliza na corda 3 para chegar à casa de cima, e volta.', en: 'In the major shape, finger 1 slides along string 3 to reach the higher fret, and back.' } }),
+      };
+    }),
+    done: {
+      pt: 'Três tons sorteados seguidos, limpos a 80, sem procurar a fundamental.',
+      en: 'Three keys drawn in a row, clean at 80, without hunting for the root.',
+    },
+    faults: [
+      { fault: { pt: 'Você demora a achar a fundamental.', en: 'You take long to find the root.' }, fix: { pt: 'Faça antes “Uma nota nas seis cordas” com a nota do tom.', en: 'Do “One note on six strings” first, with the note of the key.' } },
+      { fault: { pt: 'Notas na mesma casa soam juntas.', en: 'Notes on the same fret ring together.' }, fix: { pt: 'Role o dedo de uma corda para a outra em vez de deitá-lo sobre as duas.', en: 'Roll the finger from one string to the next instead of laying it across both.' } },
+    ],
+    music: { pt: 'Pegue os acordes de uma música e toque o arpejo de cada um perto do anterior, sem mudar de região.', en: 'Take the chords of a song and play each one’s arpeggio near the one before, without moving to another part of the neck.' },
   },
   {
     id: 'sevenths', technique: 'sevenths', level: 'medium', styles: ['jazz', 'blues', 'funk'], minutes: 5, hands: 'pick',

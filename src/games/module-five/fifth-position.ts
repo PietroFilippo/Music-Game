@@ -1,6 +1,7 @@
 import type { FretMarker } from '../../components/Fretboard';
-import { fretsForVexKey, positionKey, vexKeyToMidi, type FretPosition } from '../../music/guitar';
+import { positionKey, vexKeyToMidi, type FretPosition } from '../../music/guitar';
 import { pitchReasons, type KeyId } from '../../music/keys';
+import { FIFTH_POSITION, fifthPlaceAt, fifthPositionOf, fifthRoute, fingerNumber, inFifthHand, STRETCH_BACK, STRETCH_FORWARD } from '../../music/positions';
 import type { RhythmLine } from '../../music/timing';
 import type { BoardView, Choice, Copy, ModuleTwoQuestion as Question, NotatedPosition } from '../fretboard/model';
 import { FIRST_POSITION, firstPositionOf, notated, parseVexKey, readingCopy, readingVexKey } from './common';
@@ -10,24 +11,7 @@ import { keyCopy, keyedDrawing, keyedLine, keyedSound, realPitches } from './key
 // Topic 10, Fifth Position (docs/ROADMAP.md, Module 5): the hand at fret 5,
 // the four notes that need a stretch, and which position holds a phrase.
 
-/** Fifth position: the index finger on fret 5, one finger per fret, frets 5–8. */
-export const FIFTH_POSITION: [number, number] = [5, 8];
-/** What its stretches add: the index finger back to fret 4, the little finger forward to fret 9. */
-const STRETCH_BACK = FIFTH_POSITION[0] - 1;
-const STRETCH_FORWARD = FIFTH_POSITION[1] + 1;
-
-const inHand = (p: FretPosition) => p.fret >= FIFTH_POSITION[0] && p.fret <= FIFTH_POSITION[1];
-
-/**
- * The written note's places in fifth position: the one on frets 5–8 or, for a
- * note they do not have, the places a stretch reaches (two for C♯4, F♯4, B4
- * and G♯5).
- */
-export function fifthPositionOf(vexKey: string): FretPosition[] {
-  const reached = fretsForVexKey(vexKey, STRETCH_FORWARD).filter(p => p.fret >= STRETCH_BACK);
-  const still = reached.filter(inHand);
-  return still.length ? still : reached;
-}
+export { FIFTH_POSITION, fifthPositionOf, fifthRoute };
 
 const chromatic = (from: string, to: string) => Array.from(
   { length: vexKeyToMidi(to) - vexKeyToMidi(from) + 1 }, (_, i) => readingVexKey(vexKeyToMidi(from) + i));
@@ -40,30 +24,12 @@ const chromatic = (from: string, to: string) => Array.from(
  */
 export const FIFTH_POSITION_NOTES = chromatic('a/3', 'c/6');
 /** The notes frets 5–8 do not have, low to high: C♯4, F♯4, B4 and G♯5. */
-export const STRETCH_NOTES = FIFTH_POSITION_NOTES.filter(key => !fifthPositionOf(key).some(inHand));
+export const STRETCH_NOTES = FIFTH_POSITION_NOTES.filter(key => !fifthPositionOf(key).some(inFifthHand));
 
 /** The finger that plays a place in fifth position: '1' to '4' on frets 5–8, the index `back` at fret 4, the little finger `forward` at fret 9. */
 export type FifthFinger = '1' | '2' | '3' | '4' | 'back' | 'forward';
 export const fifthFinger = ({ fret }: FretPosition): FifthFinger => (fret === STRETCH_BACK ? 'back'
   : fret === STRETCH_FORWARD ? 'forward' : String(fret - STRETCH_BACK) as FifthFinger);
-/** Its number, stretched or not. */
-export const fingerNumber = ({ fret }: FretPosition) => Math.min(4, Math.max(1, fret - STRETCH_BACK));
-
-/**
- * Where note `i` of a phrase is played in fifth position. A note that needs a
- * stretch takes the finger the notes beside it leave free: B4 before C5, which
- * needs the index finger at fret 5, goes to the little finger at fret 9. With
- * both free it is the index finger's, the easier stretch.
- */
-function fifthPlaceAt(pitches: readonly string[], i: number): FretPosition {
-  const beside = [pitches[i - 1], pitches[i + 1]].filter(key => key !== undefined).map(fifthPositionOf)
-    .filter(places => places.length === 1).map(([p]) => fingerNumber(p));
-  const clashes = (p: FretPosition) => beside.filter(finger => finger === fingerNumber(p)).length;
-  return fifthPositionOf(pitches[i]).reduce((best, p) => (clashes(p) < clashes(best) ? p : best));
-}
-
-/** Where each note of a phrase that fits fifth position is played there. */
-export const fifthRoute = (pitches: readonly string[]) => pitches.map((_, i) => fifthPlaceAt(pitches, i));
 
 const within = (from: string, to: string) => (vexKey: string) =>
   vexKeyToMidi(vexKey) >= vexKeyToMidi(from) && vexKeyToMidi(vexKey) <= vexKeyToMidi(to);

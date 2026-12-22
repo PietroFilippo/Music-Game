@@ -13,6 +13,7 @@ import { EXERCISE_COUNT, EXERCISES, LEVELS, SECTION_IDS, SECTIONS, sectionOf, ST
 import { AREAS, hasWords, matches, NO_FILTERS, pickExercise, PLAYED_WITH, TIMES, type Filters } from './pick';
 import { loadPrefs, savePrefs } from './prefs';
 import { prose, type Text } from './text';
+import { needsWork } from './weak';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** "today", "yesterday", "3 days ago", by the calendar. */
@@ -71,7 +72,7 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
   const narrowed = on > 0 || search.trim() !== '';
   const suggestion = EXERCISES.find(e => e.id === picked.at(-1));
   const pick = () => {
-    const found = pickExercise(shown, lastPracticed, picked);
+    const found = pickExercise(shown, lastPracticed, picked, Date.now(), Math.random, needsWork);
     if (found) setPicked([...picked, found.id]);
   };
   // With one exercise to pick from, the button that picks gives way to the one that opens it.
@@ -112,6 +113,7 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
           {suggestion && <p className="label">{t('practice.pick.label')}</p>}
           <h2 id="practice-pick">{suggestion ? say(suggestion.title) : t('practice.pick.title')}</h2>
           <p>{suggestion ? say(suggestion.purpose) : t(narrowed ? 'practice.pick.textFiltered' : 'practice.pick.text')}</p>
+          {suggestion && needsWork(suggestion.id) && <p className="practice-pick-why">{t('practice.pick.why')}</p>}
           {suggestion && <Labels exercise={suggestion} />}
         </div>
         <div className="practice-pick-actions">

@@ -43,22 +43,25 @@ const DAY = 24 * 60 * 60 * 1000;
 const LONG_AGO = 14;
 /** How many of the last ones are left out while there are others. */
 const RECENT = 3;
+/** How much more likely is one that the quizzes ask for. */
+const LEAN = 3;
 
 /**
  * Picks an exercise at random: the longer ago it was practiced, the more
- * likely. The last few practiced, and those `skipped` a moment ago, are left
- * out while there are others.
+ * likely, and more so when the quizzes say it `needsWork`. The last few
+ * practiced, and those `skipped` a moment ago, are left out while there are
+ * others.
  */
 export function pickExercise(
   exercises: readonly Exercise[], last: (id: PracticeId) => string | undefined, skipped: readonly PracticeId[] = [],
-  now = Date.now(), random = Math.random,
+  now = Date.now(), random = Math.random, needsWork: (id: PracticeId) => boolean = () => false,
 ): Exercise | null {
   if (!exercises.length) return null;
   const dated = exercises.map(exercise => ({ exercise, at: Date.parse(last(exercise.id) ?? '') || 0 }));
   const recent = dated.filter(e => e.at > 0).sort((a, b) => b.at - a.at).slice(0, RECENT).map(e => e.exercise.id);
   const without = (ids: readonly PracticeId[]) => dated.filter(e => !ids.includes(e.exercise.id));
   const pool = [without([...recent, ...skipped]), without(skipped), without(skipped.slice(-1)), dated].find(p => p.length > 0)!;
-  const weights = pool.map(e => 1 + Math.min(LONG_AGO, Math.max(0, now - e.at) / DAY));
+  const weights = pool.map(e => (1 + Math.min(LONG_AGO, Math.max(0, now - e.at) / DAY)) * (needsWork(e.exercise.id) ? LEAN : 1));
   let at = random() * weights.reduce((sum, w) => sum + w, 0);
   return (pool.find((_, i) => (at -= weights[i]) < 0) ?? pool[pool.length - 1]).exercise;
 }

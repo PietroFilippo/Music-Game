@@ -7,11 +7,13 @@ import type { PracticeId } from './ids';
 import { exerciseOf, LEVELS, SECTION_IDS } from './library';
 import { Past } from './Past';
 import { PLAYED_WITH } from './pick';
-import { canSwap, LENGTHS, planSession, swapBlock, type Block } from './plan';
+import { canSwap, LENGTHS, planSession, readsIn, swapBlock, type Block } from './plan';
 import { loadPrefs, savePrefs, type SessionPrefs } from './prefs';
 import { clearTimed, closeTimed, loadTimed, minutesLeft, saveTimed, startTimed, TIMED_KEY } from './timed';
+import { needsWork } from './weak';
 
-const plan = (choices: SessionPrefs) => planSession(choices.length, choices, { last: lastPracticed });
+const picking = { last: lastPracticed, needsWork };
+const plan = (choices: SessionPrefs) => planSession(choices.length, choices, picking);
 
 /** Chooses how long to practice and what, and shows the session before it starts. */
 export function SessionSetup({ onStart }: { onStart: () => void }) {
@@ -36,7 +38,7 @@ export function SessionSetup({ onStart }: { onStart: () => void }) {
   };
   const swap = (index: number) => {
     const before = [...(skipped[index] ?? []), blocks[index].id!];
-    const to = swapBlock(blocks, index, choices.length, choices, before, { last: lastPracticed });
+    const to = swapBlock(blocks, index, choices.length, choices, before, picking);
     const alone = to.length === blocks.length && to.every((block, i) => i === index || block.id === blocks[i].id);
     // With another skill the rest was planned again: nothing was offered in those blocks yet.
     setSkipped(alone ? { ...skipped, [index]: before } : { [index]: before });
@@ -114,6 +116,12 @@ export function SessionSetup({ onStart }: { onStart: () => void }) {
             <Choice label={t('practice.filter.hands')} value={choices.hands ?? ''}
               options={[['', t('practice.filter.any')], ...PLAYED_WITH.map(h => [h, t(`practice.with.${h}`)] as const)]}
               onChange={v => change({ hands: PLAYED_WITH.find(h => h === v) ?? null })} />
+            {/* Reading as the skill of the session needs no block of its own. */}
+            {readsIn(choices.length) && choices.section !== 'reading' && (
+              <button type="button" className="toggle-chip practice-warmups" aria-pressed={choices.reading} onClick={() => change({ reading: !choices.reading })}>
+                {t('practice.session.reading')}
+              </button>
+            )}
           </div>
           <ol className="practice-plan" aria-label={t('practice.session.plan')}>
             {blocks.map((block, i) => (

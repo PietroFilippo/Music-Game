@@ -2,6 +2,7 @@ import { act, configure, fireEvent, render, screen, waitFor, within } from '@tes
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import type { LoopOptions, LoopPlan } from '../audio/loop';
+import { recordAttempt } from '../store/attempts';
 import { allPractice, practiceRecord } from '../store/practice';
 // App loads these on demand. Loaded here first, that takes little, but still a moment when every test file runs at once.
 import './ExercisePage';
@@ -51,7 +52,7 @@ describe('the list of exercises', () => {
     choose('Technique', 'sweep');
     choose('Level', 'hard');
     expect(rows()).toEqual(['Sweep: the turn', 'Four- to six-string sweep']);
-    expect(screen.getByText('2 of 38 exercises')).toBeDefined();
+    expect(screen.getByText('2 of 44 exercises')).toBeDefined();
     click('Show all');
     expect(rows()).toEqual(all);
     // The button that had the focus is gone.
@@ -215,6 +216,84 @@ describe('an exercise', () => {
     fireEvent.click(within(screen.getByRole('group', { name: 'Parts' })).getByRole('button', { name: /The roll/ }));
     expect(stop).toHaveBeenCalled();
     expect(practiceRecord('sweep-three')).toBeUndefined();
+  });
+
+  it('reads a new line from the staff alone, and shows its tab once it was played', async () => {
+    await openExercise('read-first');
+    const line = () => document.querySelector('.practice-pattern .visually-hidden')!.textContent;
+    const first = line();
+    expect(document.querySelector('.pattern-tab')).toBeNull();
+    expect(first).toContain('no key signature');
+    // Neither a fret nor a note is told to who hears the page.
+    expect(first).not.toMatch(/fret|string \d|\b[A-G]\b/);
+    expect(screen.queryByRole('button', { name: 'Hear the notes too' })).toBeNull();
+    click('Play along');
+    expect(last.options).toMatchObject({ tempo: 50, notes: false, laps: 1 });
+    finish();
+    expect(screen.getByText('Right the first time?')).toBeDefined();
+    expect(document.querySelector('.pattern-tab')).not.toBeNull();
+    // It can be heard before the answer, which waits.
+    click('Listen');
+    expect(last.options).toMatchObject({ notes: true });
+    act(() => { last.options.onEnd!({ finished: true, laps: 1, seconds: 8, tempo: 50 }); });
+    screen.getByRole('button', { name: 'Yes, right' }).focus();
+    click('Yes, right');
+    expect(practiceRecord('read-first')).toMatchObject({ parts: { high: { tempo: 53, best: 50 } }, runs: [{ clean: true }] });
+    expect(document.activeElement).toBe(screen.getAllByRole('button', { name: 'New line' }).at(-1));
+    fireEvent.click(document.activeElement!);
+    expect(line()).not.toBe(first);
+    expect(document.querySelector('.pattern-tab')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Play along' }));
+  });
+
+  it('counts only the first time a line is read, until there is a new one', async () => {
+    await openExercise('read-first');
+    const play = (answer: string) => { click('Play along'); finish(); click(answer); };
+    play('Not yet');
+    expect(screen.getByText(/^That is fine. Play this line once more/)).toBeDefined();
+    play('Yes, right');
+    expect(screen.getByText('Now you have this line. Read a new one, at 50 bpm.')).toBeDefined();
+    expect(practiceRecord('read-first')!.parts.high.best).toBeUndefined();
+    expect(practiceRecord('read-first')!.runs.map(r => !!r.seen)).toEqual([false, true]);
+    // Looked up or heard first is not at first sight either.
+    fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
+    click('Tab');
+    play('Yes, right');
+    fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
+    click('Listen');
+    play('Yes, right');
+    expect(practiceRecord('read-first')!.parts.high.best).toBeUndefined();
+    fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
+    play('Yes, right');
+    expect(practiceRecord('read-first')!.parts.high.best).toBe(50);
+  });
+
+  it('says that a line has notes missed in the quizzes, and names them only with the tab', async () => {
+    recordAttempt('primeira-posicao', 'find-c/5', 'wrong', 900);
+    vi.spyOn(Math, 'random').mockReturnValue(0.4);
+    await openExercise('read-first');
+    expect(screen.getByText('This line has notes you missed in the quizzes.')).toBeDefined();
+    click('Tab');
+    expect(screen.getByText('Notes in this line that you missed in the quizzes: C')).toBeDefined();
+    vi.restoreAllMocks();
+  });
+
+  it('plays a shape in any key, and keeps the key from one part to the next', async () => {
+    await openExercise('scale-any-key');
+    choose('Key', '3');
+    expect(screen.getByText('Notes: E♭ F G A♭ B♭ C D')).toBeDefined();
+    click('Another key');
+    expect((screen.getByLabelText('Key') as HTMLSelectElement).value).not.toBe('3');
+    choose('Key', '1');
+    fireEvent.click(screen.getByRole('button', { name: /Minor, string 5/ }));
+    expect(screen.getByText('Notes: C♯ D♯ E F♯ G♯ A B')).toBeDefined();
+    expect(screen.getByRole('option', { name: 'C♯ minor', selected: true })).toBeDefined();
+    // A key asked for in the middle of a question takes the question away: it was about the other one.
+    click('Play along');
+    finish();
+    choose('Key', '9');
+    expect(screen.queryByText('Was it clean?')).toBeNull();
+    expect(screen.getByText('Notes: A B C D E F G')).toBeDefined();
   });
 
   it('counts changes in a minute', async () => {

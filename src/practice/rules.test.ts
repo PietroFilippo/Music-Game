@@ -80,6 +80,11 @@ describe('what to do after a try', () => {
   it('goes back to the whole pattern after one clean measure', () => {
     expect(tried({ whole: false, tempo: 90 })).toEqual({ verdict: 'whole', tempo: 90 });
   });
+  it('goes on to a new line, at the same tempo, after one that had been seen', () => {
+    expect(tried({ seen: true })).toEqual({ verdict: 'learned', tempo: 60 });
+    expect(tried({ seen: true, tempo: 80 })).toEqual({ verdict: 'learned', tempo: 80 });
+    expect(tried({ seen: true, clean: false })).toEqual({ verdict: 'again', tempo: 60 });
+  });
   it('plays about twenty seconds, and three times at least', () => {
     expect(lapsFor(1, 60)).toBe(5);
     expect(lapsFor(1, 120)).toBe(10);

@@ -1,15 +1,14 @@
 import type { FretMarker, MarkerTone } from '../../components/Fretboard';
 import { fretsForVexKey, positionKey, type FretPosition } from '../../music/guitar';
 import { LETTERS, spell, type Accidental, type LetterNote, type SpelledNote } from '../../music/notes';
+import { FIRST_POSITION, firstPositionOf } from '../../music/positions';
 import { staffStep, staffPlace, placeWithAccidental } from '../../music/staff-place';
 import { NECK_FRETS, type BoardView, type Choice, type Copy, type NotatedPosition } from '../fretboard/model';
 
 // Shared by Module 5's question banks and lessons. Every pitch is a written
 // guitar pitch, as a VexFlow key such as 'bb/3'; the guitar sounds an octave lower.
 
-/** First position: the index finger on fret 1, one finger per fret, frets 0–4. */
-export const FIRST_POSITION: [number, number] = [0, 4];
-const FIRST_POSITION_LAST_FRET = FIRST_POSITION[1];
+export { FIRST_POSITION, firstPositionOf };
 
 // Between the naturals, the spelling common keys use: F♯, C♯ and G♯ from
 // G, D and A major; B♭ and E♭ from F and B♭ major. One spelling per pitch,
@@ -51,8 +50,6 @@ export const octaveShift = (vexKey: string, octaves: number) => {
 
 /** Every place on frets 0–12 that plays the written note, lowest fret first. */
 export const placesOf = (vexKey: string) => fretsForVexKey(vexKey, NECK_FRETS);
-/** The written note's places in first position: one, or two for B4. */
-export const firstPositionOf = (vexKey: string) => fretsForVexKey(vexKey, FIRST_POSITION_LAST_FRET);
 
 /** The position and its spelling, for the feedback's tab and staff. */
 export const notated = (p: FretPosition, vexKey: string): NotatedPosition =>

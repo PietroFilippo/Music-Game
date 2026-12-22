@@ -1,8 +1,10 @@
 import type { Translate } from '../hooks/useI18n';
+import { accidentalWords, describeFigure, describeRest, describeSignature, staffPlace } from '../music/staff-place';
 import { TICKS_PER_QUARTER } from '../music/timing';
 import type { Language } from '../types';
 import type { Grip } from './library';
-import { beatOf, isPlayed, placeBars, type Bar, type PatternEvent } from './pattern';
+import { beamed, beatOf, isPlayed, placeBars, triplets, type Bar, type PatternEvent } from './pattern';
+import { neededSigns, writtenKeys } from './staff-room';
 import { chordText } from './text';
 
 // What a tab shows, in words, for screen readers.
@@ -56,6 +58,33 @@ export function describeBars(bars: readonly Bar[], t: Translate, language: Langu
       return `${sameBeat ? ', ' : `${k > 0 ? '; ' : ''}${countOf(e, t, language)}: `}${chord}${eventText(e, all[k - 1], t)}`;
     });
     return `${t('practice.loop.measure', { n: i + 1 })}. ${inside.join('')}.`;
+  });
+}
+
+/**
+ * Each measure of a line to read, as its staff shows it: the figures and where
+ * they sit. Neither the notes nor their counts are named, since finding them is
+ * the exercise.
+ */
+export function describeStaff(bars: readonly Bar[], t: Translate, language: Language): string[] {
+  const events = placeBars(bars);
+  const signs = neededSigns(events, bars);
+  const joined = beamed(events).filter(group => group.length > 1).flat();
+  const inThree = triplets(events).flatMap(group => group.events);
+  // On one pitch the place is said once.
+  const places = new Set(events.filter(isPlayed).flatMap(e => writtenKeys(e, bars)));
+  const say = (event: PatternEvent, i: number) => {
+    const extra = [event.dot && t('practice.say.dot'), event.triplet && inThree.includes(event) && t('practice.say.triplet'), event.reach === '=' && t('practice.say.tied')];
+    if (!isPlayed(event)) return [describeRest(event.duration, language), ...extra].filter(Boolean).join(', ');
+    const [key] = writtenKeys(event, bars);
+    const place = places.size > 1 || i === 0 ? staffPlace(key, language) : '';
+    const sign = signs[i][0] && accidentalWords(key.replace(/^(.)[#b]?/, `$1${signs[i][0]}`), language);
+    return [describeFigure(event.duration, language, joined.includes(event)), ...extra, event.notes[0].dead && t('practice.say.crossed'), place, sign].filter(Boolean).join(', ');
+  };
+  return bars.map((_, bar) => {
+    const inside = events.flatMap((e, i) => (e.bar === bar ? [say(e, i)] : []));
+    const head = bar === 0 ? `4/4, ${describeSignature(bars[0].key ?? 'C', language)}. ` : '';
+    return `${head}${t('practice.loop.measure', { n: bar + 1 })}. ${inside.join('; ')}.`;
   });
 }
 

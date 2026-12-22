@@ -1,4 +1,6 @@
 import { OPEN_STRING_MIDI, writtenVexKey } from '../music/guitar';
+import { signatureSign } from '../music/keys';
+import type { LetterNote } from '../music/notes';
 import { staffStep } from '../music/staff-place';
 import { beamed, type Bar, type PatternEvent, type PatternNote } from './pattern';
 
@@ -11,7 +13,9 @@ export function writtenKey(note: PatternNote, { flats, respell }: Pick<Bar, 'fla
   const key = writtenVexKey({ string: note.string, fret }, flats ? 'b' : '#');
   const [name, octave] = key.split('/');
   const [from, to] = respell?.split('=') ?? [];
-  return name === from ? `${to}/${octave}` : key;
+  if (name !== from) return key;
+  // The octave's number changes at C: the B under it is also called C flat, and the C above a B, B sharp.
+  return `${to}/${Number(octave) + (to === 'cb' ? 1 : to === 'b#' ? -1 : 0)}`;
 }
 
 const sounding = (note: PatternNote) => OPEN_STRING_MIDI[note.string] + (note.bend ?? note.fret);
@@ -25,8 +29,9 @@ export function writtenKeys(event: PatternEvent, bars: readonly Bar[]): string[]
 
 /**
  * The sign each written note needs, by event and then by note: a sharp or flat
- * holds until the bar line, and a natural sign takes it back. A line of the
- * page that begins inside a bar, at tick `lineStart`, writes them again.
+ * holds until the bar line, and a natural sign takes it back. What the key
+ * signature gives needs none. A line of the page that begins inside
+ * a bar, at tick `lineStart`, writes them again.
  */
 export function neededSigns(events: readonly PatternEvent[], bars: readonly Bar[], lineStart = 0): ('' | '#' | 'b' | 'n')[][] {
   let bar = -1;
@@ -40,13 +45,13 @@ export function neededSigns(events: readonly PatternEvent[], bars: readonly Bar[
       bar = event.bar;
       inForce = new Map();
     }
-    // Muted strings are written without signs, and change none.
-    if (event.notes.every(note => note.dead)) return writtenKeys(event, bars).map(() => '');
+    // Muted strings are written without signs, and change none; a tie brings its sign along over the bar line, for its own note alone.
+    if (event.notes.every(note => note.dead) || (event.reach === '=' && event.onset === 0)) return writtenKeys(event, bars).map(() => '');
     return writtenKeys(event, bars).map(key => {
       const [name, octave] = key.split('/');
       const place = `${name[0]}/${octave}`;
       const sign = name.slice(1);
-      const before = inForce.get(place) ?? '';
+      const before = inForce.get(place) ?? signatureSign(bars[event.bar].key ?? 'C', name[0].toUpperCase() as LetterNote);
       inForce.set(place, sign);
       return sign === before ? '' : (sign || 'n') as '#' | 'b' | 'n';
     });
