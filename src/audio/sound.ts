@@ -23,6 +23,9 @@ const EFFECTS: Record<SoundEffect, Pattern> = {
 };
 
 const SECONDS = 1.2;
+// Plucks kept ready. A held one takes up to about 1 MB, and rhythm questions use
+// many pitches and lengths, so the least recently used go first.
+const MAX_BUFFERS = 48;
 
 let context: AudioContext | null | undefined;
 const buffers = new Map<string, AudioBuffer>();
@@ -91,8 +94,11 @@ function pluckBuffer(ctx: AudioContext, midi: number, damping: number, hold?: nu
   if (!buffer) {
     buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate);
     buffer.getChannelData(0).set(pluckSamples(midiToFrequency(midi), ctx.sampleRate, seconds, damping));
-    buffers.set(key, buffer);
   }
+  // Set again so the map's order is the order of use.
+  buffers.delete(key);
+  buffers.set(key, buffer);
+  if (buffers.size > MAX_BUFFERS) buffers.delete(buffers.keys().next().value!);
   return buffer;
 }
 

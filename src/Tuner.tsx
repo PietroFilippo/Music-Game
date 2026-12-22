@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
 import { playNotes } from './audio/sound';
 import { readTuning } from './audio/tuning';
 import { Icon } from './components/Icon';
 import { useI18n } from './hooks/useI18n';
 import { useMicrophonePitch } from './hooks/useMicrophonePitch';
+import { usePageHidden } from './hooks/usePageHidden';
 import { OPEN_STRING_LETTERS, OPEN_STRING_MIDI } from './music/guitar';
 import { shortNoteLabel, spell, spelledLabel } from './music/notes';
 import { useSettings } from './SettingsContext';
@@ -28,6 +30,10 @@ export function Tuner({ onBack }: { onBack: () => void }) {
   const { t } = useI18n();
   const { settings } = useSettings();
   const mic = useMicrophonePitch();
+  // The microphone is let go where the tuner cannot be seen: a background tab, a locked phone or the desktop tray.
+  const hidden = usePageHidden();
+  const { stop } = mic;
+  useEffect(() => { if (hidden) stop(); }, [hidden, stop]);
   const reading = mic.frequency === null ? null : readTuning(mic.frequency);
   const shown = reading ?? PLACEHOLDER;
   const format = settings.notation === 'solfege' ? 'solfege' : 'letter';
@@ -47,7 +53,11 @@ export function Tuner({ onBack }: { onBack: () => void }) {
         <section className="tuner" aria-labelledby="tuner-title">
           <div className="tuner-left">
             <p className="tuner-intro">{t('tuner.intro')}</p>
-            <div className="card tuner-readout" aria-live="polite">
+            <div className="card tuner-readout">
+              {/* The reading changes many times a second: announce the string and what to do, not every number. */}
+              <p className="visually-hidden" role="status">
+                {reading && `${t('tuner.stringLabel', { n: reading.string + 1 })}, ${stringName(reading.string)}: ${t(`tuner.${reading.state}`)}`}
+              </p>
               <div className={`tuner-reading tuner-${shown.state}${reading ? '' : ' is-idle'}`} aria-hidden={!reading}>
                 <p className="label">{t('tuner.stringLabel', { n: shown.string + 1 })}</p>
                 <p className="tuner-note readout">{stringName(shown.string)}</p>

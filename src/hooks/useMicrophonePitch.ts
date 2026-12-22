@@ -85,6 +85,14 @@ export function useMicrophonePitch() {
       setError('unavailable');
       return;
     }
+    // The microphone was unplugged, or its permission taken back.
+    const lost = () => {
+      if (current !== generation.current) return;
+      stop();
+      setStatus('error');
+      setError('unavailable');
+    };
+    stream.getTracks().forEach(track => track.addEventListener?.('ended', lost));
     const sampleRate = ctx.sampleRate;
     const buffer = new Float32Array(FFT_SIZE);
     const recent: number[] = [];
@@ -107,7 +115,7 @@ export function useMicrophonePitch() {
       }
     }, INTERVAL_MS);
     setStatus('listening');
-  }, []);
+  }, [stop]);
 
   return { status, error, frequency, start, stop };
 }

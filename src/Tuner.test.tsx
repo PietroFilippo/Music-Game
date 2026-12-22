@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { useMicrophonePitch } from './hooks/useMicrophonePitch';
+import { setShellHidden } from './hooks/usePageHidden';
 import { SettingsProvider } from './SettingsContext';
 import { Tuner } from './Tuner';
 
@@ -98,6 +99,52 @@ describe('tuner', () => {
     expect(getUserMedia).toHaveBeenCalledWith({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
+  });
+
+  describe('with a working microphone', () => {
+    const track = Object.assign(new EventTarget(), { stop: vi.fn() });
+    const listening = async () => {
+      track.stop.mockClear();
+      vi.stubGlobal('AudioContext', class {
+        sampleRate = 8000;
+        createAnalyser() { return { fftSize: 0, getFloatTimeDomainData() {} }; }
+        createMediaStreamSource() { return { connect() {} }; }
+        async close() {}
+      });
+      const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [track] });
+      Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true });
+      renderTuner();
+      fireEvent.click(screen.getByRole('button', { name: 'Turn on microphone' }));
+      await screen.findByRole('button', { name: 'Turn off microphone' });
+    };
+
+    it('lets go of it when the window goes to the tray or the tab to the background', async () => {
+      await listening();
+      act(() => setShellHidden(true));
+      expect(track.stop).toHaveBeenCalledTimes(1);
+      act(() => setShellHidden(false));
+      expect(screen.getByRole('button', { name: 'Turn on microphone' })).toBeDefined();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('says so when it is unplugged', async () => {
+      await listening();
+      act(() => { track.dispatchEvent(new Event('ended')); });
+      expect(screen.getByRole('alert').textContent).toContain('microphone');
+      expect(screen.getByRole('button', { name: 'Turn on microphone' })).toBeDefined();
+    });
+  });
+
+  it('announces the string and what to do, not every number', () => {
+    heard.value = { status: 'listening', frequency: 80 };
+    const { rerender } = renderTuner();
+    const said = () => screen.getByRole('status').textContent;
+    const first = said();
+    expect(first).toMatch(/^String 6, E: /);
+    // A few cents later the announcement is the same, so nothing is read out again.
+    heard.value = { status: 'listening', frequency: 80.2 };
+    rerender(<SettingsProvider><Tuner onBack={() => {}} /></SettingsProvider>);
+    expect(said()).toBe(first);
   });
 
   it('releases the microphone when audio setup fails', async () => {
