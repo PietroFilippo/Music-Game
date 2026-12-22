@@ -97,21 +97,23 @@ export function entryOf(timed: Timed): PracticeSession | null {
 /**
  * Keeps an ended session, and forgets it as one under way. It stays under way
  * when it could not be kept: false then, to try again. By that time another
- * tab may have gone further with it: what that one has is left alone.
+ * tab may have gone further with it: what that one has is left alone, and
+ * "elsewhere" says that the session is no longer this tab's to write.
  */
-export function keepEnded(entry: PracticeSession): boolean {
+export function keepEnded(entry: PracticeSession): 'here' | 'elsewhere' | false {
   const under = loadTimed();
-  if (under?.from === entry.from && under.last > entry.at) return true;
+  if (under?.from === entry.from && under.last > entry.at) return 'elsewhere';
   const there = allPractice().sessions.find(session => session.from === entry.from);
   const further = !!there && there.at >= entry.at;
   const kept = !further ? keepSession(entry) : !entry.note || !!there.note || noteSession(entry.from, entry.note);
-  if (kept) clearTimed(entry.from);
-  return kept;
+  if (!kept) return false;
+  clearTimed(entry.from);
+  return further ? 'elsewhere' : 'here';
 }
 /** Ends a session without its closing screen. */
 export function closeTimed(timed: Timed): boolean {
   const entry = entryOf(timed);
-  if (entry) return keepEnded(entry);
+  if (entry) return keepEnded(entry) !== false;
   clearTimed(timed.from);
   return true;
 }

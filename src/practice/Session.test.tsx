@@ -289,6 +289,10 @@ describe('a session under way', () => {
     'neither moves on nor ends with a tab that takes it as block %i is over', async (at, until, spent, left) => {
       await start();
       for (let i = 1; i < at; i++) click('Next block');
+      // The block ends between two of the moments the session is saved by itself: the end is what finds out.
+      wait(2);
+      click('Pause');
+      click('Resume');
       wait(until);
       const taken = { ...loadTimed()!, spent, owner: 'other' };
       localStorage.setItem(TIMED_KEY, JSON.stringify(taken));
@@ -317,8 +321,18 @@ describe('a session under way', () => {
     const further = { from: '2026-12-22T10:00:00.000Z', at: '2026-12-22T10:05:00.000Z', seconds: 125, minutes: 10, exercises: [], note: 'from there' };
     act(() => { keepSession(further); });
     otherTab(null);
+    const field = screen.getByLabelText('A note for next time') as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: 'from here' } });
+    click('Done');
+    // It says so before it is left, and has nothing more to write.
+    expect(screen.getByText(/^This session went on in another tab/)).toBeDefined();
+    expect(field.readOnly).toBe(true);
+    fireEvent.change(field, { target: { value: 'from here, later' } });
+    wait(1);
+    expect(allPractice().sessions).toEqual([further]);
     click('Done');
     await settle();
+    expect(screen.getByRole('button', { name: 'Start session' })).toBeDefined();
     expect(allPractice().sessions).toEqual([further]);
   });
 
@@ -336,6 +350,24 @@ describe('a session under way', () => {
     click('End session');
     expect(screen.getByRole('heading', { name: 'Session done' })).toBeDefined();
     expect(loadSession().since).not.toBeNull();
+  });
+
+  it('goes on from the tempo reached in another tab after a reload too', async () => {
+    const part = exerciseOf('pressure').parts[0];
+    const waiting = {
+      length: 10, index: 0, spent: [9000, 0], from: '2026-12-22T10:00:00.000Z', last: '2026-12-22T10:00:09.000Z', owner: 'before the reload',
+      blocks: [{ kind: 'warmup', minutes: 2, id: 'pressure' }, { kind: 'music', minutes: 3 }],
+    };
+    localStorage.setItem(TIMED_KEY, JSON.stringify(waiting));
+    window.history.replaceState({ route: 'session' }, '');
+    render(<App />);
+    await screen.findByRole('timer');
+    const tempo = () => screen.getByRole('slider', { name: 'Tempo', hidden: true }).getAttribute('value');
+    const before = Number(tempo());
+    act(() => { saveTempo('pressure', part.id, before + 7); });
+    otherTab(JSON.stringify({ ...waiting, spent: [30_000, 0], last: '2026-12-22T10:00:30.000Z', owner: 'other' }));
+    click('Resume');
+    expect(tempo()).toBe(String(before + 7));
   });
 
   it('lists an exercise that was tried, however short its block, and keeps the note however the screen is left', async () => {

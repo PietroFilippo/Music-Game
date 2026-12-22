@@ -112,13 +112,14 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
     return true;
   };
   /** Takes the session as it is by now, whoever wrote it last, to go on with it or to end it. False when it is over. */
-  const take = (toGoOn: boolean): boolean => {
+  const take = (toGoOn: boolean, opening = false): boolean => {
     const stored = loadTimed();
     if (stored?.from !== first.from) {
       follow(stored);
       return false;
     }
-    if (me.current && stored.owner !== me.current) setReturns(n => n + 1);
+    // Another tab may have practiced since the exercise was read, also when this one was only reloaded and waits.
+    if (!opening && stored.owner !== me.current) setReturns(n => n + 1);
     me.current = `${Date.now()} ${Math.random()}`;
     timed.current = { ...stored, owner: me.current };
     setIndex(stored.index);
@@ -127,7 +128,7 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
     if (toGoOn) pauseFreePlay();
     return true;
   };
-  useEffect(() => { if (going) take(true); }, []);
+  useEffect(() => { if (going) take(true, true); }, []);
   const exit = () => {
     save();
     onExit();
@@ -326,21 +327,29 @@ function Done({ session, leave, onExit }: { session: PracticeSession; leave: Mut
   const { t } = useI18n();
   const say = useProse();
   const [note, setNote] = useState('');
-  const [failed, setFailed] = useState(false);
+  // Why the note is not kept: no room for it, or another tab has gone further with the session, which is that one's from then on.
+  const [problem, setProblem] = useState<'full' | 'elsewhere' | null>(null);
+  const elsewhere = useRef(false);
   const draft = useRef(note);
   draft.current = note.trim();
   // The note as it was kept; null while the session itself is not. Until then it stays under way, and can be ended again.
   const kept = useRef<string | null>(null);
-  const keep = (): boolean => {
+  const keep = (): typeof problem => {
     const text = draft.current;
-    if (text === kept.current) return true;
+    if (elsewhere.current) return 'elsewhere';
+    if (text === kept.current) return null;
     const done = kept.current === null ? keepEnded({ ...session, note: text }) : noteSession(session.from, text);
+    elsewhere.current = done === 'elsewhere';
     if (done) kept.current = text;
-    setFailed(!done);
-    return done;
+    const now = elsewhere.current ? 'elsewhere' : done ? null : 'full';
+    setProblem(now);
+    return now;
   };
-  // With no room for the note, the first try to leave says so.
-  const exit = () => { if (keep() || failed) onExit(); };
+  // What the screen has not said yet is said before it is left.
+  const exit = () => {
+    const now = keep();
+    if (!now || now === problem) onExit();
+  };
   leave.current = exit;
   useEffect(() => {
     keep();
@@ -393,9 +402,9 @@ function Done({ session, leave, onExit }: { session: PracticeSession; leave: Mut
           )}
           <label className="practice-note">
             <span className="label">{t('practice.session.note')}</span>
-            <textarea rows={3} maxLength={MAX_NOTE} value={note} placeholder={t('practice.session.notePlaceholder')} onChange={e => setNote(e.target.value)} />
+            <textarea rows={3} maxLength={MAX_NOTE} value={note} readOnly={problem === 'elsewhere'} placeholder={t('practice.session.notePlaceholder')} onChange={e => setNote(e.target.value)} />
           </label>
-          <p role="status" className="practice-said">{failed && t('practice.saveFailed')}</p>
+          <p role="status" className="practice-said">{problem && t(problem === 'full' ? 'practice.saveFailed' : 'practice.session.elsewhere')}</p>
           <button type="button" className="btn btn-primary btn-block" onClick={exit}>{t('practice.session.done')}</button>
         </section>
       </main>
