@@ -94,7 +94,7 @@ export function KeyLesson({ id, onExit, onPractice }: LessonProps & { id: KeyLes
     const last = c.spelled({ letter: letters[letters.length - 1], accidental: sign });
     return `${last} → ${k.keyName(key)}`;
   };
-  const relatives = SIGNED_KEYS.map(key => `${k.keyName(key)} – ${k.keyName(key, 'minor')}`).join('; ');
+  const relatives = (['C', ...SIGNED_KEYS] as const).map(key => `${k.keyName(key)} – ${k.keyName(key, 'minor')}`).join('; ');
   const inMajor = keyedLine('G', 'q q q q | q q h', ['d/4', 'g/4', 'b/4', 'a/4', 'e/4', 'f#/4', 'g/4']);
   const inMinor = keyedLine('G', 'q q q q | q q h', ['e/4', 'g/4', 'b/4', 'a/4', 'f#/4', 'd#/4', 'e/4']);
   const gScale = ['g/3', 'a/3', 'b/3', 'c/4', 'd/4', 'e/4', 'f#/4', 'g/4', 'a/4', 'b/4', 'c/5', 'd/5', 'e/5', 'f#/5', 'g/5'];
@@ -105,7 +105,7 @@ export function KeyLesson({ id, onExit, onPractice }: LessonProps & { id: KeyLes
   const toBarline = keyedLine('C', 'q q q q | q q h', ['f#/4', 'g/4', 'f#/4', 'e/4', 'f/4', 'e/4', 'c/4']);
   const octaves = keyedLine('C', 'q q q q | w', ['f#/4', 'a/4', 'd/5', 'f/5', 'e/5']);
   const cancelsSign = keyedLine('C', 'q q q q', ['f#/4', 'g/4', 'f/4', 'e/4']);
-  const cancelsKey = keyedLine('G', 'q q q q | h h', ['g/4', 'f/4', 'e/4', 'f/4', 'f#/4', 'g/4']);
+  const cancelsKey = keyedLine('F', 'q q q q | h h', ['a/4', 'b/4', 'c/5', 'b/4', 'bb/4', 'a/4']);
   const tiedOver = keyedLine('C', 'h h~ | q q h', ['e/4', 'f#/4', 'e/4', 'f/4']);
   const reminder = keyedLine('G', 'q q h | q q h', ['b/4', 'c#/5', 'd/5', 'c/5', 'b/4', 'g/4'], { courtesy: [3] });
   const riff = ['g/4', 'f/4', 'd/4', 'f/4', 'f#/4', 'g/4'];
@@ -114,8 +114,8 @@ export function KeyLesson({ id, onExit, onPractice }: LessonProps & { id: KeyLes
   const steps: Record<KeyLessonId, LessonStep[]> = {
     armaduras: [
       step('Sinais que valem para a música toda', 'Signs for the whole piece',
-        `A armadura de clave é o grupo de sustenidos ou bemóis entre a clave e a fórmula de compasso, repetido no começo de cada pauta. Cada sinal muda uma letra na música inteira: com ${k.signedNotes('D')} na armadura, todo ${letter('F')} é ${sharps[0]} e todo ${letter('C')} é ${sharps[1]}, sem outro sinal ao lado da nota. As duas linhas são a mesma melodia: a primeira escreve cada sustenido; a segunda diz tudo uma vez só, na armadura. Sem armadura, as sete letras são naturais.`,
-        `A key signature is the group of sharps or flats between the clef and the time signature, repeated at the start of every staff. Each sign changes one letter for the whole piece: with ${k.signedNotes('D')} in the signature, every ${letter('F')} is ${sharps[0]} and every ${letter('C')} is ${sharps[1]}, with no sign beside the note. Both lines are the same tune: the first writes out each sharp; the second says it once, in the signature. With no signature, all seven letters are natural.`,
+        `A armadura de clave é o grupo de sustenidos ou bemóis entre a clave e a fórmula de compasso, repetido no começo de cada pauta. Cada sinal altera uma nota na música inteira: com ${k.signedNotes('D')} na armadura, todo ${letter('F')} é ${sharps[0]} e todo ${letter('C')} é ${sharps[1]}, sem outro sinal antes da nota. As duas linhas são a mesma melodia: a primeira escreve cada sustenido; a segunda diz tudo uma vez só, na armadura. Sem armadura, as sete notas são naturais.`,
+        `A key signature is the group of sharps or flats between the clef and the time signature, repeated at the start of every staff. Each sign changes one letter for the whole piece: with ${k.signedNotes('D')} in the signature, every ${letter('F')} is ${sharps[0]} and every ${letter('C')} is ${sharps[1]}, with no sign before the note. Both lines are the same tune: the first writes out each sharp; the second says it once, in the signature. With no signature, all seven letters are natural.`,
         <>
           {figures([
             { caption: text('Um sustenido em cada nota', 'A sharp on each note'), node: staff(spelledOut) },
@@ -124,8 +124,8 @@ export function KeyLesson({ id, onExit, onPractice }: LessonProps & { id: KeyLes
           {listen({ line: signed })}
         </>),
       step('Em todas as oitavas', 'In every octave',
-        `O sinal é escrito numa linha só, mas vale para a letra em todas as oitavas. Com ${sharps[0]} na armadura, o sustenido fica na 5ª linha e muda também o ${letter('F')} do 1º espaço e o da 3ª linha suplementar inferior: ${r.list(threeFs.map(n))}. Na primeira posição: ${route(threeFs)}. Ler ${letter('F')} natural nas oitavas em que o sinal não aparece é o engano mais comum.`,
-        `The sign is written on one line only, but it applies to that letter in every octave. With ${sharps[0]} in the signature, the sharp sits on the 5th line and also changes the ${letter('F')} in the 1st space and the one on the 3rd ledger line below the staff: ${r.list(threeFs.map(n))}. In first position: ${route(threeFs)}. Reading a plain ${letter('F')} in the octaves where the sign is not drawn is the most common slip.`,
+        `O sinal é escrito numa linha ou num espaço só, mas vale para essa nota em todas as oitavas. Com ${sharps[0]} na armadura, o sustenido fica na 5ª linha e muda também o ${letter('F')} do 1º espaço e o da 3ª linha suplementar inferior: ${r.list(threeFs.map(n))}. Na primeira posição: ${route(threeFs)}. Ler ${letter('F')} natural nas oitavas em que o sinal não aparece é o engano mais comum.`,
+        `The sign is written on one line or space only, but it applies to that letter in every octave. With ${sharps[0]} in the signature, the sharp sits on the 5th line and also changes the ${letter('F')} in the 1st space and the one on the 3rd ledger line below the staff: ${r.list(threeFs.map(n))}. In first position: ${route(threeFs)}. Reading a plain ${letter('F')} in the octaves where the sign is not drawn is the most common slip.`,
         <>
           <StaffDiagram clef="treble" signature="G" width={300} height={172}
             notes={threeFs.map(key => ({ vexKey: splitKey(key).place, label: `${k.shortName(key)}${parseVexKey(key).octave}` }))} />
@@ -154,7 +154,7 @@ export function KeyLesson({ id, onExit, onPractice }: LessonProps & { id: KeyLes
           {listen({ line: inMajor, label: k.keyName('G') }, { line: inMinor, label: k.keyName('G', 'minor') })}
         </>),
       step('No seu instrumento', 'On your guitar',
-        `Toque a escala de ${k.keyName('G')} na primeira posição, de ${n(gScale[0])} (${place(gScale[0])}) a ${n(gScale[gScale.length - 1])} (${place(gScale[gScale.length - 1])}), dizendo o nome de cada nota. Os ${letter('F')} são sustenidos nas duas oitavas: ${route(gSharps)}. Depois leia a linha: olhe a armadura (${k.signedNotes('D')}), ache as notas que ela muda e só então toque: ${realPitches(exercise).map(place).join(' – ')}. Use Ouvir para conferir.`,
+        `Toque a escala de ${k.keyName('G')} na primeira posição, de ${n(gScale[0])} (${place(gScale[0])}) a ${n(gScale[gScale.length - 1])} (${place(gScale[gScale.length - 1])}), dizendo o nome de cada nota. Todo ${letter('F')} é sustenido, nas duas oitavas: ${route(gSharps)}. Depois leia a linha: olhe a armadura (${k.signedNotes('D')}), ache as notas que ela muda e só então toque: ${realPitches(exercise).map(place).join(' – ')}. Use Ouvir para conferir.`,
         `Play the ${k.keyName('G')} scale in first position, from ${n(gScale[0])} (${place(gScale[0])}) to ${n(gScale[gScale.length - 1])} (${place(gScale[gScale.length - 1])}), saying each note’s name. Every ${letter('F')} is sharp, in both octaves: ${route(gSharps)}. Then read the line: look at the signature (${k.signedNotes('D')}), find the notes it changes, and only then play: ${realPitches(exercise).map(place).join(' – ')}. Use Listen to check.`,
         <>
           {staff(exercise, { names: false })}
@@ -164,8 +164,8 @@ export function KeyLesson({ id, onExit, onPractice }: LessonProps & { id: KeyLes
     ],
     'acidentes-compasso': [
       step('Até a barra de compasso', 'Until the barline',
-        `Um sinal escrito ao lado de uma nota, fora da armadura, vale dali até a barra de compasso, para todas as notas na mesma linha ou no mesmo espaço. A nota 1 tem um ♯: é ${k.noteName('f#/4')}. A nota 3 está no mesmo espaço e não precisa de outro: também é ${k.noteName('f#/4')}. A barra de compasso encerra o sinal: a nota 5 volta a ser ${k.noteName('f/4')} natural. Os nomes embaixo dizem o que cada nota é.`,
-        `A sign written beside a note, outside the key signature, holds from there to the barline, for every note on the same line or space. Note 1 has a ♯: it is ${k.noteName('f#/4')}. Note 3 is in the same space and needs no sign: it is ${k.noteName('f#/4')} too. The barline ends the sign: note 5 is ${k.noteName('f/4')} natural again. The names below say what each note is.`,
+        `Um sinal escrito antes de uma nota, fora da armadura, vale dali até a barra de compasso, para todas as notas na mesma linha ou no mesmo espaço. A nota 1 tem um ♯: é ${k.noteName('f#/4')}. A nota 3 está no mesmo espaço e não precisa de outro ♯: também é ${k.noteName('f#/4')}. A barra de compasso encerra o sinal: a nota 5 volta a ser ${k.noteName('f/4')} natural. Os nomes embaixo dizem o que cada nota é.`,
+        `A sign written before a note, outside the key signature, holds from there to the barline, for every note on the same line or space. Note 1 has a ♯: it is ${k.noteName('f#/4')}. Note 3 is in the same space and needs no sign: it is ${k.noteName('f#/4')} too. The barline ends the sign: note 5 is ${k.noteName('f/4')} natural again. The names below say what each note is.`,
         <>
           {staff(toBarline)}
           {listen({ line: toBarline })}
@@ -179,8 +179,8 @@ export function KeyLesson({ id, onExit, onPractice }: LessonProps & { id: KeyLes
           {listen({ line: octaves })}
         </>),
       step('O bequadro (♮)', 'The natural sign (♮)',
-        `O bequadro desfaz um sustenido ou um bemol: a nota volta a ser natural. Na primeira linha, ele desfaz o ♯ escrito na nota 1. Na segunda, desfaz a armadura, que faz de todo ${letter('F')} um ${sharps[0]}: a nota 2 é ${letter('F')} natural, e a nota 4, no mesmo espaço, também. O bequadro dura como qualquer sinal: até a barra de compasso. Depois dela volta a valer a armadura, e a nota 5 é ${sharps[0]}.`,
-        `The natural sign takes back a sharp or a flat: the note is natural again. In the first line it takes back the ♯ written on note 1. In the second it takes back the key signature, which makes every ${letter('F')} an ${sharps[0]}: note 2 is ${letter('F')} natural, and so is note 4, in the same space. A natural lasts as long as any other sign: until the barline. After it the signature applies again, and note 5 is ${sharps[0]}.`,
+        `O bequadro desfaz um sustenido ou um bemol: a nota volta a ser natural. Na primeira linha, ele desfaz o ♯ escrito na nota 1. Na segunda, desfaz a armadura, que faz de todo ${letter('B')} um ${flats[0]}: a nota 2 é ${letter('B')} natural, e a nota 4, na mesma linha, também. O bequadro dura como qualquer sinal: até a barra de compasso. Depois dela volta a valer a armadura, e a nota 5 é ${flats[0]}. Para ter ${flats[0]} de novo antes da barra, seria preciso escrever um ♭.`,
+        `The natural sign takes back a sharp or a flat: the note is natural again. In the first line it takes back the ♯ written on note 1. In the second it takes back the key signature, which makes every ${letter('B')} a ${flats[0]}: note 2 is ${letter('B')} natural, and so is note 4, on the same line. A natural lasts as long as any other sign: until the barline. After it the signature applies again, and note 5 is ${flats[0]}. To have ${flats[0]} again before the barline, a ♭ would have to be written.`,
         <>
           {figures([
             { caption: text('Desfaz um ♯ do compasso', 'Takes back a ♯ in the measure'), node: staff(cancelsSign) },
@@ -196,7 +196,7 @@ export function KeyLesson({ id, onExit, onPractice }: LessonProps & { id: KeyLes
           {listen({ line: tiedOver })}
         </>),
       step('Lembretes', 'Reminders',
-        `Às vezes a partitura traz um sinal que as regras dispensam, para evitar dúvida: é o acidente de precaução, muitas vezes entre parênteses. Aqui, o ♯ da nota 2 acabou na barra de compasso, e a nota 4 já seria ${k.noteName('c/5')} natural; o ♮ entre parênteses só confirma. Ele aparece depois da barra ou em outra oitava. Muitas edições escrevem esses lembretes sem parênteses: a leitura é a mesma.`,
+        `Às vezes a partitura traz um sinal que as regras dispensam, para evitar dúvida: é o acidente de precaução, muitas vezes entre parênteses. Aqui, o ♯ da nota 2 acabou na barra de compasso, e a nota 4 já seria ${k.noteName('c/5')} natural; o ♮ entre parênteses só confirma. Esses lembretes aparecem depois da barra ou em outra oitava, e muitas edições os escrevem sem parênteses: a leitura é a mesma.`,
         `Sometimes the music has a sign the rules do not require, to prevent doubt: a courtesy accidental, often in parentheses. Here the ♯ on note 2 ended at the barline, so note 4 would be ${k.noteName('c/5')} natural anyway; the ♮ in parentheses only confirms it. You will see them after a barline or in another octave. Many editions write these reminders without parentheses: they read the same.`,
         <>
           {staff(reminder)}

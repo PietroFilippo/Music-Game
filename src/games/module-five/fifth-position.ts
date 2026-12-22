@@ -92,15 +92,16 @@ export interface FifthPhrase {
  * chords and small cadences that end on a note of the key's main chord. Each
  * answer comes in every length from four to seven notes and in different keys,
  * and the note that decides comes early, in the middle or last. Shapes repeat
- * from one answer to the next (E3 B3 E4 G4 B4 E5 G5 is first position only,
+ * from one answer to the next (G3 B3 D4 G4 B4 D5 G5 is first position only,
  * A3 E4 A4 C5 E5 A5 C6 fifth only), and most phrases that fit fifth position
- * have ledger lines below the staff too, so A3 has to be told from G3.
+ * have ledger lines below the staff too, so A3 has to be told from G3. None
+ * has E3: on the open 6th string, a hand in fifth position can play it too.
  */
 export const FIFTH_PHRASES: readonly FifthPhrase[] = [
   // First position only: something below A3.
   { key: 'C', rhythm: 'q q q q | h h', pitches: ['c/4', 'd/4', 'e/4', 'c/4', 'g/3', 'c/4'] },
   { key: 'G', rhythm: 'q q q q | w', pitches: ['b/3', 'a/3', 'g/3', 'f#/3', 'g/3'] },
-  { key: 'G', rhythm: 'q q q q | q q h', pitches: ['e/3', 'b/3', 'e/4', 'g/4', 'b/4', 'e/5', 'g/5'] },
+  { key: 'G', rhythm: 'q q q q | q q h', pitches: ['g/3', 'b/3', 'd/4', 'g/4', 'b/4', 'd/5', 'g/5'] },
   { key: 'D', rhythm: 'h q q | h h', pitches: ['d/4', 'a/3', 'f#/3', 'a/3', 'd/4'] },
   { key: 'F', rhythm: 'q q q q', pitches: ['f/4', 'c/4', 'a/3', 'f/3'] },
   { key: 'C', rhythm: 'q q q q | q q h', pitches: ['c/5', 'e/5', 'g/5', 'c/5', 'g/4', 'g/3', 'c/4'] },
@@ -117,14 +118,14 @@ export const FIFTH_PHRASES: readonly FifthPhrase[] = [
   { key: 'D', rhythm: 'q q q q', pitches: ['f#/5', 'e/5', 'c#/5', 'd/5'] },
   { key: 'G', rhythm: 'q q q q', pitches: ['a/3', 'b/3', 'd/4', 'g/4'] },
   { key: 'C', rhythm: 'q q q q | q q h', pitches: ['b/3', 'e/4', 'g#/4', 'b/4', 'e/5', 'g#/5', 'e/5'] },
-  { key: 'D', rhythm: 'q q q q | q q h', pitches: ['a/4', 'b/4', 'a/4', 'f#/4', 'd/4', 'c#/4', 'd/4'] },
+  { key: 'D', rhythm: 'q q q q | q q h', pitches: ['a/3', 'd/4', 'a/4', 'd/5', 'c#/5', 'a/4', 'd/5'] },
   // Neither: something below A3 and something above G♯5.
   { key: 'G', rhythm: 'q q q q | w', pitches: ['b/5', 'g/5', 'd/5', 'g/4', 'g/3'] },
-  { key: 'C', rhythm: 'h q q | h h', pitches: ['e/3', 'e/4', 'a/4', 'e/5', 'a/5'] },
+  { key: 'C', rhythm: 'h q q | h h', pitches: ['g/3', 'e/4', 'c/5', 'a/5', 'g/5'] },
   { key: 'G', rhythm: 'q q q q | h h', pitches: ['g/3', 'd/4', 'g/4', 'd/5', 'a/5', 'g/5'] },
   { key: 'F', rhythm: 'q q q q | h h', pitches: ['c/5', 'a/5', 'f/5', 'a/4', 'f/4', 'f/3'] },
   { key: 'D', rhythm: 'q q q q | q q h', pitches: ['a/3', 'f#/3', 'd/4', 'a/4', 'f#/5', 'a/5', 'd/5'] },
-  { key: 'C', rhythm: 'q q q q | q q h', pitches: ['e/5', 'a/5', 'e/5', 'c/5', 'e/4', 'e/3', 'a/3'] },
+  { key: 'C', rhythm: 'q q q q | q q h', pitches: ['e/5', 'a/5', 'e/5', 'c/5', 'e/4', 'g/3', 'a/3'] },
 ];
 
 /** A phrase as a line of music, with each note at the given places in turn. */
@@ -231,7 +232,8 @@ export function fifthPositionQuestions(c: Copy): Question[][] {
   // The stretches say how far the finger goes, not to which fret: the fret is what the learner works out.
   const fingerNames = c.language === 'pt' ? ['indicador', 'médio', 'anelar', 'mínimo'] : ['index', 'middle', 'ring', 'little'];
   const fingerChoices: Choice[] = [
-    ...fingerNames.map((name, i) => ({ value: String(i + 1), label: text(`Dedo ${i + 1} (${name})`, `Finger ${i + 1} (${name})`) })),
+    // Only fingers 1 and 4 also stretch, so only they need telling apart from their stretch.
+    ...fingerNames.map((name, i) => ({ value: String(i + 1), label: `${text('Dedo', 'Finger')} ${i + 1} (${name})${i % 3 ? '' : text(', sem abertura', ', no stretch')}` })),
     { value: 'back', label: text('Dedo 1 esticado uma casa para trás', 'Finger 1 stretched back one fret') },
     { value: 'forward', label: text('Dedo 4 esticado uma casa para a frente', 'Finger 4 stretched forward one fret') },
   ];
@@ -306,7 +308,7 @@ export function fifthPositionQuestions(c: Copy): Question[][] {
       `A quinta tem todas as notas de ${fifthLow} a ${fifthHigh}; ${r.list(tooLow.map(r.named))} ${tooLow.length > 1 ? 'ficam' : 'fica'} abaixo delas.`,
       `Fifth position has every note from ${fifthLow} to ${fifthHigh}; ${r.list(tooLow.map(r.named))} ${tooLow.length > 1 ? 'are' : 'is'} below them.`,
     ) : text(
-      `A quinta, de ${fifthLow} a ${fifthHigh}, ${answer === 'both' ? 'também a tem' : 'tem a frase'} inteira${stretched.length ? `, esticando um dedo para ${r.list(stretched.map(r.named))}` : ''}.`,
+      `A quinta, de ${fifthLow} a ${fifthHigh}, ${answer === 'both' ? 'também tem' : 'tem'} a frase inteira${stretched.length ? `, esticando um dedo para ${r.list(stretched.map(r.named))}` : ''}.`,
       `Fifth position, from ${fifthLow} to ${fifthHigh}, holds ${answer === 'both' ? 'it too' : 'the whole phrase'}${stretched.length ? `, stretching a finger for ${r.list(stretched.map(r.named))}` : ''}.`,
     );
     const firstPlaces = pitches.map(p => firstPositionOf(p)[0]);

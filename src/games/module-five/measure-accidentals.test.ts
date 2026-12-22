@@ -61,7 +61,7 @@ const shown = (name: string) => name.replace('#', '♯').replace(/b$/, '♭');
 
 describe('accidentals in the measure: every line', () => {
   it('fills 4/4 in first position, draws the signs its pitches need, and rings the note asked about', () => {
-    expect(pool).toHaveLength(66);
+    expect(pool).toHaveLength(68);
     for (const q of pool) {
       const { key, pitches, ring } = partsOf(q);
       const visual = rhythmVisual(q.answer.visual);
@@ -125,7 +125,7 @@ describe('accidentals in the measure: which note it is', () => {
       share(asked, a => read(a.key, a.notes, { ...RIGHT, ...rules })[a.ring] === a.answer)]));
     // A single missed rule leaves the questions about the other rules right; missing them all does not pass.
     expect(scores['reads only the signature']).toBeLessThanOrEqual(0.58);
-    expect(scores['does both']).toBeLessThanOrEqual(0.55);
+    expect(scores['does both']).toBeLessThanOrEqual(0.57);
     for (const [name, score] of Object.entries(scores)) expect(score, name).toBeLessThanOrEqual(0.85);
     // Reading each note by the sign beside it and the signature alone: earlier signs forgotten.
     const forgets = share(asked, ({ key, notes, ring, answer }) => {
@@ -134,6 +134,26 @@ describe('accidentals in the measure: which note it is', () => {
       return n.place.replace('/', `${sign}/`) === answer;
     });
     expect(forgets).toBeLessThanOrEqual(0.6);
+  });
+
+  it('has lines where the signs do not tell which letter is asked', () => {
+    const open = byKind('pitch').map(q => asked.find(a => a.q === q)!).filter(({ q, notes, ring }) => {
+      const signed = new Set(notes.slice(0, ring + 1).filter(n => n.sign).map(n => n.place[0].toUpperCase()));
+      const offered = new Set(choiceOf(q).choices.map(c => c.value[0]));
+      return [...signed].filter(l => offered.has(l)).length === 2 || !signed.has(choiceOf(q).correct[0]);
+    });
+    expect(open.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('says of a tied sign that the tie took it over the barline, for the tied note only', () => {
+    for (const { q, notes, ring } of asked.filter(({ notes, ring }) => notes.some((n, i) => i < ring && n.tiedOn))) {
+      const tied = notes.findIndex(n => n.tiedOn);
+      if (notes[tied].place !== notes[ring].place) continue;
+      expect(q.explanation, q.id).toMatch(new RegExp(`^The tie carries the [♯♭♮] on note ${tied} to note ${tied + 1} only`));
+      if (q.answer.kind === 'choice') {
+        expect(q.answer.choices.map(c => c.why).join(' '), q.id).toContain(`if the tie carried the ${{ '#': '♯', b: '♭', n: '♮' }[notes[tied - 1].sign]} on note ${tied} past note ${tied + 1}`);
+      }
+    }
   });
 
   it('explains reminders, ties, octaves and barlines as the drawing shows them', () => {
@@ -184,6 +204,11 @@ describe('accidentals in the measure: which sign it needs', () => {
     const copy = (real: string) => real.slice(1, -2);
     expect(share(items, i => i.correct === (copy(i.real) || NO_SIGN))).toBeLessThanOrEqual(0.5);
     expect(share(items, i => i.correct === (copy(i.real) || 'n'))).toBeLessThanOrEqual(0.6);
+    // Going by the signature alone, as if nothing were written earlier in the measure.
+    expect(share(items, ({ key, real, correct }) => {
+      const given = keyedLetters(key)[real[0].toUpperCase()] ?? '';
+      return correct === (copy(real) === given ? NO_SIGN : copy(real) || 'n');
+    })).toBeLessThanOrEqual(0.5);
   });
 });
 
@@ -211,6 +236,9 @@ describe('accidentals in the measure: decks and wording', () => {
     expect(find(pool, 'pitch-C-q.q.q.q-f#4.g4.f#4.e4-3')).toBe('The ♯ on note 1 holds until the barline on this line or space: note 3 is F♯ too.');
     expect(find(pool, 'pitch-G-q.q.q.q-f4.g4.d5.f#5-4')).toBe('The ♮ on note 1 is on the F in another octave: it counts on its own line or space only. The key signature applies, with F♯: note 4 is F♯.');
     expect(find(pool, 'pitch-Bb-h.h~_q.q.h-a4.b4.c5.bb4-5')).toBe('The tie carries the ♮ on note 2 to note 3 only; for any other note, it ended at the barline. The key signature applies again, with B♭ and E♭: note 5 is B♭.');
+    expect(find(pool, 'pitch-C-q.q.q.q_w-e4.g#4.a4.b4.c5-3')).toBe('The ♯ on note 2 counts on its own line or space only, not on the next one. No sign reaches note 3: it is A natural.');
+    expect(find(pool, 'sign-C-h.h~_q.q.h-g4.f#4.g4.f#4-5')).toBe('The tie carries the ♯ on note 2 to note 3 only; for any other note, it ended at the barline. '
+      + 'Without a sign, note 5 would be F; to sound F♯, it needs a sharp (♯).');
     const pt = createQuestionPool('acidentes-compasso', 'pt', 'solfege');
     expect(find(pt, 'pitch-C-h.q.q~_q.q.h-e4.g4.f#4.g4.e4-4')).toBe('A ligadura leva o ♯ da nota 3 por cima da barra de compasso: a nota 4 continua Fá♯, sem outro sinal.');
     expect(find(pt, 'sign-C-q.q.q.q-f#4.g4.a4.f4-4')).toBe('O ♯ da nota 1 ainda vale para esta linha ou este espaço. Sem sinal, a nota 4 seria Fá♯; para soar Fá natural, precisa de um bequadro (♮).');

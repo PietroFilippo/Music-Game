@@ -19,19 +19,20 @@ import { keyCopy, keyedDrawing, keyedLine, keyedSound, realPitches } from './key
 type Drawn = readonly (readonly [KeyId, readonly string[]])[];
 
 /**
- * "Which note is this?": about six in ten are notes the signature changes,
- * most of them in another octave than the one the sign is written in; the
- * rest are notes it leaves alone, often the letter the next sign would change.
- * E and B under sharps are left to TAP_NOTES: a choice of E♯ or B♯ would show
- * which letter is meant, since the other letter's name is never an odd one.
+ * "Which note is this?": half are notes the signature changes, most of them in
+ * another octave than the one the sign is written in; the rest are notes it
+ * leaves alone, most of them beside one it changes, so a choice being in the
+ * signature does not make it the answer. E and B under sharps are left to
+ * TAP_NOTES: a choice of E♯ or B♯ would show which letter is meant, since the
+ * other letter's name is never an odd one.
  */
 export const REAL_NOTES: Drawn = [
-  ['G', ['f/4', 'f/3', 'f/5', 'c/5', 'g/4']],
-  ['D', ['c/4', 'f/4', 'f/3', 'g/4', 'd/5']],
+  ['G', ['f/4', 'f/3', 'g/3', 'c/5', 'g/4']],
+  ['D', ['c/4', 'f/3', 'd/4', 'g/4', 'd/5']],
   ['A', ['g/3', 'c/4', 'g/4', 'd/4', 'a/4']],
   ['E', ['d/4', 'f/4', 'g/3', 'd/5', 'a/3', 'a/4']],
   ['F', ['b/3', 'b/4', 'e/4', 'a/4']],
-  ['Bb', ['e/4', 'b/3', 'e/5', 'a/3', 'd/4']],
+  ['Bb', ['e/4', 'b/3', 'd/5', 'a/3', 'd/4']],
 ];
 
 /** "Tap this note": other lines and spaces, two in three of them changed. */
@@ -44,7 +45,7 @@ export const TAP_NOTES: Drawn = [
   ['Bb', ['b/4', 'e/4', 'b/3', 'e/5', 'a/4', 'd/5']],
 ];
 
-/** Lines to scan for the notes a signature changes: every note belongs to its key. */
+/** Lines to scan for the notes a signature changes: every note belongs to its key, and each line rests on the major or the minor tonic. */
 export const SCAN_LINES: readonly { key: KeyId; rhythm: string; pitches: readonly string[] }[] = [
   { key: 'G', rhythm: 'q q q q | q q h', pitches: ['g/4', 'f#/4', 'e/4', 'd/4', 'c/5', 'b/4', 'g/4'] },
   { key: 'G', rhythm: 'q q q q | q q h', pitches: ['b/4', 'c/5', 'a/4', 'f#/4', 'e/4', 'f#/4', 'g/4'] },
@@ -53,40 +54,42 @@ export const SCAN_LINES: readonly { key: KeyId; rhythm: string; pitches: readonl
   { key: 'D', rhythm: 'q q q q | h h', pitches: ['d/4', 'f#/4', 'a/4', 'd/5', 'c#/5', 'd/5'] },
   { key: 'D', rhythm: 'q q q q | q q h', pitches: ['f#/4', 'e/4', 'd/4', 'c#/4', 'e/4', 'f#/4', 'd/4'] },
   { key: 'D', rhythm: 'q q q q | q q h', pitches: ['f#/4', 'e/4', 'c#/4', 'e/4', 'f#/4', 'c#/4', 'd/4'] },
-  { key: 'D', rhythm: 'q q q q | h h', pitches: ['d/4', 'e/4', 'g/4', 'a/4', 'b/4', 'g/4'] },
+  { key: 'D', rhythm: 'q q q q | h h', pitches: ['d/4', 'e/4', 'g/4', 'a/4', 'b/4', 'd/5'] },
   { key: 'A', rhythm: 'q q q q | h h', pitches: ['a/3', 'c#/4', 'e/4', 'a/4', 'g#/4', 'a/4'] },
   { key: 'A', rhythm: 'q q q q | q q h', pitches: ['c#/5', 'b/4', 'a/4', 'g#/4', 'f#/4', 'g#/4', 'a/4'] },
   { key: 'A', rhythm: 'q q q q | q q h', pitches: ['a/4', 'b/4', 'd/5', 'e/5', 'c#/5', 'b/4', 'a/4'] },
   { key: 'E', rhythm: 'q q q q | q q h', pitches: ['e/3', 'g#/3', 'b/3', 'e/4', 'd#/4', 'b/3', 'e/4'] },
   { key: 'E', rhythm: 'q q q q | q q h', pitches: ['g#/4', 'f#/4', 'e/4', 'd#/4', 'e/4', 'd#/4', 'e/4'] },
   { key: 'E', rhythm: 'q q q q | h h', pitches: ['b/4', 'g#/4', 'a/4', 'f#/4', 'd#/4', 'e/4'] },
-  { key: 'F', rhythm: 'q q q q | q q h', pitches: ['bb/3', 'c/4', 'd/4', 'bb/3', 'a/3', 'bb/3', 'c/4'] },
-  { key: 'F', rhythm: 'q q q q | q q h', pitches: ['bb/4', 'a/4', 'g/4', 'f/4', 'g/4', 'bb/4', 'a/4'] },
+  { key: 'F', rhythm: 'q q q q | q q h', pitches: ['bb/3', 'a/3', 'bb/3', 'c/4', 'bb/3', 'a/3', 'd/4'] },
+  { key: 'F', rhythm: 'q q q q | q q h', pitches: ['bb/4', 'a/4', 'g/4', 'f/4', 'bb/4', 'g/4', 'f/4'] },
   { key: 'F', rhythm: 'q q q q | h h', pitches: ['c/4', 'd/4', 'f/4', 'g/4', 'e/4', 'f/4'] },
-  { key: 'Bb', rhythm: 'q q q q | q q h', pitches: ['f/4', 'g/4', 'a/4', 'c/5', 'd/5', 'eb/5', 'd/5'] },
+  { key: 'Bb', rhythm: 'q q q q | q q h', pitches: ['f/4', 'g/4', 'a/4', 'c/5', 'eb/5', 'd/5', 'g/4'] },
   { key: 'Bb', rhythm: 'q q q q | q q h', pitches: ['bb/3', 'd/4', 'f/4', 'eb/4', 'd/4', 'c/4', 'bb/3'] },
-  { key: 'Bb', rhythm: 'q q q q | q q h', pitches: ['eb/5', 'd/5', 'bb/4', 'a/4', 'g/4', 'eb/4', 'd/4'] },
+  { key: 'Bb', rhythm: 'q q q q | q q h', pitches: ['eb/5', 'd/5', 'bb/4', 'a/4', 'eb/4', 'f/4', 'g/4'] },
 ];
 
 /**
  * "Which key is it?": the three wrong keys for each signature and mode, two
- * major and two minor in all, from the signatures taught: its neighbors with
- * a sign more or fewer, and the key on the same note in the other mode.
+ * major and two minor in all, each with a signature of its own, since two keys
+ * that share one could both be crossed out. They are keys with a sign more or
+ * fewer, as many of the other sign, or on the same note in the other mode;
+ * that a note is the tonic of two choices finds the answer no more than chance.
  */
 type NamedKey = readonly [KeyId, 'major' | 'minor'];
 export const KEY_CHOICES: readonly { right: NamedKey; wrong: readonly NamedKey[] }[] = [
-  { right: ['G', 'major'], wrong: [['D', 'major'], ['Bb', 'minor'], ['D', 'minor']] },
-  { right: ['G', 'minor'], wrong: [['D', 'minor'], ['E', 'major'], ['D', 'major']] },
-  { right: ['D', 'major'], wrong: [['A', 'major'], ['F', 'minor'], ['A', 'minor']] },
-  { right: ['D', 'minor'], wrong: [['G', 'minor'], ['A', 'major'], ['G', 'major']] },
-  { right: ['A', 'major'], wrong: [['E', 'major'], ['E', 'minor'], ['D', 'minor']] },
-  { right: ['A', 'minor'], wrong: [['E', 'minor'], ['D', 'major'], ['E', 'major']] },
-  { right: ['E', 'major'], wrong: [['A', 'major'], ['G', 'minor'], ['A', 'minor']] },
-  { right: ['E', 'minor'], wrong: [['A', 'minor'], ['A', 'major'], ['D', 'major']] },
-  { right: ['F', 'major'], wrong: [['Bb', 'major'], ['Bb', 'minor'], ['G', 'minor']] },
-  { right: ['F', 'minor'], wrong: [['Bb', 'minor'], ['Bb', 'major'], ['D', 'major']] },
-  { right: ['Bb', 'major'], wrong: [['F', 'major'], ['F', 'minor'], ['D', 'minor']] },
-  { right: ['Bb', 'minor'], wrong: [['F', 'minor'], ['F', 'major'], ['G', 'major']] },
+  { right: ['G', 'major'], wrong: [['D', 'major'], ['Bb', 'minor'], ['F', 'minor']] },
+  { right: ['G', 'minor'], wrong: [['D', 'minor'], ['F', 'major'], ['A', 'major']] },
+  { right: ['D', 'major'], wrong: [['A', 'major'], ['F', 'minor'], ['G', 'minor']] },
+  { right: ['D', 'minor'], wrong: [['G', 'minor'], ['A', 'major'], ['F', 'major']] },
+  { right: ['A', 'major'], wrong: [['E', 'major'], ['D', 'minor'], ['G', 'minor']] },
+  { right: ['A', 'minor'], wrong: [['E', 'minor'], ['D', 'major'], ['F', 'major']] },
+  { right: ['E', 'major'], wrong: [['A', 'major'], ['G', 'minor'], ['D', 'minor']] },
+  { right: ['E', 'minor'], wrong: [['A', 'minor'], ['D', 'major'], ['G', 'major']] },
+  { right: ['F', 'major'], wrong: [['Bb', 'major'], ['G', 'minor'], ['D', 'minor']] },
+  { right: ['F', 'minor'], wrong: [['Bb', 'minor'], ['D', 'major'], ['G', 'major']] },
+  { right: ['Bb', 'major'], wrong: [['D', 'major'], ['G', 'minor'], ['F', 'minor']] },
+  { right: ['Bb', 'minor'], wrong: [['F', 'minor'], ['G', 'major'], ['D', 'major']] },
 ];
 
 /** Spellings that no key here uses and that sound as a natural: never offered for a neighboring letter. */
@@ -94,15 +97,18 @@ const ODD = ['E#', 'B#', 'Fb', 'Cb'];
 
 /**
  * A letter and one a line or space away, each natural and with `sign`: four
- * notes that all sound different. The neighbor is the one above or below by
- * turns, unless its altered name would be an odd one or sound as another choice.
+ * notes that all sound different. The neighbor is a `preferred` letter, else
+ * the one above or below by turns, unless its altered name would be an odd one
+ * or sound as another choice.
  */
-export function letterAndNeighbor(letter: LetterNote, sign: Exclude<Accidental, ''>, turn: number): SpelledNote[] {
+export function letterAndNeighbor(letter: LetterNote, sign: Exclude<Accidental, ''>, turn: number, preferred: readonly LetterNote[] = []): SpelledNote[] {
   const both = (l: LetterNote): SpelledNote[] => [{ letter: l, accidental: '' }, { letter: l, accidental: sign }];
   const own = both(letter);
   const fits = [1, -1].map(step => both(LETTERS[(LETTERS.indexOf(letter) + step + 7) % 7]))
     .filter(pair => !ODD.includes(noteKey(pair[1])) && !pair.some(a => own.some(b => soundsAs(a, b))));
-  return [...own, ...fits[turn % fits.length]];
+  const wanted = fits.filter(([plain]) => preferred.includes(plain.letter));
+  const from = wanted.length ? wanted : fits;
+  return [...own, ...from[turn % from.length]];
 }
 
 export function keySignatureQuestions(c: Copy): Question[][] {
@@ -168,7 +174,7 @@ export function keySignatureQuestions(c: Copy): Question[][] {
     const { sign, letters } = KEY_SIGNATURES[key];
     const answer = parseVexKey(inSignature(key, drawn));
     const changed = letters.includes(letter);
-    const choices = letterAndNeighbor(letter, sign as '#' | 'b', turn++).map((note): Choice => {
+    const choices = letterAndNeighbor(letter, sign as '#' | 'b', turn++, letters).map((note): Choice => {
       const why = note.letter !== letter
         ? text(`Essa nota fica na linha ou no espaço ao lado: aqui está escrito ${c.name(letter)}.`, `That note sits on the next line or space: this one is ${c.name(letter)}.`)
         : note.accidental === answer.accidental ? undefined
@@ -202,12 +208,12 @@ export function keySignatureQuestions(c: Copy): Question[][] {
     const last = c.spelled({ letter: letters[letters.length - 1], accidental: sign });
     const tonic = c.spelled(major);
     if (sign === '#') {
-      return text(`O último sustenido, ${last}, fica meio tom abaixo da tônica: ${k.keyName(key)}.`,
-        `The last sharp, ${last}, is a half step below the tonic: ${k.keyName(key)}.`);
+      return text(`O último sustenido, ${last}, fica meio tom abaixo da tônica do tom maior: ${k.keyName(key)}.`,
+        `The last sharp, ${last}, is a half step below the major key’s tonic: ${k.keyName(key)}.`);
     }
     return letters.length === 1
       ? text(`Um só bemol, ${last}, é ${k.keyName(key)}: é a armadura para decorar.`, `One flat, ${last}, is ${k.keyName(key)}: the one to memorize.`)
-      : text(`Com dois bemóis ou mais, o penúltimo, ${tonic}, é a tônica: ${k.keyName(key)}.`, `With two or more flats, the second-to-last, ${tonic}, is the tonic: ${k.keyName(key)}.`);
+      : text(`Com dois bemóis ou mais, o penúltimo, ${tonic}, é a tônica do tom maior: ${k.keyName(key)}.`, `With two or more flats, the second-to-last, ${tonic}, is the major key’s tonic: ${k.keyName(key)}.`);
   };
   const named = KEY_CHOICES.map(({ right, wrong }): Question => {
     const [key, mode] = right;

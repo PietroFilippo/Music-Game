@@ -1,5 +1,6 @@
 import { drawnSigns, pitchReasons, signatureSign, splitKey, type KeyId } from '../../music/keys';
 import type { Accidental } from '../../music/notes';
+import { staffStep } from '../../music/staff-place';
 import { shuffle } from '../../music/theory';
 import { isRest, placeEvents, rhythmId, type NoteEvent, type RhythmLine } from '../../music/timing';
 import type { BoardView, Choice, Copy, ModuleTwoQuestion as Question } from '../fretboard/model';
@@ -26,31 +27,35 @@ export interface SignItem {
 }
 
 /**
- * "Which note is ringed?": in half of them a sign written earlier still holds
- * (or the note has its own), in the other half it does not reach the note: it
- * ended at the barline, sits in another octave, or was only tied over. So
- * neither forgetting every sign nor keeping every sign gets much past half.
+ * "Which note is ringed?": in half of them a sign written earlier still holds,
+ * in the other half it does not reach the note: it ended at the barline, sits
+ * in another octave or on the line or space beside, or was only tied over. So
+ * forgetting every sign, or keeping every sign, gets about six in ten. In six
+ * lines the letter beside the ringed one has a sign too, or has the only one,
+ * so the signs do not tell which letter is asked.
  */
 export const PITCH_ITEMS: readonly SignItem[] = [
-  // Still in force, or a tie, or a sign of its own.
+  // Still in force, or carried by a tie.
   { key: 'C', rhythm: 'q q q q', pitches: ['f#/4', 'g/4', 'f#/4', 'e/4'], ring: 3 },
-  { key: 'D', rhythm: 'q q q q', pitches: ['f#/4', 'e/4', 'f/4', 'e/4'], ring: 3 },
   { key: 'C', rhythm: 'q q q q | h h', pitches: ['f#/4', 'f/4', 'e/4', 'f/4', 'e/4', 'c/4'], ring: 4 },
   { key: 'C', rhythm: 'h q q~ | q q h', pitches: ['e/4', 'g/4', 'f#/4', 'g/4', 'e/4'], ring: 4 },
   { key: 'C', rhythm: 'q q q q', pitches: ['a/4', 'bb/4', 'a/4', 'bb/4'], ring: 4 },
   { key: 'G', rhythm: 'q q q q', pitches: ['f/4', 'e/4', 'f/4', 'g/4'], ring: 3 },
-  { key: 'G', rhythm: 'q q q q | h h', pitches: ['f/4', 'f#/4', 'g/4', 'f#/4', 'e/4', 'd/4'], ring: 4 },
   { key: 'D', rhythm: 'q q q q', pitches: ['d/5', 'c/5', 'b/4', 'c/5'], ring: 4 },
   { key: 'E', rhythm: 'q q q q | w', pitches: ['e/3', 'g/3', 'a/3', 'g/3', 'e/3'], ring: 4 },
   { key: 'F', rhythm: 'q q q q', pitches: ['bb/4', 'b/4', 'c/5', 'b/4'], ring: 4 },
   { key: 'F', rhythm: 'q q q q', pitches: ['g/4', 'eb/4', 'f/4', 'eb/4'], ring: 4 },
   { key: 'Bb', rhythm: 'h h~ | q q h', pitches: ['c/5', 'b/4', 'c/5', 'a/4'], ring: 3 },
-  // Out of reach: past the barline, in another octave, after a tie.
-  { key: 'C', rhythm: 'q q q q | q q h', pitches: ['g/4', 'f#/4', 'g/4', 'a/4', 'g/4', 'f/4', 'e/4'], ring: 6 },
-  { key: 'C', rhythm: 'q q q q', pitches: ['c#/4', 'e/4', 'a/4', 'c/5'], ring: 4 },
+  { key: 'C', rhythm: 'q q q q | w', pitches: ['a/4', 'g#/4', 'f#/4', 'g#/4', 'a/4'], ring: 4 },
+  { key: 'C', rhythm: 'q q q q | w', pitches: ['c/5', 'bb/4', 'ab/4', 'bb/4', 'c/5'], ring: 4 },
+  { key: 'G', rhythm: 'q q q q | w', pitches: ['e/4', 'd#/4', 'c#/4', 'd#/4', 'e/4'], ring: 4 },
+  // Out of reach: past the barline, in another octave, on the next line or space, after a tie.
+  { key: 'C', rhythm: 'q q q q | q q h', pitches: ['e/4', 'f#/4', 'g#/4', 'a/4', 'g/4', 'f/4', 'e/4'], ring: 5 },
+  { key: 'C', rhythm: 'q q q q | w', pitches: ['e/4', 'g#/4', 'a/4', 'b/4', 'c/5'], ring: 3 },
+  { key: 'G', rhythm: 'q q q q | w', pitches: ['g/4', 'a/4', 'bb/4', 'a/4', 'g/4'], ring: 4 },
+  { key: 'C', rhythm: 'q q q q', pitches: ['c#/4', 'd/4', 'a/4', 'c/5'], ring: 4 },
   { key: 'C', rhythm: 'q q q q', pitches: ['bb/4', 'g/4', 'd/4', 'b/3'], ring: 4 },
   { key: 'C', rhythm: 'h h~ | q q h', pitches: ['a/4', 'g#/4', 'a/4', 'g/4'], ring: 5 },
-  { key: 'G', rhythm: 'q q q q | q q h', pitches: ['g/4', 'f/4', 'e/4', 'd/4', 'e/4', 'f#/4', 'g/4'], ring: 6 },
   { key: 'G', rhythm: 'q q q q', pitches: ['f/4', 'g/4', 'd/5', 'f#/5'], ring: 4 },
   { key: 'D', rhythm: 'q q q q | w', pitches: ['c/4', 'd/4', 'e/4', 'c/4', 'c#/4'], ring: 5 },
   { key: 'A', rhythm: 'h q q | h h', pitches: ['a/4', 'g/4', 'f#/4', 'g#/4', 'a/4'], ring: 4 },
@@ -75,8 +80,8 @@ export const TAP_ITEMS: readonly SignItem[] = [
   { key: 'E', rhythm: 'q q q q', pitches: ['e/4', 'd/4', 'c#/4', 'd/4'], ring: 4 },
   { key: 'F', rhythm: 'q q q q', pitches: ['c/4', 'b/3', 'c/4', 'b/3'], ring: 4 },
   { key: 'C', rhythm: 'q q q q | q q h', pitches: ['e/3', 'g#/3', 'a/3', 'b/3', 'a/3', 'g/3', 'a/3'], ring: 6 },
-  { key: 'C', rhythm: 'q q q q', pitches: ['g#/3', 'b/3', 'e/4', 'g/4'], ring: 4 },
-  { key: 'C', rhythm: 'q q q q', pitches: ['eb/5', 'c/5', 'g/4', 'e/4'], ring: 4 },
+  { key: 'C', rhythm: 'q q q q', pitches: ['g#/3', 'a/3', 'e/4', 'g/4'], ring: 4 },
+  { key: 'C', rhythm: 'q q q q', pitches: ['eb/5', 'd/5', 'g/4', 'e/4'], ring: 4 },
   { key: 'G', rhythm: 'q q q q | h h', pitches: ['a/3', 'f/3', 'g/3', 'a/3', 'f#/3', 'g/3'], ring: 5 },
   { key: 'D', rhythm: 'q q q q', pitches: ['c/4', 'd/4', 'a/4', 'c#/5'], ring: 4 },
   { key: 'A', rhythm: 'q q q q | h h', pitches: ['e/4', 'd#/4', 'e/4', 'a/4', 'd/4', 'c#/4'], ring: 5 },
@@ -87,42 +92,44 @@ export const TAP_ITEMS: readonly SignItem[] = [
 
 /**
  * "Which sign does the ringed note need?", the writer's side of the same
- * rules: it is drawn without one. Four in ten need none, so writing the sign
- * of the note's name every time gets half of them. No later note of its measure
- * sits on the same line or space, where it would read by the missing sign.
+ * rules: it is drawn without one. Four in ten need none, so writing the sign of
+ * the note's name, or a ♮ for a natural one, gets under six in ten; going by the
+ * signature alone, as if no sign came before, gets half. No later note of its
+ * measure sits on the same line or space, where it would read by the missing sign.
  */
 export const SIGN_ITEMS: readonly SignItem[] = [
   // None: the signature or an earlier sign already gives it, or the barline took it back.
   { key: 'C', rhythm: 'q q q q | h h', pitches: ['g/4', 'f#/4', 'g/4', 'e/4', 'f/4', 'e/4'], ring: 5 },
   { key: 'C', rhythm: 'q q q q', pitches: ['c#/4', 'd/4', 'c#/4', 'd/4'], ring: 3 },
   { key: 'C', rhythm: 'q q q q', pitches: ['bb/4', 'a/4', 'bb/4', 'g/4'], ring: 3 },
-  { key: 'C', rhythm: 'q q q q', pitches: ['g#/3', 'b/3', 'e/4', 'g/4'], ring: 4 },
+  { key: 'C', rhythm: 'q q q q', pitches: ['f#/4', 'g/4', 'd/5', 'f/5'], ring: 4 },
   { key: 'G', rhythm: 'q q q q', pitches: ['g/4', 'f#/4', 'e/4', 'd/4'], ring: 2 },
   { key: 'G', rhythm: 'q q q q | h h', pitches: ['f/4', 'e/4', 'd/4', 'g/4', 'f#/4', 'g/4'], ring: 5 },
   { key: 'D', rhythm: 'q q q q', pitches: ['c/5', 'b/4', 'c/5', 'a/4'], ring: 3 },
   { key: 'F', rhythm: 'q q q q | h h', pitches: ['a/4', 'b/4', 'c/5', 'a/4', 'bb/4', 'a/4'], ring: 5 },
-  { key: 'Bb', rhythm: 'q q q q | h h', pitches: ['d/4', 'e/4', 'f/4', 'g/4', 'eb/4', 'd/4'], ring: 5 },
+  { key: 'Bb', rhythm: 'q q q q | w', pitches: ['d/4', 'e/4', 'f/4', 'e/4', 'f/4'], ring: 4 },
   // A sharp.
   { key: 'C', rhythm: 'q q q q | h h', pitches: ['a/4', 'g#/4', 'a/4', 'b/4', 'g#/4', 'a/4'], ring: 5 },
   { key: 'C', rhythm: 'q q q q', pitches: ['f#/4', 'a/4', 'd/5', 'f#/5'], ring: 4 },
   { key: 'C', rhythm: 'h h~ | q q h', pitches: ['g/4', 'f#/4', 'g/4', 'f#/4'], ring: 5 },
   { key: 'G', rhythm: 'q q q q', pitches: ['f/4', 'g/4', 'f#/4', 'g/4'], ring: 3 },
   // A flat.
-  { key: 'C', rhythm: 'q q q q | h h', pitches: ['a/4', 'bb/4', 'a/4', 'g/4', 'bb/4', 'a/4'], ring: 5 },
+  { key: 'Bb', rhythm: 'q q q q', pitches: ['e/4', 'f/4', 'eb/4', 'd/4'], ring: 3 },
   { key: 'F', rhythm: 'q q q q', pitches: ['b/4', 'c/5', 'bb/4', 'a/4'], ring: 3 },
   { key: 'F', rhythm: 'q q q q', pitches: ['g/4', 'f/4', 'eb/4', 'd/4'], ring: 3 },
   // A natural.
   { key: 'C', rhythm: 'q q q q', pitches: ['f#/4', 'g/4', 'a/4', 'f/4'], ring: 4 },
-  { key: 'G', rhythm: 'q q q q', pitches: ['g/4', 'f/4', 'e/4', 'd/4'], ring: 2 },
+  { key: 'G', rhythm: 'q q q q | w', pitches: ['d/5', 'c#/5', 'd/5', 'c/5', 'b/4'], ring: 4 },
   { key: 'D', rhythm: 'q q q q', pitches: ['d/5', 'c/5', 'b/4', 'a/4'], ring: 2 },
   { key: 'Bb', rhythm: 'q q q q', pitches: ['b/3', 'd/4', 'g/4', 'b/4'], ring: 4 },
   { key: 'C', rhythm: 'q q q q', pitches: ['eb/4', 'd/4', 'c/4', 'e/4'], ring: 4 },
-  { key: 'F', rhythm: 'q q q q', pitches: ['c/4', 'bb/3', 'a/3', 'b/3'], ring: 4 },
+  { key: 'F', rhythm: 'q q q q | w', pitches: ['eb/4', 'd/4', 'c/4', 'e/4', 'f/4'], ring: 4 },
 ];
 
 const SYMBOL: Record<string, string> = { '#': '♯', b: '♭', n: '♮' };
 export const NO_SIGN = 'none';
 
+const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 const itemId = (item: SignItem) => `${item.key}-${rhythmId(item.rhythm)}-${phraseId(item.pitches)}-${item.ring}`;
 
 export function accidentalMeasureQuestions(c: Copy): Question[][] {
@@ -134,19 +141,11 @@ export function accidentalMeasureQuestions(c: Copy): Question[][] {
 
   /** The sign drawn on a note, with where it is: "o ♯ da nota 2" / "the ♯ on note 2". */
   const signOn = (line: RhythmLine, i: number) => text(`o ${SYMBOL[drawnSigns(line)[i].sign]} da nota ${i + 1}`, `the ${SYMBOL[drawnSigns(line)[i].sign]} on note ${i + 1}`);
-  const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
-  /** Another note earlier in this measure, on this line or space, that a tie carried over the barline. */
-  const tiedOver = (line: RhythmLine, i: number) => {
-    const placed = placeEvents(line);
-    const events = line.measures.flat();
-    const pitches = realPitches(line);
-    for (let j = i - 1; j > 0 && placed[j].measure === placed[i].measure; j--) {
-      const before = events[j - 1];
-      if (placed[j - 1].measure !== placed[j].measure && !isRest(before) && (before as NoteEvent).tie
-        && splitKey(pitches[j]).place === splitKey(pitches[i]).place) return j;
-    }
-    return undefined;
-  };
+  /** That a sign does not reach the notes on the line or space beside its own. */
+  const besideOnly = (line: RhythmLine, sign: number) => text(
+    `${capital(signOn(line, sign))} vale só na sua linha ou no seu espaço, não nos do lado.`,
+    `${capital(signOn(line, sign))} counts on its own line or space only, not on the next one.`,
+  );
 
   /** Why the note at `i` is what it is, as a reader works it out from the signs drawn. */
   const because = (line: RhythmLine, i: number) => {
@@ -158,21 +157,15 @@ export function accidentalMeasureQuestions(c: Copy): Question[][] {
     const why = pitchReasons(line)[i]!;
     const n = i + 1;
     const parts: string[] = [];
-    const over = tiedOver(line, i);
     if (why.octave !== undefined) {
       parts.push(text(
         `${capital(signOn(line, why.octave))} está no ${plain} de outra oitava: vale só na sua linha ou no seu espaço.`,
         `${capital(signOn(line, why.octave))} is on the ${plain} in another octave: it counts on its own line or space only.`,
       ));
     }
-    if (why.barline !== undefined) {
-      parts.push(over !== undefined
-        ? text(
-          `A ligadura leva ${signOn(line, why.barline)} só até a nota ${over + 1}; para as outras notas, ele acabou na barra de compasso.`,
-          `The tie carries ${signOn(line, why.barline)} to note ${over + 1} only; for any other note, it ended at the barline.`,
-        )
-        : text(`${capital(signOn(line, why.barline))} valeu só até a barra de compasso.`, `${capital(signOn(line, why.barline))} lasted only until the barline.`));
-    }
+    if (why.barline !== undefined) parts.push(endedAtBarline(c, signOn(line, why.barline), tiedOver(line, i)));
+    const beside = signBeside(line, i);
+    if ((why.by === 'plain' || why.by === 'signature') && why.barline === undefined && why.octave === undefined && beside !== undefined) parts.push(besideOnly(line, beside));
     const signed = signatureSign(key, letter);
     const decides = {
       own: () => text(`A nota ${n} tem o seu próprio sinal, ${SYMBOL[drawnSigns(line)[i].sign]}: é ${it}.`, `Note ${n} has a sign of its own, ${SYMBOL[drawnSigns(line)[i].sign]}: it is ${it}.`),
@@ -205,18 +198,24 @@ export function accidentalMeasureQuestions(c: Copy): Question[][] {
     const { letter, sign } = splitKey(realPitches(line)[i]);
     if (sign) return sign as '#' | 'b';
     const why = pitchReasons(line)[i]!;
-    const from = why.barline ?? why.octave ?? why.from;
+    const from = why.barline ?? why.octave ?? why.from ?? signBeside(line, i);
     const near = from === undefined ? '' : drawnSigns(line)[from].sign;
     if (near === '#' || near === 'b') return near;
     return signatureSign(line.key!, letter) || '#';
   };
   const whyWrong = (line: RhythmLine, i: number) => {
     const why = pitchReasons(line)[i]!;
-    if (why.barline !== undefined) return text(`Isso seria se ${signOn(line, why.barline)} passasse da barra de compasso.`, `That would be so if ${signOn(line, why.barline)} went past the barline.`);
-    if (why.octave !== undefined) return text(`Isso seria se ${signOn(line, why.octave)} valesse para todas as oitavas.`, `That would be so if ${signOn(line, why.octave)} counted in every octave.`);
+    const over = tiedOver(line, i);
+    if (why.barline !== undefined) {
+      return over !== undefined
+        ? text(`Seria assim se a ligadura levasse ${signOn(line, why.barline)} além da nota ${over + 1}.`, `That would be so if the tie carried ${signOn(line, why.barline)} past note ${over + 1}.`)
+        : text(`Seria assim se ${signOn(line, why.barline)} passasse da barra de compasso.`, `That would be so if ${signOn(line, why.barline)} went past the barline.`);
+    }
+    if (why.octave !== undefined) return text(`Seria assim se ${signOn(line, why.octave)} valesse para todas as oitavas.`, `That would be so if ${signOn(line, why.octave)} counted in every octave.`);
     if (why.by === 'own') return text(`Falta contar o ${SYMBOL[drawnSigns(line)[i].sign]} escrito nela.`, `That leaves out the ${SYMBOL[drawnSigns(line)[i].sign]} written on it.`);
     if (why.by === 'earlier' || why.by === 'tie') return text(`Falta contar ${signOn(line, why.from!)}.`, `That leaves out ${signOn(line, why.from!)}.`);
-    return undefined;
+    const beside = signBeside(line, i);
+    return beside === undefined ? undefined : besideOnly(line, beside);
   };
 
   /** Whether an editor might add a reminder: a different sign was near, before the barline or in another octave. */
@@ -230,7 +229,7 @@ export function accidentalMeasureQuestions(c: Copy): Question[][] {
     const line = lineOf(item);
     const ring = item.ring - 1;
     const answer = parseVexKey(realPitches(line)[ring]);
-    const choices = letterAndNeighbor(answer.letter, misread(line, ring), turn++).map((note): Choice => {
+    const choices = letterAndNeighbor(answer.letter, misread(line, ring), turn++, signedLetters(line, ring)).map((note): Choice => {
       const why = note.letter !== answer.letter
         ? text(`Essa nota fica na linha ou no espaço ao lado: aqui está escrito ${c.name(answer.letter)}.`, `That note sits on the next line or space: this one is ${c.name(answer.letter)}.`)
         : note.accidental === answer.accidental ? undefined : whyWrong(line, ring);
@@ -238,7 +237,7 @@ export function accidentalMeasureQuestions(c: Copy): Question[][] {
     });
     return {
       id: `pitch-${itemId(item)}`,
-      prompt: text('Que nota é a circulada?', 'Which note is the ringed one?'),
+      prompt: text('Qual é a nota circulada?', 'Which note is the ringed one?'),
       answer: { kind: 'choice', visual: keyedDrawing(line, c.language, ring), choices: shuffle(choices), correct: noteKey(answer) },
       explanation: because(line, ring),
       feedbackVisual: k.namedDrawing(line, ring),
@@ -301,6 +300,41 @@ export function accidentalMeasureQuestions(c: Copy): Question[][] {
   return [pitch, tap, sign];
 }
 
+/** Another note earlier in this measure, on this line or space, that a tie carried over the barline. */
+function tiedOver(line: RhythmLine, i: number): number | undefined {
+  const placed = placeEvents(line);
+  const events = line.measures.flat();
+  const pitches = realPitches(line);
+  for (let j = i - 1; j > 0 && placed[j].measure === placed[i].measure; j--) {
+    const before = events[j - 1];
+    if (placed[j - 1].measure !== placed[j].measure && !isRest(before) && (before as NoteEvent).tie
+      && splitKey(pitches[j]).place === splitKey(pitches[i]).place) return j;
+  }
+  return undefined;
+}
+
+/** That a sign ended at the barline, or that a tie took it as far as note `over`. */
+function endedAtBarline({ text }: Copy, sign: string, over: number | undefined): string {
+  return over === undefined
+    ? text(`${capital(sign)} valeu só até a barra de compasso.`, `${capital(sign)} lasted only until the barline.`)
+    : text(`A ligadura leva ${sign} só até a nota ${over + 1}; para as outras notas, ele acabou na barra de compasso.`,
+      `The tie carries ${sign} to note ${over + 1} only; for any other note, it ended at the barline.`);
+}
+
+/** The letters with a sign drawn at or before note `i`. */
+const signedLetters = (line: RhythmLine, i: number) =>
+  realPitches(line).slice(0, i + 1).filter((_, j) => drawnSigns(line)[j].sign).map(pitch => splitKey(pitch).letter);
+
+/** The nearest sign earlier in the measure on the line or space beside note `i`. */
+function signBeside(line: RhythmLine, i: number): number | undefined {
+  const placed = placeEvents(line);
+  const pitches = realPitches(line);
+  for (let j = i - 1; j >= 0 && placed[j].measure === placed[i].measure; j--) {
+    if (drawnSigns(line)[j].sign && Math.abs(staffStep(splitKey(pitches[j]).place) - staffStep(splitKey(pitches[i]).place)) === 1) return j;
+  }
+  return undefined;
+}
+
 /** The real pitch the ringed note would have if nothing were written before it. */
 function bareReading(item: SignItem): string {
   const line = keyedLine(item.key, item.rhythm, item.pitches);
@@ -323,10 +357,9 @@ function bareReason(c: Copy, line: RhythmLine, ring: number, bare: string, signO
   let at = 0;
   const read: RhythmLine = { ...line, measures: line.measures.map(m => m.map(e => (at++ === ring && !isRest(e) ? { ...e, pitch: bare } : e))) };
   const why = pitchReasons(read)[ring]!;
-  const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
   if (why.by === 'earlier') return text(`${capital(signOn(read, why.from!))} ainda vale para esta linha ou este espaço.`, `${capital(signOn(read, why.from!))} still holds on this line or space.`);
   if (why.octave !== undefined) return text(`${capital(signOn(read, why.octave))} vale só na sua oitava.`, `${capital(signOn(read, why.octave))} counts in its own octave only.`);
-  if (why.barline !== undefined) return text(`${capital(signOn(read, why.barline))} valeu só até a barra de compasso.`, `${capital(signOn(read, why.barline))} lasted only until the barline.`);
+  if (why.barline !== undefined) return endedAtBarline(c, signOn(read, why.barline), tiedOver(read, ring));
   if (why.by === 'signature') return text('A armadura altera esta nota.', 'The key signature changes this note.');
   return text('Nada altera esta nota até aqui, nem a armadura.', 'Nothing changes this note yet, not even the key signature.');
 }

@@ -245,6 +245,8 @@ describe('fifth position: phrases', () => {
       expect(pitches.length).toBeGreaterThanOrEqual(4);
       expect(pitches.length).toBeLessThanOrEqual(7);
       expect(HOME[key], pitches.join(' ')).toContain(pitches[pitches.length - 1].split('/')[0]);
+      // A note below fifth position that an open string plays could be played without leaving it.
+      expect(pitches.filter(p => pitchOf(p) < OPEN[4] && OPEN.includes(pitchOf(p))), pitches.join(' ')).toEqual([]);
       // Steps and chord leaps, no wider than an octave. A phrase that fits a position moves mostly by a fourth or
       // less; one that fits neither crosses more than two octaves in a few notes, so it leaps more.
       const leaps = pitches.slice(1).map((p, i) => Math.abs(pitchOf(p) - pitchOf(pitches[i])));
@@ -389,7 +391,7 @@ describe('fifth position: phrases', () => {
 
   it('says where a sharp or flat comes from: written on the note, or given by the signature', () => {
     const explain = (id: string, from = pool) => from.find(q => q.id === id)!.explanation;
-    expect(explain('phrase-a4.b4.a4.f#4.d4.c#4.d4-4')).toMatch(/^F♯4, in the 1st space, sharp by the key signature, is not on frets 5–8/);
+    expect(explain('phrase-a3.d4.a4.d5.c#5.a4.d5-5')).toMatch(/^C♯5, in the 3rd space, sharp by the key signature: string 3, fret 6 \(finger 2\)\./);
     expect(explain('phrase-c4.e4.g4.bb4.a4.f4-4')).toMatch(/^B♭4, on the 3rd line, flat by the key signature: string 4, fret 8 \(finger 4\)\./);
     expect(explain('phrase-b3.e4.g#4.b4.e5.g#5.e5-6')).toMatch(/^G♯5, in the space just above the staff, with a sharp, is not on frets 5–8/);
     const pt = createQuestionPool(ID, 'pt', 'solfege');

@@ -49,7 +49,18 @@ describe('key signatures: naming a note under one', () => {
     }
   });
 
-  it('asks about six in ten notes the signature changes, mostly in an octave where no sign is drawn', () => {
+  it('does not give the note away by which choices are in the signature', () => {
+    const items = byKind('real').map(q => {
+      const { letters, sign } = SIGNATURES[partsOf(q).key];
+      const { choices, correct } = choiceOf(q);
+      return { correct, inSignature: choices.map(c => c.value).filter(v => letters.some(l => `${l}${sign}` === v)) };
+    });
+    // Picking a name that is in the signature, whichever note is drawn: the chance of being right, over the bank.
+    const right = items.reduce((sum, { correct, inSignature }) => sum + (inSignature.includes(correct) ? 1 / inSignature.length : 0), 0);
+    expect(right / items.length).toBeLessThanOrEqual(0.45);
+  });
+
+  it('asks at least as often about a note the signature changes, mostly in an octave where no sign is drawn', () => {
     const notes = [...REAL_NOTES, ...TAP_NOTES].flatMap(([key, places]) => places.map(place => ({ key: key as keyof typeof SIGNATURES, place })));
     const changed = notes.filter(({ key, place }) => real(key, place) !== place);
     for (const bank of [REAL_NOTES, TAP_NOTES]) {
@@ -94,6 +105,8 @@ describe('key signatures: naming the key', () => {
       expect(withIt[0]).toBe(choices.find(c => c.value === correct)!.label.replace('♯', '#').replace('♭', 'b'));
       expect(withIt[0].endsWith(mode)).toBe(true);
       expect(names.filter(name => name.endsWith('major')), q.id).toHaveLength(2);
+      // Four signatures: two keys that share one could both be crossed out.
+      expect(new Set(choices.map(c => c.value.split('-')[0])).size, q.id).toBe(4);
       // Each wrong key says its own signature.
       for (const c of choices.filter(c => c.value !== correct)) {
         const [other] = c.value.split('-') as [keyof typeof SIGNATURES];
@@ -104,6 +117,17 @@ describe('key signatures: naming the key', () => {
       expect(q.explanation).toContain(`${SIGNATURES[key].major.replace('b', '♭')} major`);
       expect(q.explanation).toContain(`${SIGNATURES[key].minor.replace('#', '♯')} minor`);
     }
+  });
+
+  it('does not favor a note that is the tonic of two choices', () => {
+    const chance = byKind('key').map(q => {
+      const { choices, correct } = choiceOf(q);
+      const tonic = (label: string) => label.split(' ')[0];
+      const doubled = choices.filter(c => choices.filter(o => tonic(o.label) === tonic(c.label)).length > 1);
+      const from = doubled.length ? doubled : choices;
+      return from.some(c => c.value === correct) ? 1 / from.length : 0;
+    });
+    expect(chance.reduce((a, b) => a + b, 0) / chance.length).toBeLessThanOrEqual(0.3);
   });
 
   it('plays the key’s scale from its tonic', () => {
@@ -132,6 +156,9 @@ describe('key signatures: counting the notes a signature changes', () => {
     for (const { q, key, pitches, places, answer } of lines) {
       pitches.forEach((p, i) => expect(p.replace(/(\d)$/, '/$1'), q.id).toBe(real(key, places[i])));
       expect(answer, q.id).toBe(pitches.filter(p => p.length > 2).length);
+      // As the lesson says of real tunes, the last note is the tonic of one of the signature's two keys.
+      const last = pitches[pitches.length - 1].slice(0, -1);
+      expect([SIGNATURES[key].major, SIGNATURES[key].minor].map(n => n.toLowerCase()), q.id).toContain(last);
       for (const p of pitches) expect(firstPosition(p.replace(/(\d)$/, '/$1')).length, q.id).toBeGreaterThan(0);
       const values = choiceOf(q).choices.map(c => Number(c.value));
       expect(values).toEqual([0, 1, 2, 3].map(i => values[0] + i));
@@ -175,7 +202,8 @@ describe('key signatures: decks and wording', () => {
     const pt = createQuestionPool('armaduras', 'pt', 'solfege');
     expect(find(pt, 'tap-Bb-e/5')).toBe('A armadura tem Si♭ e Mi♭: Si♭ maior ou Sol menor. Esta nota, no 4º espaço, é Mi: com a armadura, Mi♭5. '
       + 'Na primeira posição: 2ª corda, casa 4 (dedo 4).');
-    expect(find(pt, 'key-Bb-minor')).toContain('o penúltimo, Si♭, é a tônica: Si♭ maior. A relativa menor, com a mesma armadura, começa uma terça menor abaixo (três casas): Sol menor.');
+    expect(find(pt, 'key-Bb-minor')).toContain('o penúltimo, Si♭, é a tônica do tom maior: Si♭ maior. A relativa menor, com a mesma armadura, começa uma terça menor abaixo (três casas): Sol menor.');
+    expect(find(pool, 'key-G-minor')).toContain('The last sharp, F♯, is a half step below the major key’s tonic: G major.');
     expect(find(pt, 'key-F-major')).toContain('Um só bemol, Si♭, é Fá maior');
   });
 });

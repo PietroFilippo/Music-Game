@@ -45,8 +45,9 @@ describe('the Fifth Position lesson', () => {
   it('maps the natural notes string by string, in the notation chosen in Settings', () => {
     const { next, copy } = open('en');
     next();
-    expect(copy()).toContain('on string 6: A, B and C (frets 5, 7, 8); on string 5: D, E and F (frets 5, 7, 8); on string 4: G and A (frets 5, 7); '
-      + 'on string 3: C and D (frets 5, 7); on string 2: E, F and G (frets 5, 6, 8); on string 1: A, B and C (frets 5, 7, 8).');
+    // The neck shows the map; its name says it.
+    expect(screen.getByRole('img', { name: 'Natural notes on frets 5–8. string 6: A, B and C (frets 5, 7, 8); string 5: D, E and F (frets 5, 7, 8); '
+      + 'string 4: G and A (frets 5, 7); string 3: C and D (frets 5, 7); string 2: E, F and G (frets 5, 6, 8); string 1: A, B and C (frets 5, 7, 8)' })).toBeDefined();
     expect(copy()).toContain('from A3 (string 6, fret 5) to C6 (string 1, fret 8)');
     // The index finger's note on every string, as drawn on the staff: the open strings, five frets up.
     const index = drawn.staves[drawn.staves.length - 1].map(note => note.label);
@@ -56,7 +57,7 @@ describe('the Fifth Position lesson', () => {
   it('says it in Portuguese, with solfège', () => {
     const { next, copy } = open('pt', 'solfege');
     next();
-    expect(copy()).toContain('na 6ª corda: Lá, Si e Dó (casas 5, 7, 8)');
+    expect(screen.getByRole('img', { name: /^Notas naturais nas casas 5 a 8\. 6ª corda: Lá, Si e Dó \(casas 5, 7, 8\); 5ª corda/ })).toBeDefined();
     next();
     expect(screen.getByRole('heading', { name: 'As aberturas: Si4 primeiro' })).toBeDefined();
     expect(copy()).toContain('o indicador até a casa 4 (3ª corda, casa 4) ou o mínimo até a casa 9 (4ª corda, casa 9)');
@@ -89,14 +90,20 @@ describe('the Fifth Position lesson', () => {
     expect(listens()).toEqual(['Listen: first', 'Listen: fifth']);
   });
 
-  it('ends with two scales on the guitar, one with a stretch and one without, then Practice', () => {
+  it('ends on the guitar with a scale that needs a stretch and a line to read that needs none', () => {
     const { next, copy, listens } = open('en');
     next(5);
     expect(screen.getByRole('heading', { name: 'On your guitar' })).toBeDefined();
-    // C4 D4 E4 F4 G4 A4 B4 C5, then F4 G4 A4 B♭4 C5 D5 E5 F5.
     expect(copy()).toContain('string 6, fret 8 – string 5, frets 5, 7 and 8 – string 4, frets 5, 7 and 9 – string 3, fret 5.');
-    expect(copy()).toContain('string 5, fret 8 – string 4, frets 5, 7 and 8 – string 3, frets 5 and 7 – string 2, frets 5 and 6.');
-    expect(listens()).toEqual(['Listen: C major', 'Listen: F major']);
+    // The line is on the staff alone, unnamed, and starts where the text says.
+    const line = drawn.lines[drawn.lines.length - 1];
+    const events = line.measures.flat() as NoteEvent[];
+    expect(line.key).toBe('F');
+    expect(events.every(e => e.position!.fret >= 5 && e.position!.fret <= 8)).toBe(true);
+    expect(events[0].position).toEqual({ string: 4, fret: 8 });
+    expect(copy()).toContain('It starts on F4 (string 5, fret 8) and, with B♭4 from the key signature, needs no stretch at all.');
+    expect(screen.queryByRole('img', { name: /with tab below/ })).toBeNull();
+    expect(listens()).toEqual(['Listen: C major', 'Listen: the line']);
     expect(screen.getByRole('button', { name: 'Practice' })).toBeDefined();
   });
 });

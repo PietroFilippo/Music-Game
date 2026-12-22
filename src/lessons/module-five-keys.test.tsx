@@ -62,7 +62,7 @@ describe('the Key Signatures lesson', () => {
   it('tells a major key from its relative minor by where the tune rests', () => {
     const { next, copy, names, listens } = open('armaduras', 'pt', 'solfege');
     next(4);
-    expect(copy()).toContain('Sol maior – Mi menor; Ré maior – Si menor; Lá maior – Fá♯ menor; Mi maior – Dó♯ menor; Fá maior – Ré menor; Si♭ maior – Sol menor');
+    expect(copy()).toContain('Dó maior – Lá menor; Sol maior – Mi menor; Ré maior – Si menor; Lá maior – Fá♯ menor; Mi maior – Dó♯ menor; Fá maior – Ré menor; Si♭ maior – Sol menor');
     expect(names()).toEqual(['Ré Sol Si Lá Mi Fá♯ Sol', 'Mi Sol Si Lá Fá♯ Ré♯ Mi']);
     expect(listens()).toEqual(['Sol maior', 'Mi menor']);
   });
@@ -88,7 +88,8 @@ describe('the Accidentals in the Measure lesson', () => {
     expect(names()).toEqual(['F♯ A D F E']);
     expect(copy()).toContain('F♯4 at string 4, fret 4, and F5 at string 1, fret 1');
     next();
-    expect(names()).toEqual(['F♯ G F E', 'G F E F F♯ G']);
+    expect(names()).toEqual(['F♯ G F E', 'A B C B B♭ A']);
+    expect(copy()).toContain('note 5 is B♭. To have B♭ again before the barline, a ♭ would have to be written.');
     next();
     expect(names()).toEqual(['E F♯ F♯ E F']);
     expect(drawings()[0]).toMatch(/2\) in the 1st space, with a sharp, tied to the next note\. Measure 2: 3\) in the 1st space; .* 5\) in the 1st space\./);
