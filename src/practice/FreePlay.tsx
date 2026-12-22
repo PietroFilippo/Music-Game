@@ -4,15 +4,14 @@ import { Icon } from '../components/Icon';
 import { useI18n } from '../hooks/useI18n';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { addFreePlay, allPractice, MAX_NOTE, removeFreePlay, type FreePlay as Entry } from '../store/practice';
-import { saveFailed } from '../store/storage';
-import { clock, elapsed, loadSession, LONGEST, NEW_SESSION, saveSession, SESSION_KEY, type Session } from './session';
+import { clock, elapsed, finishFailed, loadSession, LONGEST, NEW_SESSION, saveSession, SESSION_KEY, sessionFailed, type Session } from './session';
 
 /** Playing with no exercise: a clock and a place for notes, kept with the sessions before. */
 export function FreePlay() {
   const { t } = useI18n();
   const [session, setSession] = useState(loadSession);
   const [now, setNow] = useState(Date.now);
-  const [failed, setFailed] = useState(saveFailed);
+  const [failed, setFailed] = useState(sessionFailed);
   const time = elapsed(session, now);
   const running = session.since !== null && time < LONGEST;
   useWakeLock(running);
@@ -36,7 +35,10 @@ export function FreePlay() {
   };
   const finish = () => {
     if (addFreePlay({ at: new Date().toISOString(), seconds: Math.round(elapsed(session) / 1000), note: session.note.trim() })) change(NEW_SESSION);
-    else setFailed(true);
+    else {
+      finishFailed();
+      setFailed(true);
+    }
   };
 
   return (

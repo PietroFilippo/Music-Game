@@ -18,6 +18,10 @@ export const NEW_SESSION: Session = { before: 0, since: null, note: '' };
 
 // The session as it is, when it could not be saved: kept for as long as the app is open.
 let unsaved: Session | null = null;
+// Whether saving failed last: as it went, or when it was finished.
+let failed = false;
+export const sessionFailed = (): boolean => failed;
+export const finishFailed = (): void => { failed = true; };
 
 export function loadSession(): Session {
   if (unsaved) return unsaved;
@@ -34,6 +38,7 @@ export function saveSession(session: Session): boolean {
   if (empty) removeStored(SESSION_KEY);
   const saved = empty || writeStored(SESSION_KEY, session);
   unsaved = saved ? null : session;
+  failed = !saved;
   return saved;
 }
 

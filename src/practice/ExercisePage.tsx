@@ -170,12 +170,12 @@ function PartPlayer({ heading, exercise, part, next, onChoose }: PartProps) {
   const played = only === null ? bars : [bars[only]];
   const begin = (kind: 'listen' | 'play') => {
     const listening = kind === 'listen';
-    // The try under way ends first, with its own tempo.
+    setUnsaved(false);
+    // The try under way ends first, with its own tempo, and may say that it was not saved.
     player.stop();
     setMode(kind);
     setAsk(null);
     setTold(null);
-    setUnsaved(false);
     firstTick.current = (only ?? 0) * BAR_TICKS;
     laps.current = listening ? (played.length > 1 ? 1 : 2) : lapsFor(played.length, tempo);
     if (!listening) saveTempo(id, part.id, tempo);

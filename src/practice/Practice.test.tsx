@@ -198,6 +198,10 @@ describe('an exercise', () => {
     expect(screen.queryByText(/^Could not save/)).toBeNull();
     click('Stop');
     expect(screen.getByText(/^Could not save/)).toBeDefined();
+    // Or ended by listening.
+    click('Play along');
+    click('Listen');
+    expect(screen.getByText(/^Could not save/)).toBeDefined();
     full.mockRestore();
   });
 
@@ -255,6 +259,25 @@ describe('metronome and free play', () => {
     localStorage.setItem('musicgame.practiceSession', JSON.stringify({ before: 0, since: null, note: 'there' }));
     fireEvent(window, new StorageEvent('storage', { key: 'musicgame.practiceSession' }));
     expect(screen.getByLabelText('Notes')).toHaveProperty('value', 'there');
+  });
+
+  it('goes on saying that a session could not be kept, until it is', async () => {
+    localStorage.setItem('musicgame.practiceSession', JSON.stringify({ before: 60_000, since: null, note: 'a long note' }));
+    await openList();
+    click('Free play');
+    const { setItem } = Storage.prototype;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === 'musicgame.practice') throw new Error('full');
+      setItem.call(this, key, value);
+    });
+    click('Finish and save');
+    click('Metronome');
+    click('Free play');
+    expect(screen.getByText(/^Could not save/)).toBeDefined();
+    full.mockRestore();
+    click('Finish and save');
+    expect(screen.queryByText(/^Could not save/)).toBeNull();
+    expect(allPractice().freePlay).toMatchObject([{ seconds: 60, note: 'a long note' }]);
   });
 
   it('times a session while other screens are open, and keeps its notes', async () => {
