@@ -107,18 +107,22 @@ function useRoomBelow(ref: RefObject<HTMLElement | null>) {
   return height;
 }
 
-/** The two-pane quiz (REDESIGN.md, 7.3 and 7.4): the visual left, the column right. */
-function StageLayout({ visual, children }: { visual: ReactNode; children: ReactNode }) {
+/**
+ * The two-pane quiz (REDESIGN.md, 7.3 and 7.4): the visual left, the column right. A neck to answer on comes
+ * after the column in the page, though still on its left, so Tab goes from the question to the neck.
+ */
+function StageLayout({ visual, answerOnNeck, children }: { visual: ReactNode; answerOnNeck: boolean; children: ReactNode }) {
   const visRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(visRef, estimatePaneWidth());
   const height = useRoomBelow(visRef);
   const stage = useMemo(() => ({ wide: true, width, height }), [width, height]);
+  const panes = [
+    <div key="vis" className="vis" ref={visRef} style={{ '--room': `${height}px` } as CSSProperties}>{visual}</div>,
+    <div key="col" className="col">{children}</div>,
+  ];
   return (
     <StageContext.Provider value={stage}>
-      <main className="stage">
-        <div className="vis" ref={visRef} style={{ '--room': `${height}px` } as CSSProperties}>{visual}</div>
-        <div className="col">{children}</div>
-      </main>
+      <main className="stage">{answerOnNeck ? panes.reverse() : panes}</main>
     </StageContext.Provider>
   );
 }
@@ -185,18 +189,24 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
   // A new round, or the results, start at the top of the page (this also stops
   // a smooth scroll to the last feedback that is still running), with the focus
   // on the question: screen readers read it, and Tab goes on to the answers.
-  // The top bar and an open dialog keep a focus they have.
+  // The top bar, an open dialog and a neck that is answered on again keep a
+  // focus they have, so the arrow keys go on; the question is then announced.
   const pageRef = useRef<HTMLDivElement>(null);
   const shownRound = useRef(progress.round);
+  const answerOnNeck = question.choices === 0;
+  const [announced, setAnnounced] = useState('');
   useEffect(() => {
+    scrollPage(0);
     const heading = pageRef.current?.querySelector<HTMLElement>(progress.done ? '.result-title' : '.question-prompt');
     if (shownRound.current === progress.round && !progress.done) {
       focusIfLost(heading);
       return;
     }
     shownRound.current = progress.round;
-    scrollPage(0);
-    if (!document.activeElement?.closest('.topbar, [aria-modal="true"]')) heading?.focus({ preventScroll: true });
+    const keeps = `.topbar, [aria-modal="true"]${answerOnNeck && !progress.done ? ', .fret-cell' : ''}`;
+    const kept = !!document.activeElement?.closest(keeps);
+    setAnnounced(kept ? heading?.textContent ?? '' : '');
+    if (!kept) heading?.focus({ preventScroll: true });
     // Chrome still adds the last step of a smooth scroll it was drawing.
     const frame = requestAnimationFrame(() => scrollPage(0));
     return () => cancelAnimationFrame(frame);
@@ -234,7 +244,7 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
   const verdict = quiz.expired ? 'timeout' : quiz.correct ? 'correct' : 'wrong';
   const waitSeconds = new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en', { maximumFractionDigits: 1 })
     .format(settings.autoAdvanceDelayMs / 1000);
-  const boardHint = !question.choices && !answered;
+  const boardHint = answerOnNeck && !answered;
 
   const feedbackSection = answered && (
     <section ref={feedbackRef} className={`feedback ${wide ? 'feedback-col' : 'feedback-flow'}`} aria-label={t('quiz.feedback')}>
@@ -288,7 +298,7 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
         {quiz.seconds !== null && <TimerRing fraction={quiz.timerFraction} seconds={quiz.seconds} />}
       </div>
       {wide ? (
-        <StageLayout visual={question.visual}>
+        <StageLayout visual={question.visual} answerOnNeck={answerOnNeck}>
           {topicLabel}
           <p className="question-prompt" tabIndex={-1}>{question.prompt}</p>
           {note}
@@ -314,6 +324,7 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
           {feedbackSection}
         </>
       )}
+      <p className="visually-hidden" aria-live="polite">{announced}</p>
       {settingsSheet}
     </div>
   );

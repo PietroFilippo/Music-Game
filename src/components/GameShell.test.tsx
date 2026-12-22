@@ -5,7 +5,9 @@ import { DeckQuiz } from '../games/DeckQuiz';
 import { fretboardRound } from '../games/fretboard/FretboardQuiz';
 import { ModuleOneGame } from '../games/module-one/ModuleOneGame';
 import { createQuestionDeck } from '../games/module-one/questions';
+import { createQuestionPool as createSeventhPool } from '../games/module-four/questions';
 import { createQuestionPool } from '../games/module-two/questions';
+import { t } from '../i18n';
 import type { FretPosition } from '../music/guitar';
 import type { QuizItem } from '../review/registry';
 import { SettingsProvider } from '../SettingsContext';
@@ -211,6 +213,28 @@ describe('keyboard and screen readers', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Game complete!' }));
   });
 
+  it('keeps the arrow keys on a neck that is answered on again, and announces the new question', () => {
+    vi.useFakeTimers();
+    matchMedia('(min-width: 1000px)');
+    useSettings({ advanceMode: 'auto', autoAdvanceDelayMs: 1000 });
+    const items = neckRounds();
+    renderNeckRounds(items);
+    // Tab goes from the question to the neck, though it is drawn on the left.
+    const prompt = document.querySelector('.question-prompt')!;
+    expect(prompt.compareDocumentPosition(document.querySelector('svg.fretboard')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const target = accepted(items[0]);
+    const cell = screen.getByRole('button', { name: cellName(target) });
+    cell.focus();
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByText('Round 2 of 2')).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: cellName(target) }));
+    expect(document.querySelector('[aria-live="polite"]')!.textContent).toBe(items[1].question.prompt);
+    fireEvent.keyDown(document.activeElement!, { key: target.fret === 12 ? 'ArrowLeft' : 'ArrowRight' });
+    expect(document.activeElement)
+      .toBe(screen.getByRole('button', { name: cellName({ ...target, fret: target.fret === 12 ? 11 : target.fret + 1 }) }));
+  });
+
   it('leaves the focus on a control of the top bar when a round starts', () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0.37);
@@ -288,6 +312,31 @@ describe('results', () => {
     fireEvent.click(screen.getByRole('button', { name: cellName({ string: (string + 1) % 6, fret: 0 }) }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByRole('listitem').textContent).toContain(`Any position on string ${string + 1}`);
+  });
+
+  it('says which marked positions a missed question was about, on a neck to read or to tap', () => {
+    const asked = (item: QuizItem) => {
+      if (item.family !== 'fretboard') throw new Error('expected a neck question');
+      return fretboardRound(item).describe(undefined, (key, vars) => t(key, 'en', vars), 'en').asked;
+    };
+    const arpeggio = createSeventhPool('arpejos-tetrades', 'en', 'letter').find(q => q.id.startsWith('degree-'))!;
+    expect(asked({ family: 'fretboard', gameId: 'arpejos-tetrades', question: arpeggio })!.split(' · ')).toHaveLength(5);
+    const tap = createSeventhPool('arpejos-tetrades', 'en', 'letter')
+      .find(q => q.answer.kind === 'board' && !q.answer.visual && q.answer.board.markers?.length === 1)!;
+    expect(asked({ family: 'fretboard', gameId: 'arpejos-tetrades', question: tap })).toMatch(/^String \d, (open|fret \d+) \(R\)$/);
+    const [find] = neckRounds();
+    expect(asked(find)).toBeUndefined();
+  });
+
+  it('opens a replay of the missed questions at the top of the page', () => {
+    const { play } = playKeyboardNotes(4);
+    render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
+    play();
+    const scrollTo = vi.mocked(window.scrollTo);
+    scrollTo.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Review this one' }));
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(document.activeElement?.className).toBe('question-prompt');
   });
 
   it('says when the score or the answers could not be saved', () => {

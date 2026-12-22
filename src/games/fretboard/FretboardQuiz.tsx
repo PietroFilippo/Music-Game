@@ -20,6 +20,9 @@ import { NECK_FRETS, type BoardView, type Choice, type FretboardQuestion, type Q
 
 type BoardRoom = 'interactive' | 'plain';
 
+/** The most marked positions the results name one by one: a seventh-chord arpeggio with its root an octave up. */
+const ASKED_MARKS = 5;
+
 /** The share of the stage pane a line of measures may take. */
 const RHYTHM_SHARE = 0.85;
 
@@ -229,15 +232,20 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
       const places = (accepts: FretPosition[]) => (accepts.length === NECK_FRETS + 1 && accepts.every(p => p.string === accepts[0].string)
         ? t('fretboard.anyOnString', { string: accepts[0].string + 1 })
         : accepts.map(where).join(' / '));
+      const marked = (markers: FretMarker[] = [], least = 1) => (markers.length >= least && markers.length <= ASKED_MARKS
+        ? markers.map(m => `${where(m)}${m.label ? ` (${m.label})` : ''}`).join(' · ') : undefined);
       // What was asked about, when the prompt points at a picture that a few words can stand for.
-      const asked = (visual: QuestionVisual | undefined) => {
-        if (visual?.kind === 'text') return visual.asked ? visual.text : undefined;
-        if (visual?.kind === 'tab') return where(visual.position);
-        if (visual?.kind === 'staff') return describeStaffNote(visual.vexKey, language, visual);
-        const markers = visual?.kind === 'board' ? visual.board.markers ?? [] : [];
-        // A single marked note is located by the prompt itself.
-        return markers.length > 1 && markers.length <= 4
-          ? markers.map(m => `${where(m)}${m.label ? ` (${m.label})` : ''}`).join(' · ') : undefined;
+      const asked = () => {
+        const { visual } = answer;
+        if (!visual) return answer.kind === 'board' ? marked(answer.board.markers) : undefined;
+        switch (visual.kind) {
+          case 'text': return visual.asked ? visual.text : undefined;
+          case 'tab': return where(visual.position);
+          case 'staff': return describeStaffNote(visual.vexKey, language, visual);
+          // A single marked note is located by the prompt itself.
+          case 'board': return marked(visual.board.markers, 2);
+          default: return undefined;
+        }
       };
       const label = (value: string) => (answer.kind === 'choice'
         ? answer.choices.find(c => c.value === value)?.label ?? value
@@ -246,7 +254,7 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
       const spoken = (value: string | undefined) => (answer.kind === 'choice' && value !== undefined
         ? answer.choices.find(c => c.value === value)?.spoken : undefined);
       return {
-        prompt: question.prompt, asked: asked(answer.visual), correct, given: picked === undefined ? undefined : label(picked),
+        prompt: question.prompt, asked: asked(), correct, given: picked === undefined ? undefined : label(picked),
         spokenCorrect: answer.kind === 'choice' ? spoken(answer.correct) : undefined, spokenGiven: spoken(picked),
         // A drawn answer is marked on its button; the feedback need not name it again.
         answerShown: answer.kind === 'choice' && answer.choices.some(c => c.notation),

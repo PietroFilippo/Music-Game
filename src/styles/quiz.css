@@ -106,6 +106,9 @@ p.key-hint, span.key-hint { display: none; }
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 32%); gap: var(--s5);
   padding: 0 var(--gutter) var(--s4);
 }
+/* Placed by hand: a neck to answer on comes after the column in the page. */
+.stage .vis { grid-area: 1 / 1; }
+.stage .col { grid-area: 1 / 2; }
 /* The visual fills the window under the progress row (--room, measured) and
    stays in view under the top bar when a long column scrolls the page. */
 .stage .vis {
