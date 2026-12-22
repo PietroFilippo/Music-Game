@@ -8,12 +8,11 @@ import { Icon } from './Icon';
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const { t } = useI18n();
   const id = useId();
-  const { panel, onKeyDown } = useModalFocus(onClose);
+  const { panel, onKeyDown, backdrop } = useModalFocus(onClose);
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div ref={panel} className="sheet" role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}
-        onClick={e => e.stopPropagation()} onKeyDown={onKeyDown}>
+    <div className="sheet-backdrop" {...backdrop}>
+      <div ref={panel} className="sheet" role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="sheet-handle" aria-hidden="true" />
         <header className="sheet-head">
           <h2 id={id}>{title}</h2>

@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useReducer, useState } from 'react';
+import { lazy, Suspense, useEffect, useReducer } from 'react';
 import { SettingsProvider } from './SettingsContext';
 import { DesktopBridge, type DesktopRoute } from './desktop/DesktopBridge';
 import { DesktopChrome } from './desktop/DesktopChrome';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { QuizNavContext, type QuizNav } from './components/QuizNav';
 import { askedTestLoaded, ATTEMPTS_KEY, setAskedTest } from './store/attempts';
 import { SCORES_KEY } from './store/scores';
@@ -10,9 +11,8 @@ import { Menu, recommendTopic } from './Menu';
 import { GAMES } from './games';
 import { LESSONS } from './lessons';
 import { useI18n } from './hooks/useI18n';
+import { useRoute } from './hooks/useRoute';
 import type { GameId } from './types';
-
-type Route = 'menu' | 'stats' | 'tuner' | 'reference' | GameId | `learn:${GameId}` | `review:${string}`;
 
 const Stats = lazy(() => import('./Stats').then(m => ({ default: m.Stats })));
 const Tuner = lazy(() => import('./Tuner').then(m => ({ default: m.Tuner })));
@@ -25,7 +25,7 @@ function Loading() {
 }
 
 export default function App() {
-  const [route, setRoute] = useState<Route>('menu');
+  const [route, setRoute] = useRoute();
   const back = () => setRoute('menu');
   // Screens read progress when they render; an import asks them to read it again.
   const [, progressChanged] = useReducer((n: number) => n + 1, 0);
@@ -103,22 +103,24 @@ export default function App() {
   return (
     <SettingsProvider>
       <DesktopBridge onNavigate={openFromTray} screen={route} busy={!!Game || !!reviewModule} />
-      <Suspense fallback={<Loading />}>
-        {route === 'menu' && (
-          <Menu
-            onPlay={setRoute}
-            onLearn={id => setRoute(`learn:${id}`)}
-            onReview={moduleId => setRoute(`review:${moduleId}`)}
-            onNavigate={setRoute}
-          />
-        )}
-        {route === 'stats' && <Stats onBack={back} onStart={id => setRoute(`learn:${id}`)} />}
-        {route === 'tuner' && <Tuner onBack={back} />}
-        {route === 'reference' && <Reference onBack={back} />}
-        {Game && <QuizNavContext.Provider value={nav}><Game key={route} onExit={back} /></QuizNavContext.Provider>}
-        {reviewModule && <ReviewSession key={route} moduleId={reviewModule} onExit={back} />}
-        {lesson}
-      </Suspense>
+      <ErrorBoundary screen={route} onHome={route === 'menu' ? undefined : back}>
+        <Suspense fallback={<Loading />}>
+          {route === 'menu' && (
+            <Menu
+              onPlay={setRoute}
+              onLearn={id => setRoute(`learn:${id}`)}
+              onReview={moduleId => setRoute(`review:${moduleId}`)}
+              onNavigate={setRoute}
+            />
+          )}
+          {route === 'stats' && <Stats onBack={back} onStart={id => setRoute(`learn:${id}`)} />}
+          {route === 'tuner' && <Tuner onBack={back} />}
+          {route === 'reference' && <Reference onBack={back} />}
+          {Game && <QuizNavContext.Provider value={nav}><Game key={route} onExit={back} /></QuizNavContext.Provider>}
+          {reviewModule && <ReviewSession key={route} moduleId={reviewModule} onExit={back} />}
+          {lesson}
+        </Suspense>
+      </ErrorBoundary>
       <DesktopChrome />
     </SettingsProvider>
   );

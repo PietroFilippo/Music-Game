@@ -24,10 +24,10 @@ export function ConfirmDialog({
   const id = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   // Start on Cancel so Enter or Space cannot delete progress by accident.
-  const { panel, onKeyDown } = useModalFocus(onCancel, cancel);
+  const { panel, onKeyDown, backdrop } = useModalFocus(onCancel, cancel);
   return (
     <div
-      onClick={onCancel}
+      {...backdrop}
       style={{
         position: 'fixed',
         inset: 0,
@@ -45,7 +45,6 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-note`}
-        onClick={e => e.stopPropagation()}
         onKeyDown={onKeyDown}
         style={{
           background: 'var(--surface)',

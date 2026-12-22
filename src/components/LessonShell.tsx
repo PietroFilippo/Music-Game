@@ -40,9 +40,8 @@ export function LessonShell({ title, steps, onExit, onPractice }: Props) {
   useEffect(() => {
     setSeen(s => (s.has(step) ? s : new Set(s).add(step)));
     column.current?.scrollTo?.(0, 0);
-    if (navigator.userAgent.includes('jsdom')) return;
     // The desktop app scrolls #root instead of the window.
-    window.scrollTo?.(0, 0);
+    window.scrollTo(0, 0);
     document.getElementById('root')?.scrollTo?.(0, 0);
   }, [step]);
 

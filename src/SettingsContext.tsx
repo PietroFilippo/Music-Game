@@ -77,6 +77,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     writeStored(KEY, settings);
   }, [settings]);
+  // Screen readers pick their voice, and browsers offer to translate, by the page's language.
+  useEffect(() => {
+    document.documentElement.lang = settings.language === 'pt' ? 'pt-BR' : 'en';
+  }, [settings.language]);
   const appearance = useTheme(settings);
   const value: Ctx = {
     settings,

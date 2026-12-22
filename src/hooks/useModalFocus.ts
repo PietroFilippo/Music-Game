@@ -1,10 +1,11 @@
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react';
+import { closeOnBack } from './useRoute';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
-// Keyboard behavior shared by modal dialogs: focus moves inside on open (to
-// `initial` if given), Tab stays inside, Escape closes, and focus returns to
-// the element that opened the dialog.
+// Behavior shared by modal dialogs: focus moves inside on open (to `initial` if
+// given), Tab stays inside, Escape, the browser's Back and a press on the
+// backdrop close it, and focus returns to the element that opened the dialog.
 export function useModalFocus(onClose: () => void, initial?: RefObject<HTMLElement>) {
   const panel = useRef<HTMLDivElement>(null);
 
@@ -13,6 +14,21 @@ export function useModalFocus(onClose: () => void, initial?: RefObject<HTMLEleme
     (initial?.current ?? panel.current)?.focus();
     return () => opener?.focus?.();
   }, []);
+
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => closeOnBack(() => close.current()), []);
+
+  // Only a press that starts on the backdrop closes: dragging a slider or a
+  // text selection out of the dialog also ends in a click on it.
+  const pressed = useRef(false);
+  const backdrop = {
+    onPointerDown: (e: PointerEvent) => { pressed.current = e.target === e.currentTarget; },
+    onClick: (e: MouseEvent) => {
+      if (e.target === e.currentTarget && pressed.current) onClose();
+      pressed.current = false;
+    },
+  };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape') {
@@ -34,5 +50,5 @@ export function useModalFocus(onClose: () => void, initial?: RefObject<HTMLEleme
     }
   };
 
-  return { panel, onKeyDown };
+  return { panel, onKeyDown, backdrop };
 }

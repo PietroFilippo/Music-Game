@@ -1,0 +1,133 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { useRoute } from './useRoute';
+
+let backs: number;
+beforeEach(() => { backs = 0; });
+
+const Confirm = () => <ConfirmDialog title="Sure?" note="" cancelLabel="No" confirmLabel="Yes" onCancel={() => { backs++; }} onConfirm={() => {}} />;
+
+function Screens({ dialog = false, nested = false }: { dialog?: boolean; nested?: boolean }) {
+  const [route, go] = useRoute();
+  return (
+    <>
+      <output>{route}</output>
+      {(['menu', 'claves', 'learn:claves', 'stats'] as const).map(to => <button key={to} onClick={() => go(to)}>{to}</button>)}
+      {dialog && <Confirm />}
+      {nested && <Confirm />}
+    </>
+  );
+}
+const shown = () => screen.getByRole('status').textContent;
+const go = (to: string) => fireEvent.click(screen.getByText(to, { selector: 'button' }));
+/** Runs a history traversal, which the browser finishes later, and waits for its popstate. */
+const traverse = (move: () => void) => act(() => new Promise<void>(resolve => {
+  window.addEventListener('popstate', () => resolve(), { once: true });
+  move();
+}));
+const settled = () => act(() => new Promise(resolve => setTimeout(resolve, 60)));
+
+describe('the screen in the browser history', () => {
+  it('goes back to Home from any screen in one step', async () => {
+    render(<Screens />);
+    expect(shown()).toBe('menu');
+    const entries = window.history.length;
+    go('learn:claves');
+    // From a lesson to its quiz: still one step from Home.
+    go('claves');
+    expect(shown()).toBe('claves');
+    expect(window.history.length).toBe(entries + 1);
+    await traverse(() => window.history.back());
+    expect(shown()).toBe('menu');
+    await traverse(() => window.history.forward());
+    expect(shown()).toBe('claves');
+  });
+
+  it('leaves no entry behind when the app itself goes Home', async () => {
+    render(<Screens />);
+    go('stats');
+    await traverse(() => go('menu'));
+    expect(shown()).toBe('menu');
+    expect(window.history.state).toBeNull();
+  });
+
+  it('keeps a screen picked while the browser is still on its way back', async () => {
+    render(<Screens />);
+    go('stats');
+    go('menu');
+    go('claves');
+    await settled();
+    expect(shown()).toBe('claves');
+    expect(window.history.state).toEqual({ route: 'claves' });
+    await traverse(() => window.history.back());
+    expect(shown()).toBe('menu');
+  });
+
+  it('opens the screen of the entry after a reload, and Home for one it does not know', () => {
+    window.history.replaceState({ route: 'learn:claves' }, '');
+    const first = render(<Screens />);
+    expect(shown()).toBe('learn:claves');
+    first.unmount();
+    for (const state of [{ route: 'learn:dropped-topic' }, { route: 'review:nothing' }, { route: 3 }, 'claves']) {
+      window.history.replaceState(state, '');
+      const next = render(<Screens />);
+      expect(shown(), JSON.stringify(state)).toBe('menu');
+      next.unmount();
+    }
+  });
+
+  it('closes an open dialog instead of leaving the screen', async () => {
+    const view = render(<Screens />);
+    go('claves');
+    view.rerender(<Screens dialog />);
+    await traverse(() => window.history.back());
+    expect(backs).toBe(1);
+    expect(shown()).toBe('claves');
+    expect(window.history.state).toEqual({ route: 'claves' });
+    view.rerender(<Screens />);
+    await traverse(() => window.history.back());
+    expect(shown()).toBe('menu');
+  });
+
+  it('closes a dialog over Home instead of leaving the app, one at a time', async () => {
+    window.history.replaceState({ first: true }, '');
+    const view = render(<Screens />);
+    view.rerender(<Screens dialog />);
+    view.rerender(<Screens dialog nested />);
+    await traverse(() => window.history.back());
+    expect(backs).toBe(1);
+    view.rerender(<Screens dialog />);
+    expect(window.history.state).toEqual({ dialog: true });
+    await traverse(() => window.history.back());
+    expect(backs).toBe(2);
+    view.rerender(<Screens />);
+    await settled();
+    expect(window.history.state).toEqual({ first: true });
+    expect(shown()).toBe('menu');
+  });
+
+  it('leaves no entry behind when a dialog over Home is closed in the app', async () => {
+    window.history.replaceState({ first: true }, '');
+    const view = render(<Screens />);
+    view.rerender(<Screens dialog />);
+    view.rerender(<Screens />);
+    await settled();
+    expect(window.history.state).toEqual({ first: true });
+    // Opened again while the browser is on its way back, then left for a screen.
+    view.rerender(<Screens dialog />);
+    view.rerender(<Screens />);
+    view.rerender(<Screens dialog />);
+    await settled();
+    expect(window.history.state).toEqual({ dialog: true });
+    go('claves');
+    view.rerender(<Screens />);
+    await settled();
+    expect(shown()).toBe('claves');
+    expect(window.history.state).toEqual({ route: 'claves' });
+    await traverse(() => window.history.back());
+    expect(window.history.state).toEqual({ first: true });
+    expect(shown()).toBe('menu');
+    expect(backs).toBe(0);
+  });
+});
