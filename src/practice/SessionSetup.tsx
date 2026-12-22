@@ -9,7 +9,7 @@ import { Past } from './Past';
 import { PLAYED_WITH } from './pick';
 import { canSwap, LENGTHS, planSession, swapBlock, type Block } from './plan';
 import { loadPrefs, savePrefs, type SessionPrefs } from './prefs';
-import { closeTimed, dropTimed, heedStorage, loadTimed, minutesLeft, saveTimed, startTimed, TIMED_KEY } from './timed';
+import { clearTimed, closeTimed, heedStorage, loadTimed, minutesLeft, saveTimed, startTimed, TIMED_KEY } from './timed';
 
 const plan = (choices: SessionPrefs) => planSession(choices.length, choices, { last: lastPracticed });
 
@@ -38,8 +38,8 @@ export function SessionSetup({ onStart }: { onStart: () => void }) {
     const before = [...(skipped[index] ?? []), blocks[index].id!];
     const to = swapBlock(blocks, index, choices.length, choices, before, { last: lastPracticed });
     const alone = to.length === blocks.length && to.every((block, i) => i === index || block.id === blocks[i].id);
-    // With another skill the rest was planned again: nothing was offered there yet.
-    setSkipped(alone ? { ...skipped, [index]: before } : {});
+    // With another skill the rest was planned again: nothing was offered in those blocks yet.
+    setSkipped(alone ? { ...skipped, [index]: before } : { [index]: before });
     setBlocks(to);
   };
   // Begun, left or ended in another tab.
@@ -48,11 +48,15 @@ export function SessionSetup({ onStart }: { onStart: () => void }) {
       if (event.key !== null && event.key !== TIMED_KEY) return;
       heedStorage();
       setPaused(loadTimed());
+      setFailed(false);
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
   const start = () => {
+    const under = loadTimed();
+    // One is under way that this screen has not heard of.
+    if (under) return setPaused(under);
     saveTimed(startTimed(choices.length, blocks));
     onStart();
   };
@@ -83,7 +87,7 @@ export function SessionSetup({ onStart }: { onStart: () => void }) {
             <button type="button" className="btn btn-secondary" onClick={end}>{t('practice.session.end')}</button>
           </div>
           {/* The way on where nothing can be saved. */}
-          {failed && <button type="button" className="btn btn-ghost sm" onClick={() => { dropTimed(paused); over(); }}>{t('practice.session.drop')}</button>}
+          {failed && <button type="button" className="btn btn-ghost sm" onClick={() => { clearTimed(paused.from); over(); }}>{t('practice.session.drop')}</button>}
         </section>
       ) : (
         <section className="card practice-session" aria-label={t('practice.view.session')}>

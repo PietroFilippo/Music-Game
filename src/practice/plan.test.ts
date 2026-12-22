@@ -118,7 +118,7 @@ describe('the session under way', () => {
     saveTimed(timed);
     expect(loadTimed()).toEqual(timed);
     expect(minutesLeft(timed)).toBe(8);
-    for (const damage of [{ index: 9 }, { spent: [1] }, { from: 'then' }, { last: 3 }, { last: '2026-12-22T09:00:00.000Z' }, { length: 11 }, { blocks: [...blocks, { kind: 'focus', minutes: 5, id: 'gone' }] }]) {
+    for (const damage of [{ index: 9 }, { spent: [1] }, { from: 'then' }, { last: 3 }, { length: 11 }, { blocks: [...blocks, { kind: 'focus', minutes: 5, id: 'gone' }] }]) {
       localStorage.setItem('musicgame.practiceTimed', JSON.stringify({ ...timed, ...damage }));
       expect(loadTimed(), JSON.stringify(damage)).toBeNull();
     }
@@ -132,6 +132,9 @@ describe('the session under way', () => {
     expect(entryOf(at({ spent: [20_000, 0, 0] }))).toBeNull();
     expect(minutesLeft(at({ index: 2, spent: [120_000, 300_000, 180_000] }))).toBe(1);
     saveTimed(at({}));
+    // The computer's clock was set back while it ran.
+    localStorage.setItem('musicgame.practiceTimed', JSON.stringify(at({ last: '2026-12-22T09:00:00.000Z' })));
+    expect(loadTimed()).toMatchObject({ last: '2026-12-22T10:00:00.000Z' });
     // Only the one meant: another may have begun since.
     clearTimed('2026-12-22T11:00:00.000Z');
     expect(loadTimed()).not.toBeNull();

@@ -1,4 +1,4 @@
-import { keepSession, releaseTries, type PracticeSession } from '../store/practice';
+import { keepSession, type PracticeSession } from '../store/practice';
 import { readStored, removeStored, writeStored } from '../store/storage';
 import { isPracticeId } from './ids';
 import { BLOCK_KINDS, LENGTHS, type Block, type SessionLength } from './plan';
@@ -52,9 +52,9 @@ export function loadTimed(): Timed | null {
   if (!length || blocks.length !== saved.blocks.length || !blocks.length) return null;
   if (!isTime(index) || !Number.isInteger(index) || index >= blocks.length ) return null;
   if (!Array.isArray(spent) || spent.length !== blocks.length || !spent.every(isTime)) return null;
-  if (!isDate(from) || !isDate(last) || Date.parse(last) < Date.parse(from)) return null;
+  if (!isDate(from) || !isDate(last)) return null;
   return {
-    length, blocks, index, spent, from: new Date(from).toISOString(), last: new Date(last).toISOString(), owner: typeof owner === 'string' ? owner : '',
+    length, blocks, index, spent, from: new Date(from).toISOString(), last: new Date(Math.max(Date.parse(from), Date.parse(last))).toISOString(), owner: typeof owner === 'string' ? owner : '',
   };
 }
 
@@ -70,6 +70,11 @@ export function clearTimed(from: string): void {
   if (loadTimed()?.from !== from) return;
   unsaved = null;
   removeStored(TIMED_KEY);
+}
+/** Has whichever tab is running a session stop, for another clock that begins to count: one of them at a time. */
+export function pauseTimed(): void {
+  const timed = loadTimed();
+  if (timed?.owner) saveTimed({ ...timed, owner: '' });
 }
 /** Another tab has written here: what this one could not save gives way to it. */
 export const heedStorage = (): void => { unsaved = null; };
@@ -88,16 +93,10 @@ export function entryOf(timed: Timed): PracticeSession | null {
     exercises: timed.blocks.flatMap(({ id }, i) => (id && timed.spent[i] >= SHORTEST ? [id] : [])), note: '',
   };
 }
-/** Drops a session that is not kept. The tries made in it stay, and count by themselves. */
-export function dropTimed({ from }: Timed): void {
-  releaseTries(from);
-  clearTimed(from);
-}
 /** Ends a session. It stays under way when it could not be kept: false then, to try again. */
 export function closeTimed(timed: Timed): boolean {
   const entry = entryOf(timed);
   if (entry && !keepSession(entry)) return false;
-  if (entry) clearTimed(timed.from);
-  else dropTimed(timed);
+  clearTimed(timed.from);
   return true;
 }

@@ -5,6 +5,7 @@ import { useWakeLock } from '../hooks/useWakeLock';
 import { addFreePlay, allPractice, MAX_NOTE, removeFreePlay } from '../store/practice';
 import { Past } from './Past';
 import { clock, elapsed, finishFailed, loadSession, LONGEST, NEW_SESSION, saveSession, SESSION_KEY, sessionFailed, type Session } from './session';
+import { pauseTimed } from './timed';
 
 /** Playing with no exercise: a clock and a place for notes, kept with the sessions before. */
 export function FreePlay() {
@@ -31,6 +32,7 @@ export function FreePlay() {
   const toggle = () => {
     const at = Date.now();
     setNow(at);
+    if (!running) pauseTimed();
     change({ ...session, before: elapsed(session, at), since: running ? null : at });
   };
   const finish = () => {

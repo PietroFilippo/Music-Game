@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addFreePlay, allPractice, keepSession, lastPracticed, mergePractice, noteSession, parsePractice, practicedSince, practiceRecord, recordRun, releaseTries, removeFreePlay,
-  removeSession, resetExercises, saveTempo, settleRun, type PracticeRun, type PracticeSession,
+  addFreePlay, allPractice, keepSession, lastPracticed, mergePractice, noteSession, parsePractice, practicedSince, practiceRecord, recordRun, removeFreePlay, removeSession,
+  resetExercises, saveTempo, settleRun, type PracticeRun, type PracticeSession,
 } from './practice';
 import { buildExport, checkImport } from './transfer';
 
@@ -43,11 +43,12 @@ describe('what was practiced', () => {
     expect(parsePractice({
       exercises: { 'sweep-three': { parts: { wait: { tempo: 'x', best: 50 }, odd: 3 }, runs: [run('02'), { at: 'never' }, run('01'), null, run('02')] }, unknown: { parts: {}, runs: [] } },
       freePlay: [{ at: 'bad', seconds: 1, note: '' }, { at: '2026-12-01T10:00:00Z', seconds: 90, note: 'ok' }],
-      sessions: [session('02', { exercises: ['swing', 'gone' as 'swing'] }), { ...session('03'), from: 'then' }, session('04', { from: '2027-01-01T00:00:00.000Z' }), session('01')],
+      sessions: [session('02', { exercises: ['swing', 'gone' as 'swing'] }), { ...session('03'), from: 'then' }, session('01', { at: '2026-11-30T00:00:00.000Z' })],
     })).toEqual({
       exercises: { 'sweep-three': { parts: { wait: { best: 50 } }, runs: [run('01'), run('02')] } },
       freePlay: [{ at: '2026-12-01T10:00:00.000Z', seconds: 90, note: 'ok' }],
-      sessions: [session('01'), session('02')],
+      // The clock was set back while it ran.
+      sessions: [session('01', { at: session('01').from }), session('02')],
     });
   });
 
@@ -69,13 +70,12 @@ describe('what was practiced', () => {
     expect(practicedSince(new Date(now - 86_400_000))).toBe(230 * 20);
   });
 
-  it('lets the tries of a session that is not kept count by themselves', () => {
+  it('counts the tries of a session by themselves while that is not kept', () => {
     recordRun('swing', run('01', { within: session('01').from }));
     recordRun('swing', run('02', { within: 'free' }));
-    expect(practicedSince(new Date('2026-11-01'))).toBe(0);
-    releaseTries(session('01').from);
     expect(practicedSince(new Date('2026-11-01'))).toBe(20);
-    expect(practiceRecord('swing')!.runs[0]).toEqual(run('01'));
+    keepSession(session('01'));
+    expect(practicedSince(new Date('2026-11-01'))).toBe(1200);
   });
 
   it('refuses a try whose measure or clock is damaged, since it would pass for another kind', () => {

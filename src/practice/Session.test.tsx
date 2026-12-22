@@ -10,7 +10,7 @@ import { exerciseOf } from './library';
 import './Practice';
 import './SessionPage';
 import { loadSession } from './session';
-import { loadTimed, TIMED_KEY } from './timed';
+import { heedStorage, loadTimed, pauseTimed, TIMED_KEY } from './timed';
 
 configure({ asyncUtilTimeout: 5000 });
 vi.mock('./PatternStaff', () => ({ PatternStaff: () => <div>Staff</div> }));
@@ -62,7 +62,10 @@ beforeEach(() => {
   vi.spyOn(Math, 'random').mockReturnValue(0.3);
   localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  heedStorage();
+});
 
 describe('choosing a session', () => {
   it('shows what it holds, swaps one exercise, and remembers the choices', async () => {
@@ -279,6 +282,52 @@ describe('a session under way', () => {
     wait(6);
     expect(loadTimed()).toMatchObject({ owner: 'other', spent: [70_000, 0, 0] });
     expect(screen.getByRole('button', { name: 'Resume' })).toBeDefined();
+  });
+
+  it.each([[1, 116, [70_000, 0, 0], '0:50'], [3, 176, [0, 0, 120_000], '1:00']])(
+    'neither moves on nor ends with a tab that takes it as block %i is over', async (at, until, spent, left) => {
+      await start();
+      for (let i = 1; i < at; i++) click('Next block');
+      wait(until);
+      const taken = { ...loadTimed()!, spent, owner: 'other' };
+      localStorage.setItem(TIMED_KEY, JSON.stringify(taken));
+      playEffect.mockClear();
+      wait(6);
+      expect(loadTimed()).toEqual(taken);
+      expect(clock()).toBe(left);
+      expect(screen.getByRole('button', { name: 'Resume' })).toBeDefined();
+      expect(playEffect).not.toHaveBeenCalled();
+      expect(allPractice().sessions).toEqual([]);
+    });
+
+  it('outlives a computer clock that is set back', async () => {
+    await start();
+    wait(40);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    wait(10);
+    click('Pause');
+    click('End session');
+    expect(screen.getByRole('heading', { name: 'Session done' })).toBeDefined();
+    expect(allPractice().sessions[0].seconds).toBeGreaterThanOrEqual(49);
+  });
+
+  it('stops for a free play that begins in another tab, and begins none over one under way', async () => {
+    await start();
+    wait(10);
+    const running = loadTimed()!;
+    // What the other tab does when its clock starts.
+    act(() => {
+      pauseTimed();
+      window.dispatchEvent(new StorageEvent('storage', { key: TIMED_KEY }));
+    });
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeDefined();
+    click('Back');
+    await settle();
+    click('End session');
+    localStorage.setItem(TIMED_KEY, JSON.stringify(running));
+    click('Start session');
+    expect(screen.getByText('Session paused')).toBeDefined();
+    expect(loadTimed()!.from).toBe(running.from);
   });
 
   it('leaves another session alone when its closing screen is still open', async () => {

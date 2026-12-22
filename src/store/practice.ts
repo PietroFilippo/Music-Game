@@ -116,10 +116,9 @@ export function parsePractice(saved: unknown): PracticeLog {
   }
   if (Array.isArray(saved.sessions)) {
     log.sessions = inOrder(saved.sessions.flatMap((entry): PracticeSession[] => (
-      isObject(entry) && isDate(entry.at) && isDate(entry.from) && dateOf(entry.from) <= dateOf(entry.at)
-      && isAmount(entry.seconds) && isAmount(entry.minutes) && Array.isArray(entry.exercises)
+      isObject(entry) && isDate(entry.at) && isDate(entry.from) && isAmount(entry.seconds) && isAmount(entry.minutes) && Array.isArray(entry.exercises)
         ? [{
-          at: dateOf(entry.at), from: dateOf(entry.from), seconds: entry.seconds, minutes: entry.minutes,
+          at: dateOf(entry.at) < dateOf(entry.from) ? dateOf(entry.from) : dateOf(entry.at), from: dateOf(entry.from), seconds: entry.seconds, minutes: entry.minutes,
           exercises: entry.exercises.filter((id): id is PracticeId => typeof id === 'string' && isPracticeId(id)),
           note: typeof entry.note === 'string' ? entry.note.slice(0, MAX_NOTE) : '',
         }] : [])), byStart);
@@ -210,20 +209,13 @@ export function removeSession(from: string): boolean {
   const log = allPractice();
   return save({ ...log, sessions: log.sessions.filter(entry => entry.from !== from) });
 }
-/** Lets the tries of a session that is not kept count by themselves. */
-export function releaseTries(from: string): boolean {
-  const log = allPractice();
-  const records = Object.entries(log.exercises) as [PracticeId, ExerciseRecord][];
-  if (!records.some(([, { runs }]) => runs.some(run => run.within === from))) return true;
-  const free = ({ within, ...run }: PracticeRun): PracticeRun => (within === from || within === undefined ? run : { ...run, within });
-  return save({ ...log, exercises: Object.fromEntries(records.map(([id, record]) => [id, { ...record, runs: record.runs.map(free) }])) });
-}
 
-/** Seconds practiced since a moment: the sessions, the free play, and the tries that neither of their clocks counted. */
+/** Seconds practiced since a moment: the sessions, the free play, and the tries outside both. A try of a session that was not kept counts too. */
 export function practicedSince(since: Date, log = allPractice()): number {
   const from = since.toISOString();
   const sum = (entries: readonly { at: string; seconds: number }[]) => entries.reduce((total, { at, seconds }) => total + (at >= from ? seconds : 0), 0);
-  const alone = Object.values(log.exercises).flatMap(record => record.runs).filter(run => run.within === undefined);
+  const counted = new Set([FREE_PLAY, ...log.sessions.map(session => session.from)]);
+  const alone = Object.values(log.exercises).flatMap(record => record.runs).filter(run => run.within === undefined || !counted.has(run.within));
   return sum(log.sessions) + sum(log.freePlay) + sum(alone);
 }
 

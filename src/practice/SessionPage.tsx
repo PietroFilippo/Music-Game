@@ -14,7 +14,7 @@ import { InSessionContext } from './in-session';
 import { exerciseOf } from './library';
 import { Metronome } from './Metronome';
 import { clock, pauseFreePlay } from './session';
-import { clearTimed, dropTimed, entryOf, heedStorage, leftInBlock, loadTimed, saveTimed, TIMED_KEY, type Timed } from './timed';
+import { clearTimed, entryOf, heedStorage, leftInBlock, loadTimed, saveTimed, TIMED_KEY, type Timed } from './timed';
 
 const TICK = 250;
 /** With this much time between two ticks the computer was asleep: a hidden page may tick only once a minute. */
@@ -47,7 +47,7 @@ export function SessionPage({ going, onExit }: Props) {
   const end = (last: Timed) => {
     const entry = entryOf(last);
     if (entry) return setEnded(entry);
-    dropTimed(last);
+    clearTimed(last.from);
     onExit();
   };
   return <Running first={timed} going={going} leave={leave} onExit={onExit} onEnd={end} />;
@@ -96,12 +96,18 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
     setIndex(theirs.index);
     setNews(n => n + 1);
   };
-  const save = () => {
-    if (over.current || !me.current || timed.current.owner !== me.current) return;
+  const mine = () => !over.current && !!me.current && timed.current.owner === me.current;
+  /** False when the session is not this tab's to write. */
+  const save = (): boolean => {
+    if (!mine()) return false;
     const stored = loadTimed();
     // Taken by another tab a moment ago, with its news still on the way.
-    if (stored?.owner !== me.current) return follow(stored);
+    if (stored?.owner !== me.current) {
+      follow(stored);
+      return false;
+    }
     setFailed(!saveTimed(timed.current));
+    return true;
   };
   /** Takes the session as it is by now, whoever wrote it last. False when it is over. */
   const take = (): boolean => {
@@ -124,20 +130,21 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
     onExit();
   };
   leave.current = exit;
-  const end = () => {
-    if (timed.current.owner === me.current) save();
-    else if (!take()) return;
-    // Taken or ended elsewhere at the last moment.
-    if (over.current || timed.current.owner !== me.current) return;
+  const finish = () => {
     over.current = true;
     onEnd(timed.current);
   };
-  /** On to the next block, with the time that has already gone by in it. */
-  const goOn = (into = 0) => {
-    if (!next) return end();
-    timed.current = { ...timed.current, index: index + 1, spent: timed.current.spent.map((ms, i) => (i === index + 1 ? ms + into : ms)) };
+  /** The button of a paused session, which another tab may have written last. */
+  const end = () => { if (mine() ? save() : take()) finish(); };
+  /** On to the next block, by itself with the time that has already gone by in it. */
+  const goOn = (by?: number) => {
+    // Another tab has just taken it: that one goes on.
+    if (!save()) return;
+    // Heard whatever the quiz's sounds are set to, like the clicks: the eyes are on the guitar.
+    if (by !== undefined) playEffect('next');
+    if (!next) return finish();
+    timed.current = { ...timed.current, index: index + 1, spent: timed.current.spent.map((ms, i) => (i === index + 1 ? ms + (by ?? 0) : ms)) };
     save();
-    if (over.current || timed.current.owner !== me.current) return;
     setIndex(index + 1);
     scrollPage(0);
   };
@@ -166,13 +173,15 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('pagehide', keep);
+      // Left by another way than Back, such as the tray's menu.
+      keep();
     };
   }, []);
 
   // The next block takes the place of what had the focus, and is said wherever the focus is.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => focusIfLost(heading.current), [index]);
-  const said = index === first.index ? '' : `${t(`practice.block.${block.kind}`)}: ${nameOf(block.id)}`;
+  const said = index === first.index ? '' : `${t(`practice.block.${block.kind}`)}${block.id ? `: ${nameOf(block.id)}` : ''}`;
 
   const session = useMemo(() => ({ within: first.from, paused, setBusy: (on: boolean) => { busy.current = on; } }), [paused]);
   const after = useMemo(() => ({ label: t(next ? 'practice.session.nextBlock' : 'practice.session.finish'), go: () => latest.current() }), [index, t]);
@@ -194,8 +203,7 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
             <h2 ref={heading} tabIndex={-1}>{nameOf(block.id)}</h2>
           </div>
           <Clock key={`${index} ${news}`} timed={timed} running={!paused} busy={busy} onSave={save} onAsleep={() => pause(true)}
-            // Heard whatever the quiz's sounds are set to, like the clicks: the eyes are on the guitar.
-            onOver={into => { playEffect('next'); latest.current(into); }} />
+            onOver={by => latest.current(by)} />
           <div className="practice-timed-buttons">
             <button type="button" className={`btn sm ${paused ? 'btn-primary' : 'btn-secondary'}`} aria-label={paused ? undefined : t('practice.free.pause')} onClick={() => pause(!paused)}>
               <Icon name={paused ? 'play' : 'pause'} size={18} /> <span>{t(paused ? 'practice.free.resume' : 'practice.free.pause')}</span>
@@ -224,7 +232,10 @@ function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
 /** The time left in the block. It keeps the session's time, and says when the block is over and by how much. */
 function Clock({ timed, running, busy, onSave, onAsleep, onOver }: {
   timed: MutableRefObject<Timed>; running: boolean; busy: MutableRefObject<boolean>;
-  onSave: () => void; onAsleep: () => void; onOver: (by: number) => void;
+  /** False when the session has gone to another tab. */
+  onSave: () => boolean;
+  onAsleep: () => void;
+  onOver: (by: number) => void;
 }) {
   const { t } = useI18n();
   const [left, setLeft] = useState(() => Math.ceil(leftInBlock(timed.current) / 1000));
@@ -252,12 +263,13 @@ function Clock({ timed, running, busy, onSave, onAsleep, onOver }: {
       const before = leftInBlock(timed.current);
       const here = waits ? passed : Math.min(passed, before);
       const at = timed.current;
-      timed.current = { ...at, spent: at.spent.map((ms, i) => (i === at.index ? ms + here : ms)), last: new Date(now).toISOString() };
+      timed.current = { ...at, spent: at.spent.map((ms, i) => (i === at.index ? ms + here : ms)), last: new Date(Math.max(now, Date.parse(at.last))).toISOString() };
       const rest = leftInBlock(timed.current);
       setLeft(Math.ceil(rest / 1000));
-      if (now - saved >= SAVE_EVERY) {
+      // The computer's own clock can be set back.
+      if (now - saved >= SAVE_EVERY || now < saved) {
         saved = now;
-        calls.current.onSave();
+        if (!calls.current.onSave()) return window.clearInterval(timer);
       }
       if (rest > 0) return;
       // The hands are playing: the try goes to its end, and its question is answered, before the session moves on.
@@ -339,7 +351,6 @@ function Done({ session, leave, onExit }: { session: PracticeSession; leave: Mut
   }, []);
   // The note is kept as it is written, a moment after the last key.
   useEffect(() => {
-    if (!note) return;
     const timer = window.setTimeout(keep, 600);
     return () => window.clearTimeout(timer);
   }, [note]);
