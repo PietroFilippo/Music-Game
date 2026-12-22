@@ -1,4 +1,16 @@
 import { RHYTHM_VALUES, type RhythmId } from '../music/rhythm';
+import type { Language } from '../types';
+
+/** How a figure is drawn, without naming it: naming it is what the quiz asks. */
+export function describeRhythmFigure(value: RhythmId, language: Language): string {
+  const { hollow, stem, flags } = RHYTHM_VALUES.find(v => v.id === value)!;
+  if (language === 'pt') {
+    const tail = !stem ? 'sem haste' : flags === 0 ? 'com haste' : `com haste e ${flags} ${flags === 1 ? 'bandeirola' : 'bandeirolas'}`;
+    return `Cabeça ${hollow ? 'vazada' : 'cheia'}, ${tail}`;
+  }
+  const tail = !stem ? 'without a stem' : flags === 0 ? 'with a stem' : `with a stem and ${flags} ${flags === 1 ? 'flag' : 'flags'}`;
+  return `A ${hollow ? 'hollow' : 'filled'} notehead ${tail}`;
+}
 
 // SVG keeps the seven symbols consistent across platforms without music-font fallbacks.
 export function RhythmFigure({ value, label }: { value: RhythmId; label: string }) {

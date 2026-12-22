@@ -1,4 +1,4 @@
-import { noteLabel, LETTERS, type LetterNote } from '../../music/notes';
+import { noteLabel, LETTERS, shortNoteLabel, type LetterNote } from '../../music/notes';
 import { beatLabel, RHYTHM_VALUES, type RhythmId } from '../../music/rhythm';
 import { shuffle, TREBLE_POSITIONS, type ClefInfo } from '../../music/theory';
 import type { Language, Notation } from '../../types';
@@ -34,7 +34,8 @@ export const SOUND_EXAMPLES: { property: SoundProperty; pt: string; en: string }
 ];
 
 export type QuestionVisual =
-  | { kind: 'staff'; vexKey: string }
+  /** `placeAsked`: the question is which line or space the note is on, so its description leaves that out. */
+  | { kind: 'staff'; vexKey: string; placeAsked?: boolean }
   | { kind: 'clef'; clef: ClefInfo['vexClef'] }
   | { kind: 'text'; text: string }
   | { kind: 'rhythm'; value: RhythmId }
@@ -60,10 +61,14 @@ export interface ModuleQuestion {
   notation?: boolean;
 }
 
-/** Ten rounds from a pool, each pass through it shuffled, so small pools repeat evenly. */
+/** Ten rounds from a pool, each pass through it shuffled, so small pools repeat evenly and never twice in a row. */
 export function fillDeck<T>(pool: T[], rounds = 10): T[] {
   const deck: T[] = [];
-  while (deck.length < rounds) deck.push(...shuffle(pool));
+  while (deck.length < rounds) {
+    const pass = shuffle(pool);
+    if (pass.length > 1 && pass[0] === deck[deck.length - 1]) pass.push(pass.shift()!);
+    deck.push(...pass);
+  }
   return deck.slice(0, rounds);
 }
 
@@ -74,6 +79,7 @@ export function descendingNote(start: LetterNote, steps: number): LetterNote {
 export function createQuestionPool(id: ModuleOneId, language: Language, notation: Notation): ModuleQuestion[] {
   const text = (pt: string, en: string) => language === 'pt' ? pt : en;
   const name = (note: LetterNote) => noteLabel(note, notation, language);
+  const scale = LETTERS.map(note => shortNoteLabel(note, notation, language)).join(', ');
   const choices = (correct: LetterNote, format: Notation = notation) => shuffle([
     correct, ...shuffle(LETTERS.filter(n => n !== correct)).slice(0, 3),
   ]).map(value => ({ value, label: noteLabel(value, format, language) }));
@@ -114,8 +120,8 @@ export function createQuestionPool(id: ModuleOneId, language: Language, notation
       const route = Array.from({ length: steps + 1 }, (_, i) => name(descendingNote(start, i)));
       return {
         id: `${start}-${steps}`,
-        prompt: text(`Partindo de ${name(start)}, desça ${steps} passo(s) na sequência. Qual a nota?`,
-          `Starting on ${name(start)}, go down ${steps} step(s) in the note sequence. Which note?`),
+        prompt: text(`Partindo de ${name(start)}, desça ${steps} ${steps === 1 ? 'passo' : 'passos'} na sequência. Qual é a nota?`,
+          `Starting on ${name(start)}, go down ${steps} ${steps === 1 ? 'step' : 'steps'} in the note sequence. Which note?`),
         visual: { kind: 'descending' as const, notes: [name(start), ...Array.from({ length: steps }, () => '?')] },
         choices: choices(correct), correct,
         explanation: `${route.join(' → ')}. ${text('Não conte a nota inicial como um passo.', 'Do not count the starting note as a step.')}`,
@@ -139,8 +145,8 @@ export function createQuestionPool(id: ModuleOneId, language: Language, notation
       prompt: text('Qual é a nota da tecla destacada?', 'Which note is the highlighted key?'),
       visual: { kind: 'keyboard', note },
       choices: choices(note), correct: note,
-      explanation: text(`A sequência das teclas brancas é Dó, Ré, Mi, Fá, Sol, Lá, Si. A tecla marcada é ${name(note)}.`,
-        `White keys run C, D, E, F, G, A, B. The highlighted key is ${name(note)}.`),
+      explanation: text(`A sequência das teclas brancas é ${scale}. A tecla marcada é ${name(note)}.`,
+        `White keys run ${scale}. The highlighted key is ${name(note)}.`),
     }));
   }
 }

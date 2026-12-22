@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createQuestionDeck, createQuestionPool, descendingNote, MODULE_ONE_IDS } from './questions';
+import { createQuestionDeck, createQuestionPool, descendingNote, fillDeck, MODULE_ONE_IDS } from './questions';
 
 describe('module 1 question banks', () => {
   it.each(MODULE_ONE_IDS)('%s has valid choices and ten rounds in both languages and all notation modes', id => {
@@ -22,6 +22,17 @@ describe('module 1 question banks', () => {
         expect(new Set(deck.slice(0, Math.min(10, pool.length)).map(q => q.id)).size).toBe(Math.min(10, pool.length));
       }
     }
+  });
+
+  it('never asks the same question twice in a row, however small the pool', () => {
+    for (let play = 0; play < 200; play++) {
+      const deck = fillDeck(['treble', 'alto', 'bass']);
+      expect(deck).toHaveLength(10);
+      deck.forEach((q, i) => { if (i) expect(q, deck.join(' ')).not.toBe(deck[i - 1]); });
+      // Still even: each is asked three or four times.
+      for (const q of ['treble', 'alto', 'bass']) expect([3, 4]).toContain(deck.filter(d => d === q).length);
+    }
+    expect(fillDeck(['only'])).toHaveLength(10);
   });
 
   it('counts descending steps across C without counting the starting note', () => {

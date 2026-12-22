@@ -9,7 +9,7 @@ import { createQuestionDeck, MODULE_ONE_IDS } from './questions';
 import { createStaffDeck, STAFF_GAME_IDS } from './staff';
 
 // Notation rendering is exercised in the browser; these tests cover gameplay.
-vi.mock('../../components/Staff', () => ({ Staff: () => <div>Staff diagram</div> }));
+vi.mock('../../components/Staff', () => ({ Staff: ({ label }: { label?: string }) => <div role="img" aria-label={label}>Staff diagram</div> }));
 vi.mock('../../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -39,6 +39,25 @@ describe('module 1 games', () => {
     expect(screen.getByLabelText('0 correct')).toBeDefined();
     expect(screen.getByLabelText('1 wrong')).toBeDefined();
     expect(getScore(id)!.plays).toBe(1);
+  });
+
+  it('describes each drawing without giving the answer away', () => {
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter', advanceMode: 'manual' }));
+    const described = (id: Parameters<typeof ModuleOneGame>[0]['id']) => {
+      const view = render(<SettingsProvider><ModuleOneGame id={id} onExit={() => {}} /></SettingsProvider>);
+      const before = screen.getByRole('img').getAttribute('aria-label')!;
+      view.unmount();
+      return before;
+    };
+    expect(described('nome-notas')).toMatch(/^Treble staff: one note (on|in) the \d\w\w (line|space) from the bottom\.$/);
+    expect(described('claves')).toMatch(/^Staff with the (treble|alto|bass) clef$/);
+    expect(described('nome-figuras')).toMatch(/^A (hollow|filled) notehead with/);
+    expect(described('notas-teclado')).toMatch(/The highlighted white key is (just|between)/);
+    // Staff I asks for the line or space, so it is said only once answered.
+    render(<SettingsProvider><ModuleOneGame id="pauta-i" onExit={() => {}} /></SettingsProvider>);
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Treble staff with one note; its line or space is what the question asks');
+    fireEvent.click(screen.getAllByRole('button', { name: /^(line|space) \d$/ })[0]);
+    expect(screen.getAllByRole('img')[0].getAttribute('aria-label')).toMatch(/one note (on|in) the/);
   });
 
   it('auto-advances a timeout once, gives the next round full time, and cancels pending work on exit', () => {

@@ -2,12 +2,13 @@ import { AnswerBank } from '../../components/AnswerBank';
 import { Fretboard } from '../../components/Fretboard';
 import { Keyboard } from '../../components/Keyboard';
 import { PositionNotation } from '../../components/PositionNotation';
-import { RhythmFigure } from '../../components/RhythmFigure';
+import { describeRhythmFigure, RhythmFigure } from '../../components/RhythmFigure';
 import { BoardSlot, StageNotation, useStage } from '../../components/Stage';
 import { Staff } from '../../components/Staff';
 import { useI18n } from '../../hooks/useI18n';
 import type { QuizRound } from '../../hooks/useQuizRound';
 import { fretsForVexKey } from '../../music/guitar';
+import { describeStaffNote } from '../../music/staff-place';
 import type { QuizItem } from '../../review/registry';
 import { useSettings } from '../../SettingsContext';
 import { DeckQuiz, type DeckRound } from '../DeckQuiz';
@@ -16,25 +17,30 @@ import { createStaffDeck, isStaffGame, type StaffGameId } from './staff';
 
 // In the two-pane stage staves are drawn larger (keeping room for the neck a
 // staff note appears on after answering), and figures and keys are zoomed.
+// Screen readers hear what is drawn, not what the question asks: where a note
+// sits (unless that is the question), a figure's parts, a key's place.
 function QuestionIllustration({ visual, reveal, board }: { visual: QuestionVisual; reveal: boolean; board: boolean }) {
   const { settings } = useSettings();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   switch (visual.kind) {
     case 'staff': return (
       <StageNotation width={280} height={140} max={720} board={board ? 'plain' : undefined}>
-        <Staff noteVexKey={visual.vexKey} />
+        <Staff noteVexKey={visual.vexKey}
+          label={visual.placeAsked && !reveal ? t('module.staffPlace') : describeStaffNote(visual.vexKey, lang)} />
       </StageNotation>
     );
-    case 'clef': return <StageNotation width={280} height={140} max={720}><Staff clef={visual.clef} /></StageNotation>;
+    case 'clef': return (
+      <StageNotation width={280} height={140} max={720}><Staff clef={visual.clef} label={t('module.staffClef', { clef: t(`clef.${visual.clef}`) })} /></StageNotation>
+    );
     case 'text': return <div className="question-note">{visual.text}</div>;
-    case 'rhythm': return <div className="question-figure"><RhythmFigure value={visual.value} label={t('module.rhythmSymbol')} /></div>;
+    case 'rhythm': return <div className="question-figure"><RhythmFigure value={visual.value} label={describeRhythmFigure(visual.value, lang)} /></div>;
     case 'keyboard': return (
       <div className="question-keys">
         <Keyboard highlighted={visual.note} showLabels={reveal} language={settings.language} notation={settings.notation} />
       </div>
     );
     case 'sound': return <blockquote className="sound-scenario">{visual.text}</blockquote>;
-    case 'descending': return <div className="note-sequence" aria-label={t('module.descendingSequence')}>
+    case 'descending': return <div className="note-sequence" role="group" aria-label={t('module.descendingSequence')}>
       {visual.notes.map((note, i) => <span key={i}>{i > 0 && <span aria-hidden="true">↘ </span>}{note}</span>)}
     </div>;
   }

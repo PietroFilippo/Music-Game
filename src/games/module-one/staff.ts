@@ -32,7 +32,7 @@ export function createStaffPool(id: StaffGameId, language: Language, notation: N
       return {
         id: target.vexKey,
         prompt: tr('prompts.pauta-i'),
-        visual: { kind: 'staff', vexKey: target.vexKey },
+        visual: { kind: 'staff', vexKey: target.vexKey, placeAsked: true },
         choices: shuffle([target, ...shuffle(TREBLE_POSITIONS.filter(p => p !== target)).slice(0, 3)])
           .map(p => ({ value: `${p.kind}-${p.index}`, label: place(p) })),
         correct: `${target.kind}-${target.index}`,
@@ -72,7 +72,7 @@ export function createStaffPool(id: StaffGameId, language: Language, notation: N
       summary: `${tr('prompts.claves')} (${tr(`clef.${clef.id}`)})`,
       choices: letterChoices(shuffle(CLEFS.map(c => c.anchorLetter))),
       correct: clef.anchorLetter,
-      explanation: tr(`clef.${clef.id}.anchor`),
+      explanation: tr(`clef.${clef.id}.anchor`, { note: name(clef.anchorLetter) }),
     }));
     case 'clave-sol': return TREBLE_POSITIONS.filter(p => TREBLE_CLEF_NOTES.includes(p.vexKey)).map(target => {
       const { string, fret } = fretsForVexKey(target.vexKey)[0];
