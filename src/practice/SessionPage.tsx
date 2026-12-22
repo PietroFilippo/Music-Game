@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { playEffect } from '../audio/sound';
 import { Icon } from '../components/Icon';
 import { ScreenTitle } from '../components/ScreenTitle';
 import { focusIfLost, scrollPage } from '../hooks/screen';
 import { useI18n } from '../hooks/useI18n';
+import { useShellHidden } from '../hooks/usePageHidden';
 import { closeOnBack } from '../hooks/useRoute';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { useSettings } from '../SettingsContext';
 import { keepSession, MAX_NOTE, practiceRecord, type PracticeSession } from '../store/practice';
 import { ExerciseBody, useProse } from './ExercisePage';
 import type { PracticeId } from './ids';
@@ -14,7 +14,7 @@ import { InSessionContext } from './in-session';
 import { exerciseOf } from './library';
 import { Metronome } from './Metronome';
 import { clock } from './session';
-import { endTimed, leftInBlock, loadTimed, saveTimed, type Timed } from './timed';
+import { clearTimed, entryOf, leftInBlock, loadTimed, saveTimed, TIMED_KEY, type Timed } from './timed';
 
 const TICK = 250;
 /** With this much time between two ticks the computer was asleep: a hidden page may tick only once a minute. */
@@ -22,6 +22,8 @@ const ASLEEP = 90_000;
 const SAVE_EVERY = 5000;
 /** How long a try under way, or its question, can hold a block that is over. */
 const WAIT = 90_000;
+/** After that try, the time to read what is said of it. */
+const READ = 2500;
 
 interface Props {
   /** Opened by its button, to begin or go on; without it, as after a reload, it waits for the player. */
@@ -31,37 +33,45 @@ interface Props {
 
 /** A timed session: its exercises one after another, moving on by the clock. */
 export function SessionPage({ going, onExit }: Props) {
-  const [timed, setTimed] = useState(loadTimed);
+  const [timed] = useState(loadTimed);
   const [ended, setEnded] = useState<PracticeSession | null>(null);
-  const exit = useRef(onExit);
-  exit.current = onExit;
-  // It opens over the practice section, like an exercise: Back returns there.
-  useEffect(() => closeOnBack(() => exit.current()), []);
+  // It opens over the practice section, like an exercise: Back returns there, once what is running has been saved.
+  const leave = useRef(onExit);
+  leave.current = onExit;
+  useEffect(() => closeOnBack(() => leave.current()), []);
   // Nothing is under way, as after reloading its last screen.
-  useEffect(() => { if (!timed) exit.current(); }, []);
+  useEffect(() => { if (!timed) onExit(); }, []);
 
   if (ended) return <Done session={ended} onExit={onExit} />;
   if (!timed) return null;
   const end = (last: Timed) => {
-    const session = endTimed(last);
-    setTimed(null);
-    if (session) setEnded(session);
-    else onExit();
+    const entry = entryOf(last);
+    if (entry) return setEnded(entry);
+    clearTimed();
+    onExit();
   };
-  return <Running first={timed} going={going} onExit={onExit} onEnd={end} />;
+  return <Running first={timed} going={going} leave={leave} onExit={onExit} onEnd={end} />;
 }
 
-function Running({ first, going, onExit, onEnd }: Props & { first: Timed; onEnd: (last: Timed) => void }) {
+interface RunningProps extends Props {
+  first: Timed;
+  /** What Back does, for this to save before it. */
+  leave: MutableRefObject<() => void>;
+  onEnd: (last: Timed) => void;
+}
+
+function Running({ first, going, leave, onExit, onEnd }: RunningProps) {
   const { t } = useI18n();
   const say = useProse();
-  const { settings } = useSettings();
   // The time runs in here, so the exercise is not drawn again at every tick.
   const timed = useRef(first);
   const [index, setIndex] = useState(first.index);
   const [paused, setPaused] = useState(!going);
   const [failed, setFailed] = useState(false);
   const busy = useRef(false);
+  // Over, or taken by another tab: nothing more is written from here.
   const over = useRef(false);
+  const hidden = useShellHidden();
   useWakeLock(!paused);
 
   const { blocks, length } = first;
@@ -70,72 +80,102 @@ function Running({ first, going, onExit, onEnd }: Props & { first: Timed; onEnd:
   const exercise = block.id && exerciseOf(block.id);
   const nameOf = (id: PracticeId | undefined) => (id ? say(exerciseOf(id).title) : t('practice.block.music'));
 
-  const save = useCallback(() => setFailed(!saveTimed(timed.current)), []);
+  const save = () => { if (!over.current) setFailed(!saveTimed(timed.current)); };
+  const exit = () => {
+    save();
+    onExit();
+  };
+  leave.current = exit;
   const end = () => {
+    save();
     over.current = true;
     onEnd(timed.current);
   };
-  const goOn = () => {
+  /** On to the next block, with the time that has already gone by in it. */
+  const goOn = (into = 0) => {
     if (!next) return end();
-    timed.current = { ...timed.current, index: index + 1 };
+    timed.current = { ...timed.current, index: index + 1, spent: timed.current.spent.map((ms, i) => (i === index + 1 ? ms + into : ms)) };
     save();
     setIndex(index + 1);
     scrollPage(0);
   };
   const latest = useRef(goOn);
   latest.current = goOn;
-  const pause = () => {
-    setPaused(!paused);
+  const pause = (to: boolean) => {
+    setPaused(to);
     save();
   };
+  // The window has gone to the tray: nobody is practicing with it.
+  useEffect(() => { if (hidden && !paused) pause(true); }, [hidden]);
 
-  // Left or closed, it is kept as it is.
   useEffect(() => {
+    // Another tab went on with this session, or ended it: this one stops, and leaves what is saved alone.
+    const onStorage = (event: StorageEvent) => {
+      if (over.current || (event.key !== null && event.key !== TIMED_KEY)) return;
+      const theirs = loadTimed();
+      if (theirs?.from !== first.from) {
+        over.current = true;
+        onExit();
+        return;
+      }
+      timed.current = theirs;
+      setPaused(true);
+      setIndex(theirs.index);
+    };
+    // A page can be closed without warning.
     const keep = () => { if (!over.current) saveTimed(timed.current); };
+    window.addEventListener('storage', onStorage);
     window.addEventListener('pagehide', keep);
     return () => {
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('pagehide', keep);
-      keep();
     };
   }, []);
+
   // The next block takes the place of what had the focus, and is said wherever the focus is.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => focusIfLost(heading.current), [index]);
   const said = index === first.index ? '' : `${t(`practice.block.${block.kind}`)}: ${nameOf(block.id)}`;
 
-  const session = useMemo(() => ({ paused, setBusy: (on: boolean) => { busy.current = on; } }), [paused]);
+  const session = useMemo(() => ({ within: first.from, paused, setBusy: (on: boolean) => { busy.current = on; } }), [paused]);
   const after = useMemo(() => ({ label: t(next ? 'practice.session.nextBlock' : 'practice.session.finish'), go: () => latest.current() }), [index, t]);
+  const skip = t(paused ? 'practice.session.end' : next ? 'practice.session.skip' : 'practice.session.finish');
 
   return (
     <div className="page practice-exercise practice-timed">
       <header className="topbar" data-tauri-drag-region="deep">
-        <button type="button" className="ibtn" aria-label={t('common.back')} onClick={onExit}><Icon name="back" /></button>
+        <button type="button" className="ibtn" aria-label={t('common.back')} onClick={exit}><Icon name="back" /></button>
         <ScreenTitle id="timed-title">{t('practice.session.title', { n: length })}</ScreenTitle>
       </header>
-      <p role="status" className="visually-hidden">{said}</p>
-      <section className="practice-timed-bar" aria-label={t('practice.session.now')}>
-        <div className="practice-timed-what">
-          <p><b>{t(`practice.block.${block.kind}`)}</b> <span className="label">{t('practice.session.blockOf', { n: index + 1, total: blocks.length })}</span></p>
-          <p className="practice-timed-next">{next ? t('practice.session.then', { name: nameOf(next.id) }) : t('practice.session.last')}</p>
-        </div>
-        <Clock key={index} timed={timed} running={!paused} busy={busy} onSave={save} onAsleep={() => setPaused(true)}
-          onOver={() => { if (settings.sound) playEffect('next'); latest.current(); }} />
-        <div className="practice-timed-buttons">
-          <button type="button" className={`btn sm ${paused ? 'btn-primary' : 'btn-secondary'}`} onClick={pause}>
-            <Icon name={paused ? 'play' : 'pause'} size={18} /> {t(paused ? 'practice.free.resume' : 'practice.free.pause')}
-          </button>
-          <button type="button" className="btn sm btn-secondary" onClick={paused ? end : goOn}>
-            {t(paused ? 'practice.session.end' : next ? 'practice.session.skip' : 'practice.session.finish')}
-          </button>
-        </div>
-        <div className="practice-timed-blocks" aria-hidden="true">
-          {blocks.map(({ minutes }, i) => <span key={i} style={{ flexGrow: minutes }} className={i < index ? 'done' : i === index ? 'now' : undefined} />)}
+      <section className={`practice-timed-bar${paused ? ' paused' : ''}`} aria-label={t('practice.session.now')}>
+        <div className="practice-timed-inner">
+          <div className="practice-timed-what">
+            <p className="label">
+              <b>{t(`practice.block.${block.kind}`)}</b> {t('practice.session.blockOf', { n: index + 1, total: blocks.length })}
+              {' · '}{next ? t('practice.session.then', { name: nameOf(next.id) }) : t('practice.session.last')}
+            </p>
+            <h2 ref={heading} tabIndex={-1}>{nameOf(block.id)}</h2>
+          </div>
+          <Clock key={index} timed={timed} running={!paused} busy={busy} onSave={save} onAsleep={() => pause(true)}
+            // Heard whatever the quiz's sounds are set to, like the clicks: the eyes are on the guitar.
+            onOver={into => { playEffect('next'); latest.current(into); }} />
+          <div className="practice-timed-buttons">
+            <button type="button" className={`btn sm ${paused ? 'btn-primary' : 'btn-secondary'}`} aria-label={paused ? undefined : t('practice.free.pause')} onClick={() => pause(!paused)}>
+              <Icon name={paused ? 'play' : 'pause'} size={18} /> <span>{t(paused ? 'practice.free.resume' : 'practice.free.pause')}</span>
+            </button>
+            <button type="button" className="btn sm btn-secondary" aria-label={paused ? undefined : skip} onClick={paused ? end : () => goOn()}>
+              <span>{skip}</span> {!paused && <Icon name={next ? 'arrowRight' : 'check'} size={18} />}
+            </button>
+          </div>
+          <div className="practice-timed-blocks" aria-hidden="true">
+            {blocks.map(({ minutes }, i) => <span key={i} style={{ flexGrow: minutes }} className={i < index ? 'done' : i === index ? 'now' : undefined} />)}
+          </div>
+          <p role="status" className="practice-timed-said">{failed && t('practice.saveFailed')}</p>
+          <p role="status" className="visually-hidden">{said}</p>
         </div>
       </section>
       <main className={`page-main practice-main${paused ? ' practice-waits' : ''}`} aria-labelledby="timed-title" {...(paused ? { inert: '' } : {})}>
-        <p role="status" className="practice-said">{failed && t('practice.saveFailed')}</p>
         <InSessionContext.Provider value={session}>
-          <h2 ref={heading} tabIndex={-1} className="practice-block-title">{nameOf(block.id)}</h2>
           {exercise ? <ExerciseBody key={index} exercise={exercise} after={after} />
             : <Music focus={blocks.find(b => b.kind === 'focus')?.id} rest={length === 30} />}
         </InSessionContext.Provider>
@@ -144,40 +184,56 @@ function Running({ first, going, onExit, onEnd }: Props & { first: Timed; onEnd:
   );
 }
 
-/** The time left in the block. It keeps the session's time, and says when the block is over. */
+/** The time left in the block. It keeps the session's time, and says when the block is over and by how much. */
 function Clock({ timed, running, busy, onSave, onAsleep, onOver }: {
-  timed: MutableRefObject<Timed>; running: boolean; busy: MutableRefObject<boolean>; onSave: () => void; onAsleep: () => void; onOver: () => void;
+  timed: MutableRefObject<Timed>; running: boolean; busy: MutableRefObject<boolean>;
+  onSave: () => void; onAsleep: () => void; onOver: (by: number) => void;
 }) {
   const { t } = useI18n();
   const [left, setLeft] = useState(() => Math.ceil(leftInBlock(timed.current) / 1000));
   const [waiting, setWaiting] = useState(false);
-  const over = useRef(onOver);
-  over.current = onOver;
+  // How long a try has held the block, and how long ago it let go of it; a pause does not start them over.
+  const held = useRef(0);
+  const freed = useRef(0);
+  const calls = useRef({ onSave, onAsleep, onOver });
+  calls.current = { onSave, onAsleep, onOver };
   useEffect(() => {
-    if (!running) return;
+    if (!running) {
+      setWaiting(false);
+      setLeft(Math.ceil(leftInBlock(timed.current) / 1000));
+      return;
+    }
     let last = Date.now();
     let saved = last;
-    let since: number | null = null;
     const timer = window.setInterval(() => {
       const now = Date.now();
-      const passed = now - last;
+      const passed = Math.max(0, now - last);
       last = now;
-      if (passed > ASLEEP) return onAsleep();
+      if (passed > ASLEEP) return calls.current.onAsleep();
+      // With nothing being played, what goes past the end belongs to the next block: a hidden page ticks seldom.
+      const waits = busy.current || held.current > 0;
+      const here = waits ? passed : Math.min(passed, leftInBlock(timed.current));
       const at = timed.current;
-      timed.current = { ...at, spent: at.spent.map((ms, i) => (i === at.index ? ms + Math.max(0, passed) : ms)) };
+      timed.current = { ...at, spent: at.spent.map((ms, i) => (i === at.index ? ms + here : ms)), last: new Date(now).toISOString() };
       const rest = leftInBlock(timed.current);
       setLeft(Math.ceil(rest / 1000));
       if (now - saved >= SAVE_EVERY) {
         saved = now;
-        onSave();
+        calls.current.onSave();
       }
       if (rest > 0) return;
       // The hands are playing: the try goes to its end, and its question is answered, before the session moves on.
-      since ??= now;
       setWaiting(busy.current);
-      if (busy.current && now - since < WAIT) return;
+      if (busy.current) {
+        held.current += Math.max(1, passed);
+        freed.current = 0;
+        if (held.current < WAIT) return;
+      } else if (held.current > 0) {
+        freed.current += passed;
+        if (freed.current < READ) return;
+      }
       window.clearInterval(timer);
-      over.current();
+      calls.current.onOver(passed - here);
     }, TICK);
     return () => window.clearInterval(timer);
   }, [running]);
@@ -220,8 +276,28 @@ function Done({ session, onExit }: { session: PracticeSession; onExit: () => voi
   const say = useProse();
   const [note, setNote] = useState('');
   const [failed, setFailed] = useState(false);
-  const keep = (text: string) => setFailed(!keepSession({ ...session, note: text.trim() }));
-  useEffect(() => keep(''), []);
+  const text = useRef(note);
+  text.current = note.trim();
+  // It is under way until it is kept: with no room for it now, it can be ended again later.
+  const keep = () => {
+    const kept = keepSession({ ...session, note: text.current });
+    if (kept) clearTimed();
+    setFailed(!kept);
+  };
+  useEffect(() => {
+    keep();
+    window.addEventListener('pagehide', keep);
+    return () => {
+      window.removeEventListener('pagehide', keep);
+      keep();
+    };
+  }, []);
+  // The note is kept as it is written, a moment after the last key.
+  useEffect(() => {
+    if (!note) return;
+    const timer = window.setTimeout(keep, 600);
+    return () => window.clearTimeout(timer);
+  }, [note]);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     focusIfLost(heading.current);
@@ -231,14 +307,14 @@ function Done({ session, onExit }: { session: PracticeSession; onExit: () => voi
   // How each exercise went: its tries in this session, and the tempo to go on from.
   const about = (id: PracticeId) => {
     const record = practiceRecord(id);
-    const tries = (record?.runs ?? []).filter(run => run.at >= session.from && run.at <= session.at);
+    const tries = (record?.runs ?? []).filter(run => run.within === session.from);
     const last = tries.at(-1);
     if (!last) return t('practice.session.noTries');
     const count = Math.max(...tries.map(run => run.count ?? 0));
     const tempo = record!.parts[last.part]?.tempo;
-    const text = t(tries.length === 1 ? 'practice.session.try' : 'practice.session.tries', { n: tries.length });
-    if (count > 0) return `${text} · ${t('practice.count.best', { n: count })}`;
-    return tempo ? `${text} · ${t('practice.session.goOnAt', { n: tempo })}` : text;
+    const said = t(tries.length === 1 ? 'practice.session.try' : 'practice.session.tries', { n: tries.length });
+    if (count > 0) return `${said} · ${t('practice.history.changes', { n: count })}`;
+    return tempo ? `${said} · ${t('practice.session.goOnAt', { n: tempo })}` : said;
   };
 
   return (
@@ -260,8 +336,7 @@ function Done({ session, onExit }: { session: PracticeSession; onExit: () => voi
           )}
           <label className="practice-note">
             <span className="label">{t('practice.session.note')}</span>
-            <textarea rows={3} maxLength={MAX_NOTE} value={note} placeholder={t('practice.session.notePlaceholder')}
-              onChange={e => { setNote(e.target.value); keep(e.target.value); }} />
+            <textarea rows={3} maxLength={MAX_NOTE} value={note} placeholder={t('practice.session.notePlaceholder')} onChange={e => setNote(e.target.value)} />
           </label>
           <p role="status" className="practice-said">{failed && t('practice.saveFailed')}</p>
           <button type="button" className="btn btn-primary btn-block" onClick={onExit}>{t('practice.session.done')}</button>

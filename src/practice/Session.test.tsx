@@ -2,13 +2,15 @@ import { act, configure, fireEvent, render, screen, within } from '@testing-libr
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import type { LoopOptions } from '../audio/loop';
-import { allPractice, keepSession } from '../store/practice';
+import { setShellHidden } from '../hooks/usePageHidden';
+import { allPractice, keepSession, practicedSince } from '../store/practice';
 // App loads these on demand. Loaded here first, that takes little.
 import './ExercisePage';
 import { exerciseOf } from './library';
 import './Practice';
 import './SessionPage';
-import { loadTimed } from './timed';
+import { loadSession } from './session';
+import { loadTimed, TIMED_KEY } from './timed';
 
 configure({ asyncUtilTimeout: 5000 });
 vi.mock('./PatternStaff', () => ({ PatternStaff: () => <div>Staff</div> }));
@@ -28,6 +30,13 @@ vi.mock('../audio/loop', () => ({
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const bar = () => screen.getByRole('region', { name: 'Session progress' });
 const clock = () => within(bar()).getByRole('timer').textContent;
+/** What another tab leaves in storage, or null for nothing. */
+const otherTab = (value: string | null) => act(() => {
+  if (value === null) localStorage.removeItem(TIMED_KEY);
+  else localStorage.setItem(TIMED_KEY, value);
+  window.dispatchEvent(new StorageEvent('storage', { key: TIMED_KEY, newValue: value }));
+});
+const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(20); });
 /** Time goes by, tick by tick. */
 const wait = (seconds: number) => act(() => { vi.advanceTimersByTime(seconds * 1000); });
 const plan = () => [...document.querySelectorAll('.practice-plan li')].map(li => li.querySelector('b')!.textContent);
@@ -45,7 +54,7 @@ async function start(minutes = 10) {
   vi.setSystemTime('2026-12-22T10:00:00Z');
   click('Start session');
   // The screen is loaded already; its lazy wrapper settles in a moment.
-  await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+  await settle();
 }
 beforeEach(() => {
   loop = null;
@@ -60,9 +69,9 @@ describe('choosing a session', () => {
     await openSetup();
     expect([...document.querySelectorAll('.practice-plan-time')].map(e => e.textContent)).toEqual(['3 min', '6 min', '4 min', '7 min']);
     const before = plan();
-    click(`Swap ${before[1]}`);
-    expect(plan()[1]).not.toBe(before[1]);
-    expect(plan()[0]).toBe(before[0]);
+    click(`Swap ${before[2]}`);
+    expect(plan()[2]).not.toBe(before[2]);
+    expect(plan().slice(0, 2)).toEqual(before.slice(0, 2));
     fireEvent.change(screen.getByLabelText('Work on'), { target: { value: 'chords' } });
     click('30 min');
     const { session } = JSON.parse(localStorage.getItem('musicgame.practicePrefs')!);
@@ -94,12 +103,13 @@ describe('a session under way', () => {
     // Said for who is not looking.
     expect(screen.getByText(`Focus: ${exerciseOf(blocks[1].id!).title.en}`).getAttribute('role')).toBe('status');
     wait(301);
-    expect(within(bar()).getByText('Last block')).toBeDefined();
+    expect(bar().textContent).toContain('Last block');
     wait(181);
     expect(screen.getByRole('heading', { name: 'Session done' })).toBeDefined();
     expect(screen.getByText(/^Time practiced: 10:0\d$/)).toBeDefined();
     expect(loadTimed()).toBeNull();
     fireEvent.change(screen.getByLabelText('A note for next time'), { target: { value: 'go on at 70 ' } });
+    wait(1);
     expect(allPractice().sessions).toMatchObject([{ minutes: 10, exercises: [blocks[0].id, blocks[1].id], note: 'go on at 70', from: '2026-12-22T10:00:00.000Z' }]);
     click('Done');
     expect(screen.getByRole('button', { name: 'Session' }).getAttribute('aria-pressed')).toBe('true');
@@ -116,7 +126,10 @@ describe('a session under way', () => {
     wait(5);
     expect(within(bar()).getByText('Warm-up')).toBeDefined();
     click('Yes, clean');
+    // There is time to read what is said of it.
     wait(1);
+    expect(screen.getByText(/^Clean at 60 bpm/)).toBeDefined();
+    wait(2);
     expect(within(bar()).getByText('Focus')).toBeDefined();
   });
 
@@ -127,7 +140,11 @@ describe('a session under way', () => {
     act(() => { loop!.options.onEnd!({ finished: true, laps: 3, seconds: 20, tempo: 60 }); });
     wait(60);
     expect(within(bar()).getByText('Warm-up')).toBeDefined();
-    wait(40);
+    // A pause does not start the wait over.
+    click('Pause');
+    expect(within(bar()).queryByText('Finish this try')).toBeNull();
+    click('Resume');
+    wait(36);
     expect(within(bar()).getByText('Focus')).toBeDefined();
   });
 
@@ -152,29 +169,128 @@ describe('a session under way', () => {
 
   it('is kept when it is left, and goes on from there or ends', async () => {
     await start();
-    wait(45);
+    // Not on one of the moments it is saved by itself.
+    wait(47);
     click('Back');
-    await act(async () => { await vi.advanceTimersByTimeAsync(20); });
-    expect(loadTimed()!.spent[0]).toBeGreaterThan(44_000);
+    await settle();
+    expect(loadTimed()!.spent[0]).toBeGreaterThan(46_500);
     expect(screen.getByText(/You stopped at “Warm-up”/)).toBeDefined();
     click('Resume');
-    await act(async () => { await vi.advanceTimersByTimeAsync(20); });
-    expect(clock()).toBe('1:15');
+    await settle();
+    expect(clock()).toBe('1:13');
     // Opened by its button, it goes on at once.
-    wait(5);
-    expect(clock()).toBe('1:10');
+    wait(6);
+    expect(clock()).toBe('1:07');
     click('Back');
-    await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+    await settle();
+    // Ended much later, it is dated when it was practiced.
+    vi.setSystemTime('2026-12-25T10:00:00Z');
     click('End session');
     expect(loadTimed()).toBeNull();
-    expect(allPractice().sessions).toHaveLength(1);
+    expect(allPractice().sessions).toMatchObject([{ from: '2026-12-22T10:00:00.000Z', seconds: 53 }]);
+    expect(allPractice().sessions[0].at.slice(0, 10)).toBe('2026-12-22');
     expect(screen.getByRole('button', { name: 'Start session' })).toBeDefined();
+  });
+
+  it('counts each minute once: its own tries, those made while it waits, and free play', async () => {
+    localStorage.setItem('musicgame.practiceSession', JSON.stringify({ before: 0, since: Date.parse('2026-12-22T09:59:00Z'), note: '' }));
+    await start();
+    // Free play stops where the session begins.
+    expect(loadSession()).toMatchObject({ before: 60_000, since: null });
+    click('Play along');
+    act(() => { loop!.options.onEnd!({ finished: true, laps: 3, seconds: 20, tempo: 60 }); });
+    click('Skip');
+    wait(60);
+    click('Back');
+    await settle();
+    const log = allPractice();
+    const [id] = Object.keys(log.exercises) as (keyof typeof log.exercises)[];
+    expect(log.exercises[id]!.runs).toMatchObject([{ within: '2026-12-22T10:00:00.000Z' }]);
+    // An exercise of its own, while the session waits.
+    click('Exercises');
+    fireEvent.click(document.querySelector('.practice-row')!);
+    await settle();
+    click('Play along');
+    act(() => { loop!.options.onEnd!({ finished: true, laps: 3, seconds: 20, tempo: 60 }); });
+    click('Back');
+    await settle();
+    click('Session');
+    click('End session');
+    expect(practicedSince(new Date('2026-12-22T00:00:00Z'))).toBeCloseTo(60 + 20, -1);
+    expect(practicedSince(new Date('2026-12-22T00:00:00Z'))).toBeLessThan(85);
+  });
+
+  it('gives a seldom ticking page the time of the next block, not more of this one', async () => {
+    await start();
+    wait(100);
+    // One tick a minute, as in a hidden tab.
+    vi.setSystemTime(Date.now() + 50_000);
+    act(() => { vi.advanceTimersByTime(250); });
+    expect(within(bar()).getByText('Focus')).toBeDefined();
+    expect(loadTimed()!.spent[0]).toBe(120_000);
+    expect(loadTimed()!.spent[1]).toBeGreaterThan(29_000);
+  });
+
+  it('stops when the window goes to the tray', async () => {
+    await start();
+    wait(10);
+    act(() => setShellHidden(true));
+    const left = clock();
+    wait(300);
+    act(() => setShellHidden(false));
+    expect(clock()).toBe(left);
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeDefined();
+  });
+
+  it('stops when another tab goes on with it, and leaves when that one ends it', async () => {
+    await start();
+    wait(40);
+    otherTab(JSON.stringify({ ...loadTimed()!, index: 1, spent: [120_000, 30_000, 0] }));
+    expect(within(bar()).getByText('Focus')).toBeDefined();
+    expect(clock()).toBe('4:30');
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeDefined();
+    otherTab(null);
+    await settle();
+    expect(screen.getByRole('button', { name: 'Start session' })).toBeDefined();
+    // Nothing is written back.
+    expect(localStorage.getItem(TIMED_KEY)).toBeNull();
+    expect(allPractice().sessions).toEqual([]);
+  });
+
+  it('is not lost when there is no room to keep it: it can be ended again', async () => {
+    await start();
+    wait(65);
+    const { setItem } = Storage.prototype;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === 'musicgame.practice') throw new Error('full');
+      setItem.call(this, key, value);
+    });
+    click('Pause');
+    click('End session');
+    expect(screen.getByText(/^Could not save/)).toBeDefined();
+    click('Done');
+    await settle();
+    click('End session');
+    expect(screen.getByText(/^Could not save/)).toBeDefined();
+    full.mockRestore();
+    click('End session');
+    expect(allPractice().sessions).toMatchObject([{ seconds: 65 }]);
+    expect(screen.queryByText(/^Could not save/)).toBeNull();
+  });
+
+  it('gives the focus to the block that begins, when what had it is gone', async () => {
+    await start();
+    const { blocks } = loadTimed()!;
+    wait(100);
+    screen.getByRole('button', { name: 'Play along' }).focus();
+    wait(21);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: exerciseOf(blocks[1].id!).title.en }));
   });
 
   it('waits for the player after a reload, and leaves nothing behind when it was hardly begun', async () => {
     localStorage.setItem('musicgame.practicePrefs', JSON.stringify({ view: 'session' }));
     localStorage.setItem('musicgame.practiceTimed', JSON.stringify({
-      length: 10, index: 0, spent: [9000, 0], from: '2026-12-22T10:00:00.000Z',
+      length: 10, index: 0, spent: [9000, 0], from: '2026-12-22T10:00:00.000Z', last: '2026-12-22T10:00:09.000Z',
       blocks: [{ kind: 'warmup', minutes: 2, id: 'pressure' }, { kind: 'music', minutes: 3 }],
     }));
     window.history.replaceState({ route: 'session' }, '');

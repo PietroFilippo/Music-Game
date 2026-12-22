@@ -6,7 +6,8 @@ export interface PracticeDay {
   at: string;
   /** Beats a minute, or chord changes in a counted exercise. */
   value: number;
-  clean: boolean;
+  /** Null when the player did not say. */
+  clean: boolean | null;
 }
 
 const dayOf = (at: string) => new Date(at).toDateString();
@@ -22,7 +23,7 @@ export function practiceDays(runs: readonly PracticeRun[], part: string, counted
     if (run.part !== part || run.measure !== undefined) continue;
     const value = counted ? run.count : run.tempo;
     if (!value) continue;
-    const clean = counted || run.clean === true;
+    const clean = counted || run.clean;
     const best = days.get(dayOf(run.at));
     if (!best || (clean && (!best.clean || value >= best.value)) || (!clean && !best.clean)) days.set(dayOf(run.at), { at: run.at, value, clean });
   }

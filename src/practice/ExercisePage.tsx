@@ -17,7 +17,7 @@ import { PatternView, type PatternCursor } from './PatternView';
 import { loadPrefs, savePrefs } from './prefs';
 import { afterTry, lapsFor, TEMPO, type Verdict } from './progress';
 import { TempoControl } from './TempoControl';
-import { useInSession } from './in-session';
+import { useInSession, useWithin } from './in-session';
 import { prose, type Text } from './text';
 import { usePlayer } from './usePlayer';
 
@@ -32,18 +32,20 @@ const goalOf = (exercise: Exercise, part: Part) => exercise.count?.goal ?? part.
 
 interface Props {
   id: PracticeId;
-  /** Back to the list. */
+  /** Back to where it was opened from. */
   onExit: () => void;
+  /** To the list, to choose another. */
+  onList: () => void;
   onOpen: (id: PracticeId) => void;
 }
 
 /** One exercise: what it is for, its pattern to listen to and play along with, and how to play it. */
-export function ExercisePage({ id, onExit, onOpen }: Props) {
+export function ExercisePage({ id, onExit, onList, onOpen }: Props) {
   const { t } = useI18n();
   const say = useProse();
   const exercise = exerciseOf(id);
 
-  // An exercise opens over the list: the browser's Back returns there, not to Home.
+  // An exercise opens over the list, or over Stats: the browser's Back returns there, not to Home.
   const exit = useRef(onExit);
   exit.current = onExit;
   useEffect(() => closeOnBack(() => exit.current()), []);
@@ -55,7 +57,7 @@ export function ExercisePage({ id, onExit, onOpen }: Props) {
         <ScreenTitle id="exercise-title">{say(exercise.title)}</ScreenTitle>
       </header>
       <main className="page-main practice-main" aria-labelledby="exercise-title">
-        <ExerciseBody exercise={exercise} onOpen={onOpen} after={{ label: t('practice.choose'), go: onExit }} />
+        <ExerciseBody exercise={exercise} onOpen={onOpen} after={{ label: t('practice.choose'), go: onList }} />
       </main>
     </div>
   );
@@ -80,9 +82,14 @@ export const ExerciseBody = memo(function ExerciseBody({ exercise, onOpen, after
   const [index, setIndex] = useState(() => Math.max(0, parts.findIndex(p => p.id === practiceRecord(id)?.runs.at(-1)?.part)));
   const part = parts[index];
 
-  // The next part takes the place of the button that opened it: its title has the focus then.
+  // The next part takes the place of the button that opened it: its title has the focus then. The first one leaves
+  // the focus to the title of the page, or of the session's block.
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => focusIfLost(heading.current), [index]);
+  const shown = useRef(index);
+  useEffect(() => {
+    if (shown.current !== index) focusIfLost(heading.current);
+    shown.current = index;
+  }, [index]);
 
   const next = parts[index + 1];
   return (
@@ -174,6 +181,7 @@ function PartPlayer({ heading, exercise, part, onward }: PartProps) {
   const laps = useRef(0);
   const best = bestOf(id, part);
   useInSession(!!playing || !!ask, player.stop);
+  const within = useWithin();
 
   // What had the focus gives way to the question, and the question to what comes next.
   const question = useRef<HTMLParagraphElement>(null);
@@ -208,7 +216,7 @@ function PartPlayer({ heading, exercise, part, onward }: PartProps) {
       onEnd: end => {
         if (listening || end.laps === 0) return;
         // A try counts at the slowest tempo it was played at.
-        const run = { at: new Date().toISOString(), part: part.id, tempo: end.tempo, clean: null, seconds: Math.round(end.seconds), ...(only !== null && { measure: only + 1 }) };
+        const run = { at: new Date().toISOString(), part: part.id, tempo: end.tempo, clean: null, seconds: Math.round(end.seconds), ...(only !== null && { measure: only + 1 }), ...within() };
         setUnsaved(!recordRun(id, run));
         if (end.finished) setAsk({ run, whole });
       },

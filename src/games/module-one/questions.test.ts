@@ -72,6 +72,33 @@ describe('module 1 question banks', () => {
   });
 });
 
+describe('what a question shows before it is answered', () => {
+  it('lights nothing but the note it asks about, and never names it', () => {
+    for (const id of MODULE_ONE_IDS) {
+      for (const q of pool(id)) {
+        const { visual } = q.answer;
+        if (visual?.kind === 'notes') {
+          expect(visual.notes.some(n => n.highlight), q.id).toBe(false);
+          // The only names under a staff are the landmark a question starts from and numbers.
+          for (const n of visual.notes.filter(x => x.label && !/^[1-4?]$/.test(x.label))) expect(q.prompt, q.id).toContain(`is ${n.label}.`);
+        }
+        const boards = [visual?.kind === 'board' ? visual.board : undefined, q.answer.kind === 'board' ? q.answer.board : undefined];
+        for (const m of boards.flatMap(b => b?.markers ?? [])) expect(['?', '1', '2', '3', '4'], q.id).toContain(m.label);
+        if (id === 'som-partitura') expect(boards.flatMap(b => b?.markers ?? []).every(m => m.tone === 'plain'), q.id).toBe(true);
+      }
+    }
+  });
+
+  it('labels each choice with what its value stands for', () => {
+    const label = (id: ModuleOneId, question: string, value: string) => choice(pool(id).find(q => q.id === question)!).choices.find(c => c.value === value)!.label;
+    const shape = byPrefix('som-partitura', 'shape-')[0].id;
+    expect(['up', 'down', 'arch', 'valley'].map(v => label('som-partitura', shape, v))).toEqual(['Goes up', 'Goes down', 'Goes up, then down', 'Goes down, then up']);
+    expect(['1', '-1', '2', '-2'].map(v => label('pauta-i', 'move-e/4-f/4', v))).toEqual(['Up by a step', 'Down by a step', 'Up by a skip', 'Down by a skip']);
+    for (const q of byPrefix('nome-figuras', 'pick-')) for (const c of choice(q).choices) expect(c.figure, q.id).toBe(c.value);
+    for (const q of [...byPrefix('som-partitura', 'highest-'), ...byPrefix('pauta-i', 'which-')]) for (const c of choice(q).choices) expect(c.label).toBe(`Note ${c.value}`);
+  });
+});
+
 describe('choices that do not give the answer away', () => {
   it('puts a note name anywhere among its neighbors', () => {
     // How many places the answer is above the lowest choice, over many builds of the bank.
@@ -90,6 +117,7 @@ describe('choices that do not give the answer away', () => {
     expect(ranks('clave-sol', /^([a-g]\/|from-)/)).toEqual([0, 1, 2, 3]);
     expect(ranks('nome-notas', /^[a-g]\//)).toEqual([0, 1, 2, 3]);
     expect(ranks('primeiras-melodias', /^name-/)).toEqual([0, 1, 2, 3]);
+    expect(ranks('primeiras-melodias', /^sounds-/)).toEqual([0, 1, 2, 3]);
   });
 
   it('moves the right line or space, the right number and the right place around', () => {

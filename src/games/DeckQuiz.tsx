@@ -8,6 +8,7 @@ import { useQuizRound, type QuizRound, type RoundReview } from '../hooks/useQuiz
 import { relocalize, type QuizItem } from '../review/registry';
 import { useSettings } from '../SettingsContext';
 import type { GameId, Language, Notation } from '../types';
+import { currentDeal } from './fretboard/deck';
 
 /** How one round looks: the question, the feedback after answering and its line in the results. */
 export interface DeckRound {
@@ -35,6 +36,8 @@ interface Session {
   review: boolean;
   language: Language;
   notation: Notation;
+  /** What its questions were built from (deck.ts). */
+  deal: number;
 }
 
 // Runs a deck of questions as a quiz. After misses, "Review these" replays just
@@ -44,11 +47,11 @@ interface Session {
 // their order and rebuilds each question from its ID through the registry.
 export function DeckQuiz({ title, scoreAs, createDeck, render, onExit, showTopic = false }: Props) {
   const { settings } = useSettings();
-  const begin = (key: number, items: QuizItem[], review: boolean): Session =>
-    ({ key, items, review, language: settings.language, notation: settings.notation });
+  const begin = (key: number, items: QuizItem[], review: boolean, deal = currentDeal()): Session =>
+    ({ key, items, review, deal, language: settings.language, notation: settings.notation });
   const [session, setSession] = useState(() => begin(0, createDeck(), scoreAs === null));
   const items = useMemo(() => (session.language === settings.language && session.notation === settings.notation
-    ? session.items : relocalize(session.items, settings.language, settings.notation)),
+    ? session.items : relocalize(session.items, settings.language, settings.notation, undefined, session.deal)),
   [session, settings.language, settings.notation]);
 
   if (items.length === 0) return <NothingToReview title={title} onExit={onExit} />;
@@ -57,7 +60,7 @@ export function DeckQuiz({ title, scoreAs, createDeck, render, onExit, showTopic
       render={render} showTopic={showTopic} onExit={onExit}
       onPlayAgain={() => setSession(begin(session.key + 1, createDeck(), scoreAs === null))}
       canPlayAgain={() => scoreAs !== null || createDeck().length > 0}
-      onReviewMisses={missed => setSession(begin(session.key + 1, missed, true))} />
+      onReviewMisses={missed => setSession(begin(session.key + 1, missed, true, session.deal))} />
   );
 }
 

@@ -6,7 +6,7 @@ import { usePaletteVersion } from '../theme/useTheme';
 
 interface Props {
   /** 'treble8' is the treble clef with a small 8 below, as guitar music sometimes writes it. */
-  clef?: 'treble' | 'alto' | 'bass' | 'treble8';
+  clef?: 'treble' | 'treble8';
   noteVexKey?: string;
   /** An 8va bracket over the note. */
   ottava?: boolean;

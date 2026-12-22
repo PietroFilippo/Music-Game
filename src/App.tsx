@@ -124,9 +124,9 @@ export default function App() {
           {route === 'stats' && <Stats onBack={back} onStart={id => setRoute(`learn:${id}`)} onOpenExercise={id => setRoute(`practice:${id}`)} />}
           {route === 'tuner' && <Tuner onBack={back} />}
           {route === 'reference' && <Reference onBack={back} />}
-          {route === 'practice' && <Practice from={exerciseIn(from)} onBack={back} onOpen={id => setRoute(`practice:${id}`)} onSession={() => setRoute('session')} />}
+          {route === 'practice' && <Practice from={exerciseIn(from)} session={from === 'session'} onBack={back} onOpen={id => setRoute(`practice:${id}`)} onSession={() => setRoute('session')} />}
           {route === 'session' && <SessionPage going={from === 'practice'} onExit={() => setRoute('practice')} />}
-          {exercise && <ExercisePage key={route} id={exercise} onExit={() => setRoute('practice')} onOpen={id => setRoute(`practice:${id}`)} />}
+          {exercise && <ExercisePage key={route} id={exercise} onExit={() => setRoute(from === 'stats' ? 'stats' : 'practice')} onList={() => setRoute('practice')} onOpen={id => setRoute(`practice:${id}`)} />}
           {Game && <QuizNavContext.Provider value={nav}><Game key={route} onExit={back} /></QuizNavContext.Provider>}
           {reviewModule && <ReviewSession key={route} moduleId={reviewModule} onExit={back} />}
           {lesson}

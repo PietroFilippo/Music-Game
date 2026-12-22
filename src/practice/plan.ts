@@ -1,5 +1,5 @@
 import type { PracticeId } from './ids';
-import { EXERCISES, LEVELS, sectionOf, type Exercise, type Level, type SectionId } from './library';
+import { EXERCISES, exerciseOf, LEVELS, sectionOf, type Exercise, type Level, type SectionId } from './library';
 import { matches, NO_FILTERS, pickExercise, type PlayedWith } from './pick';
 
 // A timed session: a warm-up, the skill to work on, another skill for contrast,
@@ -21,24 +21,29 @@ const SHAPES: Record<SessionLength, readonly [warmup: number, focus: number, oth
 };
 /** In a session of 30 minutes the skill gets two exercises, unless the first one takes most of its time. */
 const SPLIT_FROM = 8;
+/** An exercise that takes this long needs a block as long as it is; shorter ones can be cut short or gone over again. */
 const LONG = 6;
+const fits = (minutes: number) => (e: Exercise) => e.minutes < LONG || e.minutes <= minutes;
+const splits = (e: Exercise, minutes: number) => minutes >= SPLIT_FROM && e.minutes < LONG;
 
 export interface PlanChoices {
   /** The section to work on; null for any. */
   section: SectionId | null;
-  /** No exercise above this level; the ones at it come first. */
+  /** No exercise above this level. */
   level: Level;
   hands: PlayedWith | null;
 }
 
-/** The candidates of a block at the level asked for, or, when there are none, at the nearest one below. */
+/** With fewer than this many to pick from, the same ones would come up all the time. */
+const ENOUGH = 4;
+/** The exercises at the level asked for and, when they are few, those of the levels below. */
 function atLevel(exercises: readonly Exercise[], level: Level): readonly Exercise[] {
-  for (let i = LEVELS.indexOf(level); i >= 0; i--) {
-    const found = exercises.filter(e => e.level === LEVELS[i]);
-    if (found.length) return found;
-  }
-  return [];
+  let found: Exercise[] = [];
+  for (let i = LEVELS.indexOf(level); i >= 0 && found.length < ENOUGH; i--) found = [...found, ...exercises.filter(e => e.level === LEVELS[i])];
+  return found;
 }
+/** Leaves the warm-ups to their own block where there is something else to choose from. */
+const pastWarmups = (exercises: readonly Exercise[]) => { const rest = exercises.filter(e => !e.warmup); return rest.length > 1 ? rest : exercises; };
 
 /** The skills a session turns to after its focus: the neck and time after the hands, and the hands after those. */
 const CONTRAST: Record<SectionId, readonly SectionId[]> = {
@@ -49,32 +54,35 @@ const CONTRAST: Record<SectionId, readonly SectionId[]> = {
 type LastPracticed = (id: PracticeId) => string | undefined;
 interface Pick { last: LastPracticed; now?: number; random?: () => number }
 
-/** The exercises a block can hold, before leaving out the ones already in the session. */
-function candidates(kind: BlockKind, { section, level, hands }: PlanChoices, focus: SectionId | null): readonly Exercise[] {
-  const playable = EXERCISES.filter(e => matches(e, { ...NO_FILTERS, hands }));
+const without = (exercises: readonly Exercise[], ids: readonly (PracticeId | undefined)[]) => exercises.filter(e => !ids.includes(e.id));
+const sectionIn = (id: PracticeId) => sectionOf(exerciseOf(id).technique);
+
+/** The exercises that a block of so many minutes can hold, without the ones already `used`. */
+function candidates(
+  kind: BlockKind, minutes: number, { section, level, hands }: PlanChoices, focus: SectionId | null, used: readonly (PracticeId | undefined)[],
+): readonly Exercise[] {
+  const playable = without(EXERCISES.filter(e => matches(e, { ...NO_FILTERS, hands })), used);
+  const inside = (id: SectionId | null) => (e: Exercise) => !id || sectionOf(e.technique) === id;
   // The gentle side of the focus, or any warm-up when there is no focus to follow.
-  if (kind === 'warmup') return playable.filter(e => e.warmup && (!focus || sectionOf(e.technique) === focus));
-  if (kind === 'focus') return atLevel(section ? playable.filter(e => sectionOf(e.technique) === section) : playable, level);
-  return atLevel(playable.filter(e => !focus || CONTRAST[focus].includes(sectionOf(e.technique))), level);
+  if (kind === 'warmup') return playable.filter(e => e.warmup && inside(focus)(e));
+  const pool = playable.filter(fits(minutes));
+  if (kind === 'focus') return atLevel(pastWarmups(pool.filter(e => inside(section)(e) && LEVELS.indexOf(e.level) <= LEVELS.indexOf(level))), level);
+  return atLevel(pool.filter(e => !focus || CONTRAST[focus].includes(sectionOf(e.technique))), level);
 }
 
-const without = (exercises: readonly Exercise[], ids: readonly (PracticeId | undefined)[]) => exercises.filter(e => !ids.includes(e.id));
-
-/**
- * A session of the given length. The focus is picked first, since the warm-up
- * and the other skill follow from it; exercises not practiced lately come up
- * more, and none comes up twice.
- */
-export function planSession(length: SessionLength, choices: PlanChoices, { last, now, random }: Pick): Block[] {
+/** The blocks around a focus: a second exercise for it, the warm-up and the contrast follow from it. */
+function planAround(length: SessionLength, choices: PlanChoices, focus: PracticeId, { last, now, random }: Pick): Block[] {
   const [warmup, focusTime, other, music] = SHAPES[length];
-  const pick = (from: readonly Exercise[]) => pickExercise(from, last, [], now, random)?.id;
-  const focus = pick(candidates('focus', choices, null))!;
-  const { technique, minutes } = EXERCISES.find(e => e.id === focus)!;
-  const section = sectionOf(technique);
-  const second = focusTime >= SPLIT_FROM && minutes < LONG
-    ? pick(without(candidates('focus', { ...choices, section }, section), [focus])) : undefined;
-  const first = pick(without(candidates('warmup', choices, section), [focus, second])) ?? pick(without(candidates('warmup', choices, null), [focus, second]));
-  const contrast = other > 0 ? pick(without(candidates('other', choices, section), [focus, second, first])) : undefined;
+  const section = sectionIn(focus);
+  const used: (PracticeId | undefined)[] = [focus];
+  const pick = (kind: BlockKind, minutes: number, about: SectionId | null) => {
+    const id = pickExercise(candidates(kind, minutes, { ...choices, section }, about, used), last, [], now, random)?.id;
+    used.push(id);
+    return id;
+  };
+  const second = splits(exerciseOf(focus), focusTime) ? pick('focus', focusTime / 2, section) : undefined;
+  const first = pick('warmup', warmup, section) ?? pick('warmup', warmup, null);
+  const contrast = other > 0 ? pick('other', other, section) : undefined;
   return [
     ...(first ? [{ kind: 'warmup' as const, minutes: warmup, id: first }] : []),
     { kind: 'focus', minutes: second ? focusTime / 2 : focusTime, id: focus },
@@ -84,19 +92,40 @@ export function planSession(length: SessionLength, choices: PlanChoices, { last,
   ];
 }
 
-/** Another exercise for one block; the same plan when there is no other. `skipped` are the ones offered there before. */
-export function swapBlock(plan: readonly Block[], index: number, choices: PlanChoices, skipped: readonly PracticeId[], { last, now, random }: Pick): Block[] {
-  const block = plan[index];
-  const focus = plan.find(b => b.kind === 'focus');
-  const section = focus?.id ? sectionOf(EXERCISES.find(e => e.id === focus.id)!.technique) : null;
-  // A second exercise for the skill stays in its section.
-  const wanted = block.kind === 'focus' && block !== focus ? { ...choices, section } : choices;
-  // Asked for another warm-up, any of them will do.
-  const others = without(candidates(block.kind, wanted, block.kind === 'warmup' ? null : section), plan.map(b => b.id));
-  const found = pickExercise(others, last, skipped, now, random);
-  return plan.map((b, i) => (i === index && found ? { ...b, id: found.id } : b));
+/**
+ * A session of the given length. The focus is picked first, since the rest
+ * follows from it; exercises not practiced lately come up more, and none
+ * comes up twice.
+ */
+export function planSession(length: SessionLength, choices: PlanChoices, pick: Pick): Block[] {
+  const focus = pickExercise(candidates('focus', SHAPES[length][1], choices, null, []), pick.last, [], pick.now, pick.random)!;
+  return planAround(length, choices, focus.id, pick);
+}
+
+/**
+ * Another exercise for one block; the same plan when there is no other.
+ * `skipped` are the ones offered there before. A new focus of another skill,
+ * or one that takes another share of the time, brings its own blocks along.
+ */
+export function swapBlock(plan: readonly Block[], index: number, length: SessionLength, choices: PlanChoices, skipped: readonly PracticeId[], pick: Pick): Block[] {
+  const { kind, id, minutes } = plan[index];
+  const first = plan.findIndex(b => b.kind === 'focus');
+  const focus = plan[first]?.id;
+  if (!id || !focus) return [...plan];
+  const section = sectionIn(focus);
+  const focusTime = SHAPES[length][1];
+  const used = plan.map(b => b.id);
+  // The second exercise of a skill stays in it; asked for another warm-up, any will do.
+  const others = index === first ? candidates(kind, focusTime, choices, null, used)
+    : candidates(kind, minutes, { ...choices, section }, kind === 'warmup' ? null : section, used);
+  const found = pickExercise(others, pick.last, skipped, pick.now, pick.random);
+  if (!found) return [...plan];
+  if (index === first && (sectionOf(found.technique) !== section || splits(found, focusTime) !== splits(exerciseOf(focus), focusTime))) {
+    return planAround(length, choices, found.id, pick);
+  }
+  return plan.map((b, i) => (i === index ? { ...b, id: found.id } : b));
 }
 
 /** Whether a block has another exercise to offer. */
-export const canSwap = (plan: readonly Block[], index: number, choices: PlanChoices): boolean =>
-  !!plan[index].id && swapBlock(plan, index, choices, [], { last: () => undefined })[index].id !== plan[index].id;
+export const canSwap = (plan: readonly Block[], index: number, length: SessionLength, choices: PlanChoices): boolean =>
+  swapBlock(plan, index, length, choices, [], { last: () => undefined }).some((b, i) => b.id !== plan[i]?.id);

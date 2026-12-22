@@ -58,8 +58,9 @@ const KEY_MOVES: Record<string, [number, number]> = {
 };
 
 const WIDTH = 560;
-// On phones a selectable board splits into frets 0–6 and 7–12, drawn at about
-// actual size so every cell is a comfortable touch target.
+// On phones a selectable board is drawn at about actual size, so every cell is
+// a comfortable touch target, and one of more than seven frets splits into
+// frets 0–6 and 7–12.
 const SPLIT_WIDTH = 360;
 const SPLIT_AT = 6;
 // A board to look at, narrower than this (phones, cards side by side), shows
@@ -122,7 +123,8 @@ export function Fretboard({
   ];
   const numFrets = frets ?? Math.max(12, ...allMarkers.map(m => m.fret));
   const interactive = onSelect !== undefined;
-  const split = interactive && narrow && numFrets > SPLIT_AT + 1;
+  const touch = interactive && narrow;
+  const split = touch && numFrets > SPLIT_AT + 1;
   const [drawing, setDrawing] = useState<Element | null>(null);
   const drawnWidth = useElementWidth(drawing, 0);
   const compact = !interactive && drawnWidth > 0 && drawnWidth < COMPACT_BELOW;
@@ -130,7 +132,7 @@ export function Fretboard({
   const numbered = showFretNumbers || compact;
   const marksId = useId();
   const labelW = stringLabels === 'none' ? 6 : stringLabels === 'both' ? 46 : 26;
-  const stringGap = interactive ? (split ? 38 : 34) : 24;
+  const stringGap = interactive ? (touch ? 38 : 34) : 24;
   const boardH = stringGap * (STRING_COUNT - 1);
   const active = { string: cursor.string, fret: Math.min(cursor.fret, numFrets) };
 
@@ -227,8 +229,8 @@ export function Fretboard({
         aria-describedby={marks ? marksId : undefined}
         aria-disabled={interactive ? disabled : undefined}
         // The geometry is drawn at 560 units; CSS sets how wide it may grow
-        // (--neck-max), except for the phone halves, which stay at actual size.
-        style={{ width: '100%', maxWidth: split ? width : 'var(--neck-max)', height: 'auto' }}
+        // (--neck-max), except on phones, where a board to tap stays at actual size.
+        style={{ width: '100%', maxWidth: touch ? width : 'var(--neck-max)', height: 'auto' }}
       >
         {zoneBox && (
           // The tint is kept faint for the frets' contrast; the dashed accent edge, inset off
@@ -326,7 +328,7 @@ export function Fretboard({
     const least = labelW + (first === 0 ? OPEN_W + last * LEAST_FRET_GAP : 10 + (last - first + 1) * LEAST_FRET_GAP) + PAD_R;
     return <>{board(first, last, Math.max(least, Math.min(SPLIT_WIDTH, drawnWidth)), boardLabel, ref)}{words}</>;
   }
-  if (!split && !compact) return <>{board(0, numFrets, WIDTH, boardLabel, ref)}{words}</>;
+  if (!split && !compact) return <>{board(0, numFrets, touch ? SPLIT_WIDTH : WIDTH, boardLabel, ref)}{words}</>;
   const range = (from: number, to: number) => t('fretboard.range', { from, to });
   return (
     <div className="fretboard-split" ref={ref}>

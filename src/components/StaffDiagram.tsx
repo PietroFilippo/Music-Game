@@ -13,7 +13,7 @@ export interface DiagramNote {
 }
 
 interface Props {
-  clef?: 'treble' | 'alto' | 'bass' | 'none';
+  clef?: 'treble' | 'none';
   /** A key signature after the clef. Notes are drawn as given: with a sign only where their key says so. */
   signature?: KeyId;
   notes?: DiagramNote[];

@@ -1,9 +1,11 @@
+import { currentDeal } from '../games/fretboard/deck';
 import type { FretboardQuestion } from '../games/fretboard/model';
 import { createQuestionPool as moduleOnePool, MODULE_ONE_IDS } from '../games/module-one/questions';
 import { createQuestionPool as moduleFivePool, MODULE_FIVE_IDS } from '../games/module-five/questions';
 import { createQuestionPool as moduleFourPool, MODULE_FOUR_IDS } from '../games/module-four/questions';
 import { createQuestionPool as moduleThreePool, MODULE_THREE_IDS } from '../games/module-three/questions';
 import { createQuestionPool as moduleTwoPool, MODULE_TWO_IDS } from '../games/module-two/questions';
+import { seeded } from '../music/theory';
 import type { GameId, Language, Notation } from '../types';
 
 // Topics whose questions can be rebuilt from their stored IDs, for review
@@ -28,13 +30,13 @@ export const REVIEW_TOPICS: Topics = {
   ...topics(MODULE_FIVE_IDS, moduleFivePool),
 };
 
-/** Finds a game's questions by ID in its current pool; unknown games and IDs give undefined. */
-export function questionLookup(gameId: GameId, language: Language, notation: Notation, from = REVIEW_TOPICS):
+/** Finds a game's questions by ID in its current pool, built from a deal; unknown games and IDs give undefined. */
+export function questionLookup(gameId: GameId, language: Language, notation: Notation, from = REVIEW_TOPICS, deal = currentDeal()):
   (id: string) => QuizItem | undefined {
   // Own keys only: a stored ID like "constructor" must not find Object.prototype's.
   const pool = Object.prototype.hasOwnProperty.call(from, gameId) ? from[gameId] : undefined;
   if (!pool) return () => undefined;
-  const byId = new Map(pool(language, notation).map(q => [q.id, q]));
+  const byId = new Map(seeded(deal, () => pool(language, notation)).map(q => [q.id, q]));
   return id => { const question = byId.get(id); return question && { gameId, question }; };
 }
 
@@ -58,10 +60,10 @@ function keepChoiceOrder(old: QuizItem, rebuilt: QuizItem): QuizItem {
  * The same questions in another language or notation, in order, each with its
  * choices in the order they were shown; items that cannot be rebuilt stay as they are.
  */
-export function relocalize(items: QuizItem[], language: Language, notation: Notation, from = REVIEW_TOPICS): QuizItem[] {
+export function relocalize(items: QuizItem[], language: Language, notation: Notation, from = REVIEW_TOPICS, deal = currentDeal()): QuizItem[] {
   const lookups = new Map<GameId, (id: string) => QuizItem | undefined>();
   return items.map(item => {
-    if (!lookups.has(item.gameId)) lookups.set(item.gameId, questionLookup(item.gameId, language, notation, from));
+    if (!lookups.has(item.gameId)) lookups.set(item.gameId, questionLookup(item.gameId, language, notation, from, deal));
     const rebuilt = lookups.get(item.gameId)!(item.question.id);
     return rebuilt ? keepChoiceOrder(item, rebuilt) : item;
   });

@@ -43,7 +43,7 @@ describe('what was practiced', () => {
     expect(parsePractice({
       exercises: { 'sweep-three': { parts: { wait: { tempo: 'x', best: 50 }, odd: 3 }, runs: [run('02'), { at: 'never' }, run('01'), null, run('02')] }, unknown: { parts: {}, runs: [] } },
       freePlay: [{ at: 'bad', seconds: 1, note: '' }, { at: '2026-12-01T10:00:00Z', seconds: 90, note: 'ok' }],
-      sessions: [session('02', { exercises: ['swing', 'gone' as 'swing'] }), { ...session('03'), from: 'then' }, session('01')],
+      sessions: [session('02', { exercises: ['swing', 'gone' as 'swing'] }), { ...session('03'), from: 'then' }, session('04', { from: '2027-01-01T00:00:00.000Z' }), session('01')],
     })).toEqual({
       exercises: { 'sweep-three': { parts: { wait: { best: 50 } }, runs: [run('01'), run('02')] } },
       freePlay: [{ at: '2026-12-01T10:00:00.000Z', seconds: 90, note: 'ok' }],
@@ -63,6 +63,18 @@ describe('what was practiced', () => {
     expect(allPractice().freePlay).toEqual([]);
   });
 
+  it('keeps the tries of the last month beyond the usual number, for the time practiced lately', () => {
+    const now = Date.now();
+    for (let i = 0; i < 230; i++) recordRun('swing', run('01', { at: new Date(now - (230 - i) * 60_000).toISOString() }));
+    expect(practicedSince(new Date(now - 86_400_000))).toBe(230 * 20);
+  });
+
+  it('knows a session by its beginning, so ending it twice is one session', () => {
+    keepSession(session('01', { seconds: 100 }));
+    keepSession(session('01', { at: '2026-12-01T10:30:00.000Z', seconds: 180 }));
+    expect(allPractice().sessions).toMatchObject([{ seconds: 180 }]);
+  });
+
   it('writes the note of a session over the one before', () => {
     keepSession(session('01'));
     keepSession(session('01', { note: 'slower' }));
@@ -70,12 +82,14 @@ describe('what was practiced', () => {
   });
 
   it('counts the time of a try once, inside its session or alone', () => {
-    // At 10:00, within the session of the first; the second is alone.
-    recordRun('swing', run('01'));
+    // The first is one of the session's; the second is alone, though the session was still under way.
+    recordRun('swing', run('01', { within: session('01').from }));
+    recordRun('swing', run('01', { at: '2026-12-01T10:05:00.000Z', seconds: 10 }));
     recordRun('swing', run('02', { seconds: 30 }));
     keepSession(session('01'));
     addFreePlay({ at: '2026-12-02T12:00:00.000Z', seconds: 90, note: '' });
-    expect(practicedSince(new Date('2026-11-01'))).toBe(1200 + 30 + 90);
+    recordRun('swing', run('02', { at: '2026-12-02T11:59:00.000Z', within: 'free' }));
+    expect(practicedSince(new Date('2026-11-01'))).toBe(1200 + 10 + 30 + 90);
     expect(practicedSince(new Date('2026-12-02T00:00:00Z'))).toBe(30 + 90);
   });
 
@@ -105,6 +119,13 @@ describe('what was practiced', () => {
       expect(mergePractice(asked, answered)).toMatchObject({ changes: 2, merged: { exercises: { swing: { parts: { wait: { tempo: 64, best: 60 } }, runs: [{ clean: true }] } } } });
       expect(mergePractice(answered, asked)).toMatchObject({ changes: 0, merged: { exercises: { swing: { parts: { wait: { tempo: 64 } }, runs: [{ clean: true }] } } } });
       expect(mergePractice(parsePractice({}), log({ wait: { tempo: 70 } }, [])).changes).toBe(1);
+    });
+
+    it('takes a note that only the other one has, and keeps its own', () => {
+      const of = (note: string) => parsePractice({ sessions: [session('01', { note })], freePlay: [{ at: '2026-12-02T10:00:00.000Z', seconds: 60, note }] });
+      expect(mergePractice(of(''), of('slower'))).toMatchObject({ changes: 2, merged: { sessions: [{ note: 'slower' }], freePlay: [{ note: 'slower' }] } });
+      expect(mergePractice(of('mine'), of('theirs'))).toMatchObject({ changes: 0, merged: { sessions: [{ note: 'mine' }], freePlay: [{ note: 'mine' }] } });
+      expect(mergePractice(of('mine'), of('')).changes).toBe(0);
     });
 
     it('counts nothing it has no room to keep', () => {

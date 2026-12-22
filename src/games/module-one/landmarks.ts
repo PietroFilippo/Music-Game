@@ -107,7 +107,7 @@ export function landmarkQuestions(c: Copy): FretboardQuestion[][] {
     const [{ string }] = firstPositionOf(key);
     const spot = { string, fret: 0 };
     const others = LANDMARKS.filter(k => k !== key);
-    // The three landmarks and a note next to this one.
+    // The three landmarks and one more note.
     const keys = [others[0], ...(string === 1 ? [key, 'c/5'] : ['a/4', key]), others[1]];
     const index = keys.indexOf(key);
     const fact = text(`${capital(c.where(spot))}: ${called(key)}.`, `${capital(c.where(spot))}: ${called(key)}.`);

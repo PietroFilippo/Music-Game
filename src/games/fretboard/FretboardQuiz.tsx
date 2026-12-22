@@ -34,12 +34,12 @@ const RHYTHM_SHARE = 0.85;
 // In the two-pane stage notation is drawn larger, keeping room for the neck
 // that is or will be shown under it.
 function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board?: BoardRoom }) {
-  const { lang } = useI18n();
+  const { t, lang } = useI18n();
   const { wide, width: pane } = useStage();
   switch (visual.kind) {
     case 'tab': return (
       <StageNotation width={220} height={140} max={520} board={board} share={board === 'interactive' ? 0.4 : 0.6}>
-        <GuitarTab positions={[visual.position]} width={220} />
+        <GuitarTab positions={[visual.position]} width={220} label={t('fretboard.tab', { fret: visual.position.fret, line: visual.position.string + 1 })} />
       </StageNotation>
     );
     case 'staff': return (
@@ -259,6 +259,8 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
           case 'tab': return where(visual.position);
           case 'staff': return describeStaffNote(visual.vexKey, language, visual);
           case 'figure': return visual.label;
+          // Where a single note sits is the question itself.
+          case 'notes': return visual.notes.length > 1 ? visual.label : undefined;
           case 'signature': return describeSignatureStaff(visual.signature, language);
           // A single marked note is located by the prompt itself.
           case 'board': return marked(visual.board.markers, 2);

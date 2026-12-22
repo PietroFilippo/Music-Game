@@ -44,6 +44,13 @@ export function staffQuestions(c: Copy): FretboardQuestion[][] {
   });
   const fromBottom = text('Linhas e espaços são contados de baixo para cima.', 'Lines and spaces are counted from the bottom up.');
 
+  const lines = (n: number) => (n === 0 ? text('nenhuma linha', 'no line') : n === 1 ? text('uma linha', 'one line') : text(`${n} linhas`, `${n} lines`));
+  const around = ({ kind, index }: StaffPosition) => (kind === 'line'
+    ? text(`Pauta sem clave, com uma nota: uma linha passa pelo meio dela, com ${lines(index - 1)} abaixo e ${lines(5 - index)} acima.`,
+      `Staff without a clef, with one note: a line runs through the middle of it, with ${lines(index - 1)} below and ${lines(5 - index)} above.`)
+    : text(`Pauta sem clave, com uma nota: nenhuma linha passa pelo meio dela, e há ${lines(index)} abaixo e ${lines(5 - index)} acima.`,
+      `Staff without a clef, with one note: no line runs through the middle of it, and there ${index === 1 ? 'is' : 'are'} ${lines(index)} below and ${lines(5 - index)} above.`));
+
   const place = TREBLE_POSITIONS.map((target, i): FretboardQuestion => {
     // Four places in a row with the answer and the one that shares its number, the space of a line or the line of a
     // space. Where the row starts is random, so the answer is not always the same button.
@@ -54,10 +61,10 @@ export function staffQuestions(c: Copy): FretboardQuestion[][] {
       prompt: text('Em que linha ou espaço está a nota?', 'Where is the note: on which line, or in which space?'),
       answer: {
         kind: 'choice',
-        // Where the note sits is the question, so its description leaves that out.
+        // Where the note sits is the question, so its description counts the lines around it instead of naming the place.
         visual: {
           kind: 'notes', clef: 'none', notes: [{ vexKey: target.vexKey, duration: 'q' }],
-          label: text('Pauta sem clave, com uma nota; a linha ou o espaço dela é o que a pergunta pede.', 'Staff without a clef, with one note; its line or space is what the question asks.'),
+          label: around(target),
         },
         choices: TREBLE_POSITIONS.slice(from, from + 4)
           .map(p => ({ value: `${p.kind}-${p.index}`, label: capital(placeName(p)) })),
@@ -90,6 +97,7 @@ export function staffQuestions(c: Copy): FretboardQuestion[][] {
     };
   });
 
+  // Its description says where each note is, which is the answer: without it, there would be none for a screen reader.
   const which = PLACES.map((key): FretboardQuestion => {
     const keys = WHICH_NOTE[key];
     const at = keys.indexOf(key);

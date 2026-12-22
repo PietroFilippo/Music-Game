@@ -3,7 +3,10 @@
 .practice-main { gap: var(--s4); }
 /* The list is a grid of cards across the window, like Home; the rest keeps to the middle. */
 .practice-views { width: 100%; max-width: 560px; align-self: center; }
-.practice-views button { padding-inline: 4px; font-size: clamp(13px, 3.6vw, 15px); white-space: nowrap; }
+.practice-views button { padding-inline: 4px; font-size: clamp(12.5px, 3.6vw, 15px); line-height: 1.2; }
+@media (min-width: 360px) {
+  .practice-views button { white-space: nowrap; }
+}
 .practice-text, .practice-purpose, .practice-pattern-head p, .practice-past-note { -webkit-user-select: text; user-select: text; }
 
 /* Labels: technique, level, time, styles */
@@ -211,24 +214,40 @@
 .practice-before-this { display: flex; flex-direction: column; gap: var(--s4); }
 
 /* The session under way: its clock stays in view, over the exercise */
-.practice-timed-bar {
-  position: sticky; top: var(--topbar-h, 56px); z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px var(--s3);
-  padding: 8px var(--gutter) 10px; background: var(--bg); border-bottom: 1px solid var(--line-strong);
+.practice-timed-bar { position: sticky; top: var(--topbar-h, 56px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line-strong); }
+.practice-timed-inner {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px var(--s3);
+  width: 100%; margin: 0 auto; padding: 6px var(--gutter) 10px;
 }
-.practice-timed-what { min-width: 0; line-height: 1.35; }
-.practice-timed-next { overflow: hidden; font-size: 14px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.practice-timed-what { min-width: 0; }
+.practice-timed-what .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.practice-timed-what .label b { color: var(--accent); }
+.practice-timed-what h2 {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  font-family: var(--font-display); font-size: var(--t1); font-weight: 700; line-height: 1.2; outline: none;
+}
 .practice-timed-clock { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
 .practice-timed-clock .readout { font-size: var(--t3); font-weight: 700; line-height: 1.1; }
+.practice-timed-clock .label { max-width: 92px; line-height: 1.15; }
 .practice-timed-clock .label:empty { display: none; }
-.practice-timed-buttons { grid-column: 1 / -1; display: flex; gap: 10px; }
-.practice-timed-buttons .btn { flex: 1; white-space: nowrap; }
+.practice-timed-buttons { display: flex; gap: 8px; }
+.practice-timed-buttons .btn { white-space: nowrap; }
 .practice-timed-blocks { grid-column: 1 / -1; display: flex; gap: 4px; }
 .practice-timed-blocks span { flex: 1 1 0; height: 5px; border-radius: 3px; background: var(--line-strong); }
 .practice-timed-blocks .done { background: var(--accent-strong); }
 .practice-timed-blocks .now { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.practice-block-title { font-family: var(--font-display); font-size: var(--t2); font-weight: 700; line-height: 1.25; outline: none; }
+.practice-timed-said { grid-column: 1 / -1; }
+.practice-timed-said:empty { display: none; }
+/* On phones, icons while it runs; paused, there is room for words, and for a tap to be sure of what it does. */
+@media (max-width: 639px) {
+  .practice-timed-bar:not(.paused) .practice-timed-buttons .btn { width: var(--tap-sm); padding: 0; }
+  .practice-timed-bar:not(.paused) .practice-timed-buttons span { display: none; }
+  .paused .practice-timed-buttons { grid-column: 1 / -1; order: 1; }
+  .paused .practice-timed-buttons .btn { flex: 1; }
+  .paused .practice-timed-blocks, .paused .practice-timed-said { order: 2; }
+}
 .practice-waits { opacity: 0.45; }
-.practice-timed .pattern-line { scroll-margin-top: calc(var(--topbar-h, 56px) + 132px); }
+.practice-timed .pattern-line { scroll-margin-top: calc(var(--topbar-h, 56px) + 84px); }
 .practice-music { display: flex; flex-direction: column; gap: var(--s3); line-height: 1.55; -webkit-user-select: text; user-select: text; }
 .card.practice-music h3 { margin: 0 0 4px; }
 .practice-over { width: 100%; max-width: 640px; align-self: center; }
@@ -240,9 +259,6 @@
 @media (min-width: 640px) {
   .pattern { --pattern-scale: 1.1; }
   .practice-filters, .practice-session .practice-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .practice-timed-bar { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .practice-timed-buttons { grid-column: auto; }
-  .practice-timed .pattern-line { scroll-margin-top: calc(var(--topbar-h, 56px) + 84px); }
   .practice-choice:first-child { grid-column: auto; }
   .practice-ask { flex-direction: row; align-items: center; justify-content: space-between; }
   .practice-ask .actions .btn, .practice-number { flex: none; }
@@ -251,6 +267,9 @@
 }
 @media (min-width: 1000px) {
   .practice-main { max-width: 1480px; padding-bottom: var(--s5); }
+  .practice-timed-inner { max-width: 1480px; }
+  .practice-session .practice-filters { display: grid; }
+  .practice-session .practice-filters .practice-choice { width: auto; }
   .practice .practice-main:has(> .practice-sections) { max-width: none; }
   .pattern { --pattern-scale: 1.2; --pattern-scale-max: 1.5; }
   .pattern-line { scroll-margin-bottom: 104px; }
@@ -279,8 +298,8 @@
 }
 /* A phone on its side has no room for controls that stay: they follow the pattern. */
 @media (max-height: 520px) {
-  .practice-transport { position: static; }
-  .pattern-line { scroll-margin-bottom: 8px; }
+  .practice-transport, .practice-timed-bar { position: static; }
+  .pattern-line, .practice-timed .pattern-line { scroll-margin-block: calc(var(--topbar-h, 56px) + 4px) 8px; }
 }
 @media (min-width: 1600px) {
   .practice-sections { grid-template-columns: repeat(3, minmax(0, 1fr)); }

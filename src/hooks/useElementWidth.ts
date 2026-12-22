@@ -19,7 +19,8 @@ export function useElementWidth(target: RefObject<Element | null> | Element | nu
     const observer = new ResizeObserver(([entry]) => {
       // Coalesce a drag-resize into one update per frame.
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setWidth(Math.round(entry.contentRect.width)));
+      // Hidden, as in a closed <details>, it has no width: the last one is kept.
+      if (entry.contentRect.width > 0) frame = requestAnimationFrame(() => setWidth(Math.round(entry.contentRect.width)));
     });
     observer.observe(el);
     return () => {

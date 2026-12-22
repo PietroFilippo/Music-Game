@@ -14,9 +14,9 @@ export type Box = 1 | 2 | 3 | 4 | 5;
 // Days until an item is due again, by box, counted in calendar days from its
 // last answer: box 1 is due at once, box 2 the next day, then 3, 7 and 14 days.
 // A correct answer moves an item up one box if it was due; a miss or timeout
-// sends it back to box 1. Quizzes also ask questions that are not due, and small
-// pools repeat within one deck: a correct answer then restarts the interval but
-// keeps the box, or a single play could push an item to box 5 with no spacing.
+// sends it back to box 1. Quizzes also ask questions that are not due: a
+// correct answer then restarts the interval but keeps the box, or an evening of
+// playing one topic could push an item to box 5 with no spacing.
 // Calendar days rather than 24-hour periods, so an item answered in the evening
 // is due the next morning.
 export const BOX_INTERVAL_DAYS: Readonly<Record<Box, number>> = { 1: 0, 2: 1, 3: 3, 4: 7, 5: 14 };

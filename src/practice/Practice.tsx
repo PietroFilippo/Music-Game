@@ -12,6 +12,8 @@ import { SessionSetup } from './SessionSetup';
 interface Props {
   /** The exercise the learner comes back from: the list goes on from its place. */
   from?: PracticeId | null;
+  /** Back from a timed session. */
+  session?: boolean;
   onBack: () => void;
   onOpen: (id: PracticeId) => void;
   /** Opens the timed session under way. */
@@ -19,9 +21,9 @@ interface Props {
 }
 
 /** The practice section: exercises to choose from, timed sessions, a metronome, and free play. */
-export function Practice({ from = null, onBack, onOpen, onSession }: Props) {
+export function Practice({ from = null, session = false, onBack, onOpen, onSession }: Props) {
   const { t } = useI18n();
-  const [view, setView] = useState<View>(() => (from ? 'exercises' : loadPrefs().view));
+  const [view, setView] = useState<View>(() => (from ? 'exercises' : session ? 'session' : loadPrefs().view));
   // The way back to an exercise's place is taken once, not every time the list is shown again.
   const [returned, setReturned] = useState(from);
   const show = (to: View) => { setView(to); setReturned(null); savePrefs({ view: to }); };

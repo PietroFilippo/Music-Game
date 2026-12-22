@@ -1,6 +1,6 @@
 import { LETTERS, noteLabel, type LetterNote } from '../../music/notes';
 import { shuffle } from '../../music/theory';
-import type { Choice, Copy, FretboardQuestion } from '../fretboard/model';
+import type { Choice, Copy, FretboardQuestion, QuestionVisual } from '../fretboard/model';
 
 // Note Names: the seven names in order, up and down, and their letters and solfège.
 
@@ -9,15 +9,17 @@ export const nameAfter = (letter: LetterNote, steps: number): LetterNote => LETT
 
 /**
  * Four names in a row around the answer, which can be any of the four: with it always in the same place among
- * them, the choices would give it away.
+ * them, the choices would give it away. `mistaken` is a name that a likely mistake leads to, at most three away.
  */
-export function nearbyNames(c: Copy, letter: LetterNote): Choice[] {
-  const from = shuffle([0, 1, 2, 3])[0];
-  return c.letterChoices(shuffle([0, 1, 2, 3].map(k => nameAfter(letter, k - from))));
+export function nearbyNames(c: Copy, letter: LetterNote, mistaken = letter): Choice[] {
+  const rows = [0, 1, 2, 3].map(from => [0, 1, 2, 3].map(k => nameAfter(letter, k - from))).filter(row => row.includes(mistaken));
+  return c.letterChoices(shuffle(shuffle(rows)[0]));
 }
 
 export function nameQuestions(c: Copy): FretboardQuestion[][] {
   const { text, name, language } = c;
+  /** A row to read, whose names do not break in two ("B / Ti"). */
+  const shown = (items: string[]): QuestionVisual => ({ kind: 'text', text: items.map(item => item.replace(/ /g, '\u00a0')).join(' → '), asked: true });
   /** One and two places from the starting note, both ways: going the wrong way, or skipping when it should not, has a choice. */
   const around = (letter: LetterNote) => c.letterChoices(shuffle([1, -1, 2, -2].map(k => nameAfter(letter, k))));
   const cycle = (from: LetterNote, count: number, step: 1 | -1 = 1) => Array.from({ length: count }, (_, i) => name(nameAfter(from, i * step)));
@@ -48,7 +50,7 @@ export function nameQuestions(c: Copy): FretboardQuestion[][] {
       id: `${step > 0 ? 'above' : 'below'}-${letter}`,
       prompt: step > 0 ? text(`Subindo, qual nota vem logo depois de ${name(letter)}?`, `Going up, which note comes right after ${name(letter)}?`)
         : text(`Descendo, qual nota vem logo depois de ${name(letter)}?`, `Going down, which note comes right after ${name(letter)}?`),
-      answer: { kind: 'choice', visual: { kind: 'text', text: `${name(letter)} → ?` }, choices: around(letter), correct },
+      answer: { kind: 'choice', visual: shown([name(letter), '?']), choices: around(letter), correct },
       explanation: `${name(letter)} → ${name(correct)}. ${step > 0 ? upward : downward}`,
     };
   }));
@@ -60,7 +62,7 @@ export function nameQuestions(c: Copy): FretboardQuestion[][] {
       id: `missing-${step > 0 ? 'up' : 'down'}-${letter}`,
       prompt: step > 0 ? text('As notas estão subindo. Qual falta?', 'The notes are going up. Which one is missing?')
         : text('As notas estão descendo. Qual falta?', 'The notes are going down. Which one is missing?'),
-      answer: { kind: 'choice', visual: { kind: 'text', text: row.map((n, i) => (i === 2 ? '?' : n)).join(' → '), asked: true }, choices: c.letterChoices(shuffle([0, 2, 3, 4].map(k => nameAfter(letter, k * step)))), correct: letter },
+      answer: { kind: 'choice', visual: shown(row.map((n, i) => (i === 2 ? '?' : n))), choices: c.letterChoices(shuffle([0, 2, 3, 4].map(k => nameAfter(letter, k * step)))), correct: letter },
       explanation: `${row.join(' → ')}. ${step > 0 ? upward : downward}`,
     };
   }));
@@ -72,7 +74,7 @@ export function nameQuestions(c: Copy): FretboardQuestion[][] {
       id: `skip-${step > 0 ? 'up' : 'down'}-${letter}`,
       prompt: step > 0 ? text(`Subindo a partir de ${name(letter)}, pule uma nota. Em qual você chega?`, `Going up from ${name(letter)}, skip one note. Which one do you land on?`)
         : text(`Descendo a partir de ${name(letter)}, pule uma nota. Em qual você chega?`, `Going down from ${name(letter)}, skip one note. Which one do you land on?`),
-      answer: { kind: 'choice', visual: { kind: 'text', text: `${name(letter)} → … → ?` }, choices: around(letter), correct },
+      answer: { kind: 'choice', visual: shown([name(letter), '…', '?']), choices: around(letter), correct },
       explanation: text(
         `${name(letter)} → (${name(between)}) → ${name(correct)}: ${name(between)} é a nota pulada. ${step > 0 ? upward : downward}`,
         `${name(letter)} → (${name(between)}) → ${name(correct)}: ${name(between)} is the one skipped. ${step > 0 ? upward : downward}`,

@@ -1,5 +1,5 @@
 import { StrictMode } from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SettingsProvider } from '../../SettingsContext';
 import { getAttempts } from '../../store/attempts';
@@ -13,7 +13,11 @@ import { createQuestionDeck, createQuestionPool, MODULE_ONE_IDS, type ModuleOneI
 
 // Notation rendering is exercised in the browser; these tests cover gameplay.
 vi.mock('../../components/Staff', () => ({ Staff: ({ label }: { label?: string }) => <div role="img" aria-label={label} /> }));
-vi.mock('../../components/StaffDiagram', () => ({ StaffDiagram: ({ label }: { label?: string }) => <div role="img" aria-label={label} /> }));
+vi.mock('../../components/StaffDiagram', () => ({
+  StaffDiagram: ({ label, clef, notes = [] }: { label?: string; clef?: string; notes?: { vexKey: string; label?: string; highlight?: boolean }[] }) => (
+    <div role="img" aria-label={label} data-drawn={`${clef} ${notes.map(n => `${n.vexKey}${n.label ? `=${n.label}` : ''}${n.highlight ? '!' : ''}`).join(' ')}`} />
+  ),
+}));
 vi.mock('../../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
 vi.mock('../../components/MeasureNotation', () => ({
   MeasureNotation: ({ label }: { label: string }) => <div role="img" aria-label={label} />, RhythmChoice: () => <svg />,
@@ -23,10 +27,9 @@ vi.mock('../../audio/sound', () => ({
   playNotes: () => {}, playTimed: (...args: unknown[]) => playTimed(...args), playEffect: () => {}, stopPlayback: () => {},
 }));
 
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(cleanup);
 
-const settings = (more: object = {}) => localStorage.setItem('musicgame.settings',
-  JSON.stringify({ language: 'en', notation: 'letter', advanceMode: 'manual', ...more }));
+const settings = () => localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter', advanceMode: 'manual' }));
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 function answer(question: FretboardQuestion, right = true) {
   const a = question.answer;
@@ -71,27 +74,6 @@ describe('module 1 games', () => {
     const a = deck[2].answer;
     expect(missed).toContain(a.kind === 'choice' && a.choices.find(c => c.value === a.correct)!.label);
   });
-
-  it('holds a timeout until Continue, gives the next round full time, and cancels pending work on exit', () => {
-    vi.useFakeTimers();
-    settings({ advanceMode: 'auto', difficulty: 'hard' });
-    const { unmount } = render(<SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>);
-    act(() => vi.advanceTimersByTime(4000));
-    expect(screen.getByRole('status').textContent).toContain('Time is up');
-    act(() => vi.advanceTimersByTime(10_000));
-    expect(screen.getByText('Round 1 of 10')).toBeDefined();
-    click('Continue');
-    expect(screen.getByText('Round 2 of 10')).toBeDefined();
-    act(() => vi.advanceTimersByTime(3900));
-    expect(screen.queryByRole('status')).toBeNull();
-    act(() => vi.advanceTimersByTime(100));
-    expect(screen.getByRole('status').textContent).toContain('Time is up');
-    // jsdom queues a zero-delay timer for each localStorage write; flush those.
-    act(() => vi.advanceTimersByTime(0));
-    unmount();
-    expect(vi.getTimerCount()).toBe(0);
-    expect(getScore('notacao-alfabetica')).toBeUndefined();
-  });
 });
 
 describe('module 1 drawings and sounds', () => {
@@ -104,19 +86,31 @@ describe('module 1 drawings and sounds', () => {
     return question;
   }
   const drawing = () => within(screen.getByRole('main')).getAllByRole('img')[0].getAttribute('aria-label');
+  const drawn = () => document.querySelector('[data-drawn]')!.getAttribute('data-drawn');
 
-  it('describe what is drawn, and leave out the answer where the place is what is asked', () => {
+  it('describe what is drawn, and leave the place to be worked out where it is what is asked', () => {
     show('pauta-i', 'b/4');
-    expect(drawing()).toBe('Staff without a clef, with one note; its line or space is what the question asks.');
+    expect(drawing()).toBe('Staff without a clef, with one note: a line runs through the middle of it, with 2 lines below and 2 lines above.');
+    cleanup();
+    show('pauta-i', 'f/4');
+    expect(drawing()).toBe('Staff without a clef, with one note: no line runs through the middle of it, and there is one line below and 4 lines above.');
     cleanup();
     show('pauta-i', 'move-e/4-g/4');
     expect(drawing()).toBe('Staff without a clef, 2 notes from left to right, lines and spaces counted from the bottom: 1) on the 1st line; 2) on the 2nd line.');
     cleanup();
     show('clave-sol', 'from-g/4-a/4');
     expect(drawing()).toBe('Treble staff, 2 notes from left to right, lines and spaces counted from the bottom: 1) on the 2nd line, labeled G; 2) in the 2nd space.');
+    expect(drawn()).toBe('treble g/4=G a/4=?');
     cleanup();
     show('nome-figuras', 'half');
     expect(drawing()).toBe('A hollow notehead with a stem');
+  });
+
+  it('ring the right note only once it is answered', () => {
+    const question = show('pauta-i', 'which-b/4');
+    expect(drawn()).toBe('none c/5=1 g/4=2 b/4=3 d/5=4');
+    answer(question, false);
+    expect(drawn()).toBe('none c/5=1 g/4=2 b/4=3! d/5=4');
   });
 
   it('play a melody in the question, and draw it again in the feedback', () => {

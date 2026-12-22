@@ -126,8 +126,10 @@ export function describeStaffNote(vexKey: string, language: Language, { ottava =
 export function describeNotes(vexKeys: readonly string[], language: Language, { clef = true, names = [] }: { clef?: boolean; names?: (string | undefined)[] } = {}): string {
   const pt = language === 'pt';
   const staff = clef ? (pt ? 'Pauta na clave de sol' : 'Treble staff') : (pt ? 'Pauta sem clave' : 'Staff without a clef');
+  const place = (key: string, i: number) => `${staffPlace(key, language)}${names[i] ? (pt ? `, com “${names[i]}” escrito embaixo` : `, labeled ${names[i]}`) : ''}`;
+  if (vexKeys.length === 1) return `${staff}: ${pt ? 'uma nota' : 'one note'} ${place(vexKeys[0], 0)}.`;
   const count = pt ? `${vexKeys.length} notas da esquerda para a direita` : `${vexKeys.length} notes from left to right`;
-  const items = vexKeys.map((key, i) => `${i + 1}) ${staffPlace(key, language)}${names[i] ? (pt ? `, com o nome ${names[i]}` : `, labeled ${names[i]}`) : ''}`);
+  const items = vexKeys.map((key, i) => `${i + 1}) ${place(key, i)}`);
   return `${staff}, ${count}, ${pt ? 'linhas e espaços contados de baixo' : 'lines and spaces counted from the bottom'}: ${items.join('; ')}.`;
 }
 
@@ -250,6 +252,12 @@ export function describeLine(line: RhythmLine, language: Language, options: Line
   const measures = line.measures.map((_, m) => placed.filter(p => p.measure === m).map(p => item(p.flat)).join('; '));
   if (count === 1) return `${head}: ${measures[0]}.`;
   return `${head}. ${measures.map((text, m) => `${pt ? 'Compasso' : 'Measure'} ${m + 1}: ${text}.`).join(' ')}`;
+}
+
+/** A line of melody for a screen reader: `describeLine`, then where each note sits. It takes both to read it. */
+export function describeMelody(line: RhythmLine, language: Language, options: LineDescription = {}): string {
+  const places = placeEvents(line).map(({ event }, i) => `${i + 1}) ${isRest(event) ? describeRest(event.duration, language) : staffPlace(writtenKey(event), language)}`);
+  return `${describeLine(line, language, options)} ${language === 'pt' ? 'Lugar de cada nota' : 'Where each note sits'}: ${places.join('; ')}.`;
 }
 
 /**

@@ -17,7 +17,7 @@ import { useI18n } from '../hooks/useI18n';
 import { naturalAt, naturalFrets, OPEN_STRING_LETTERS, soundingMidi, type FretPosition } from '../music/guitar';
 import { inNotation, LETTERS, noteLabel, shortNoteLabel, type LetterNote } from '../music/notes';
 import { beatLabel, RHYTHM_VALUES, type RhythmId } from '../music/rhythm';
-import { describeLine, describeNotes } from '../music/staff-place';
+import { describeLine, describeMelody, describeNotes } from '../music/staff-place';
 import { placeEvents, spokenCounts, writtenKey, type RhythmLine } from '../music/timing';
 import { useSettings } from '../SettingsContext';
 import type { LessonProps } from './index';
@@ -78,7 +78,7 @@ export function ModuleOneLesson({ id, onExit, onPractice }: LessonProps & { id: 
     const said = under === 'counts' ? ` ${text('Contagem escrita embaixo', 'Counts written below')}: ${spokenCounts(line, lang)}.`
       : under === 'names' ? ` ${text('Nomes escritos embaixo', 'Names written below')}: ${names.join(', ')}.` : '';
     return <MeasureNotation line={line} tab={false} highlightIndex={highlight} counts={under === 'counts'} names={under === 'names' ? names : undefined}
-      label={`${describeLine(line, lang, { highlight })}${said}`} />;
+      label={`${(id === 'primeiras-melodias' ? describeMelody : describeLine)(line, lang, { highlight })}${said}`} />;
   };
   const counted = (line: RhythmLine, highlight?: number) => <>{music(line, 'counts', highlight)}{listen(countingSound(line))}</>;
 

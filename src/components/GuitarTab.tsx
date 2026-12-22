@@ -9,10 +9,12 @@ interface Props {
   positions: FretPosition[];
   width?: number;
   height?: number;
+  /** A name for screen readers; without one the text around it says what it shows. */
+  label?: string;
 }
 
 // Tablature drawn like the neck: six named strings, the played one lit.
-export function GuitarTab({ positions, width = 280, height = 140 }: Props) {
+export function GuitarTab({ positions, width = 280, height = 140, label }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const names = useStringNames();
   const first = positions[0];
@@ -42,5 +44,5 @@ export function GuitarTab({ positions, width = 280, height = 140 }: Props) {
     fitDrawing(el, width, height);
   }, [string, fret, width, height, nameKey, palette]);
 
-  return <div className="vex-stave vex-tab" ref={ref} />;
+  return <div className="vex-stave vex-tab" ref={ref} {...(label ? { role: 'img', 'aria-label': label } : {})} />;
 }

@@ -37,7 +37,8 @@
   position: sticky; top: var(--topbar-h, 56px); z-index: 2; align-self: stretch; display: flex; justify-content: center;
   background: var(--bg);
 }
-.question-text { font-size: 40px; }
+/* Over .note-sequence, whose look it shares. */
+.question-visual .question-text { font-size: clamp(26px, 7.4vw, 40px); text-align: center; }
 /* How to answer. Hints about keys show only with a mouse or trackpad. */
 .quiz-hint { color: var(--muted); line-height: 1.5; }
 p.key-hint, span.key-hint { display: none; }

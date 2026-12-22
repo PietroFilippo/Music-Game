@@ -1,13 +1,13 @@
 import { fretsForVexKey } from '../../music/guitar';
 import type { LetterNote } from '../../music/notes';
 import { valueName } from '../../music/rhythm';
-import { describeKeyedLine, describeLine, staffPlace } from '../../music/staff-place';
+import { describeKeyedLine, describeLine, describeMelody, staffPlace } from '../../music/staff-place';
 import { shuffle } from '../../music/theory';
 import { lineSound, placeEvents, rhythmId, spokenCounts, timingInSeconds, TICKS_PER_QUARTER, writtenKey, type RhythmLine } from '../../music/timing';
 import type { BoardView, Choice, Copy, FretboardQuestion, QuestionVisual } from '../fretboard/model';
 import { firstPositionOf, parseVexKey, readingCopy } from '../module-five/common';
 import { COUNTING_TEMPO, countingSound, readingLine } from '../module-five/counting';
-import { nameAfter, nearbyNames } from './names';
+import { nearbyNames } from './names';
 import { NECK_VIEW } from './neck';
 import { melodyId } from './sound';
 
@@ -142,17 +142,14 @@ export function melodyQuestions(c: Copy): FretboardQuestion[][] {
     const letter = letterOf(melody.pitches[target.flat]);
     // The note that counting notes instead of beats leads to is among the choices.
     const miscounted = inMeasure[beat - 1] && letterOf(melody.pitches[inMeasure[beat - 1].flat]);
-    const choices = [...new Set([letter, ...(miscounted ? [miscounted] : []), ...[1, -1, 2].map(k => nameAfter(letter, k))])].slice(0, 4);
     const start = target.onsetTicks / TICKS_PER_QUARTER + 1;
     const last = start + target.lengthTicks / TICKS_PER_QUARTER - 1;
-    // It takes both the length and the place of every note, so a screen reader hears both.
-    const label = `${describeLine(line, language)} ${text('Lugar de cada nota', 'Where each note sits')}: ${melody.pitches.map((key, i) => `${i + 1}) ${staffPlace(key, language)}`).join('; ')}.`;
     return {
       id: `sounds-${melodyKey(melody)}-${measure}.${beat}`,
       prompt: text(`Qual nota soa no tempo ${beat} do compasso ${measure}?`, `Which note is sounding on beat ${beat} of measure ${measure}?`),
       answer: {
-        kind: 'choice', visual: { kind: 'rhythm', line, tab: false, countRoom: true, label },
-        choices: c.letterChoices(shuffle(choices)), correct: letter,
+        kind: 'choice', visual: { kind: 'rhythm', line, tab: false, countRoom: true, label: describeMelody(line, language) },
+        choices: nearbyNames(c, letter, miscounted), correct: letter,
       },
       explanation: start === last
         ? text(`${c.name(letter)} começa e termina no tempo ${start} do compasso ${measure}. Conte os tempos, não as notas.`,
@@ -168,8 +165,11 @@ export function melodyQuestions(c: Copy): FretboardQuestion[][] {
     };
   });
 
-  const inWords = (melody: Melody) => capital(placeEvents(melodyLine(melody))
-    .map((p, i) => `${c.short(letterOf(melody.pitches[i]))} (${valueName(p.event, language)})`).join(', '));
+  const inWords = (melody: Melody) => {
+    // A name that comes in two octaves says which is the high one.
+    const name = (key: string) => `${c.short(letterOf(key))}${melody.pitches.some(p => p[0] === key[0] && p < key) ? text(' agudo', ' high') : ''}`;
+    return capital(placeEvents(melodyLine(melody)).map((p, i) => `${name(melody.pitches[i])} (${valueName(p.event, language)})`).join(', '));
+  };
   const heard = HEARD_MELODIES.map((melodies): FretboardQuestion => {
     const [right] = melodies;
     const line = melodyLine(right);

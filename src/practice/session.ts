@@ -42,6 +42,12 @@ export function saveSession(session: Session): boolean {
   return saved;
 }
 
+/** Stops the free-play clock, for a timed session that begins to count: one of them at a time. */
+export function pauseFreePlay(): void {
+  const session = loadSession();
+  if (session.since !== null) saveSession({ ...session, before: elapsed(session), since: null });
+}
+
 export const elapsed = ({ before, since }: Session, now = Date.now()): number =>
   Math.min(LONGEST, before + (since === null ? 0 : Math.max(0, now - since)));
 

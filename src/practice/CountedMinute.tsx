@@ -5,7 +5,7 @@ import { focusIfLost } from '../hooks/screen';
 import { useI18n } from '../hooks/useI18n';
 import { practiceRecord, recordRun, settleRun, type PracticeRun } from '../store/practice';
 import type { Onward } from './ExercisePage';
-import { useInSession } from './in-session';
+import { useInSession, useWithin } from './in-session';
 import type { Exercise, Part } from './library';
 import { usePlayer } from './usePlayer';
 
@@ -41,6 +41,7 @@ export function CountedMinute({ exercise, part, onward }: { exercise: Exercise; 
     asked.current = !!ended;
   }, [ended]);
   useInSession(!!playing || !!ended, player.stop);
+  const within = useWithin();
 
   const begin = () => {
     setTold(null);
@@ -51,7 +52,7 @@ export function CountedMinute({ exercise, part, onward }: { exercise: Exercise; 
       tempo: 60, laps: 1,
       onEnd: ({ finished }) => {
         if (!finished) return;
-        const run = { at: new Date().toISOString(), part: part.id, tempo: 0, clean: null, seconds };
+        const run = { at: new Date().toISOString(), part: part.id, tempo: 0, clean: null, seconds, ...within() };
         setUnsaved(!recordRun(id, run));
         setEnded(run);
       },

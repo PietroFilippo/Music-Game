@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { COURSE_MODULES } from '../curriculum';
+import { currentDeal, newDeal } from '../games/fretboard/deck';
 import { MODULE_FIVE_IDS } from '../games/module-five/questions';
 import { createQuestionPool } from '../games/module-two/questions';
-import type { Language, Notation } from '../types';
-import { questionLookup, relocalize, REVIEW_TOPICS, type QuizItem } from './registry';
+import type { GameId, Language, Notation } from '../types';
+import { questionLookup, relocalize, REVIEW_TOPICS, type Pool, type QuizItem } from './registry';
 
 describe('review registry', () => {
   it('registers every playable topic, so its questions can be reviewed', () => {
@@ -56,20 +57,24 @@ describe('review registry', () => {
     expect(rebuilt[1]).toBe(stale);
   });
 
-  it('keeps a running round’s choices where they were when the language changes', () => {
-    const choicesOf = (item: QuizItem) => {
-      if (item.question.answer.kind !== 'choice') throw new Error('expected a choice question');
-      return item.question.answer.choices;
+  it('keeps a running round’s picture and choices, in their places, when the language changes', () => {
+    // What a question shows and offers, without its words.
+    const shown = ({ question: { answer } }: QuizItem) => {
+      const visual = answer.visual;
+      const drawn = !visual ? null : visual.kind === 'notes' ? visual.notes.map(n => n.vexKey) : visual.kind === 'board' ? visual.board.markers?.map(m => [m.string, m.fret])
+        : visual.kind === 'staff' ? visual.vexKey : visual.kind === 'rhythm' ? visual.line : visual.kind === 'figure' ? visual.value : null;
+      return { drawn, choices: answer.kind === 'choice' ? answer.choices.map(c => c.value) : answer.accepts };
     };
-    for (const [gameId, prefix] of [['colcheias', 'hear-'], ['pausas', 'count-'], ['ponto-ligadura', 'count-']] as const) {
-      const english = REVIEW_TOPICS[gameId]!('en', 'letter')
-        .filter(q => q.id.startsWith(prefix))
-        .map((question): QuizItem => ({ gameId, question }));
-      for (const item of english) {
-        const shown = choicesOf(item).map(c => c.value);
-        // Banks shuffle their choices each time they are built; the rebuilt round keeps the order shown.
-        for (let i = 0; i < 3; i++) expect(choicesOf(relocalize([item], 'pt', 'solfege')[0]).map(c => c.value), item.question.id).toEqual(shown);
-      }
+    for (const [gameId, pool] of Object.entries(REVIEW_TOPICS) as [GameId, Pool][]) {
+      newDeal();
+      const deal = currentDeal();
+      const find = questionLookup(gameId, 'en', 'letter');
+      const english = pool('en', 'letter').map(q => find(q.id)!);
+      // Another deck may have been dealt since.
+      newDeal();
+      relocalize(english, 'pt', 'solfege', REVIEW_TOPICS, deal).forEach((item, i) => {
+        expect(shown(item), `${gameId} ${item.question.id}`).toEqual(shown(english[i]));
+      });
     }
   });
 });

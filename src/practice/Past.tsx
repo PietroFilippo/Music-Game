@@ -16,10 +16,12 @@ export interface PastEntry {
 export const Past = memo(function Past({ entries, onRemove }: { entries: readonly PastEntry[]; onRemove: (at: string) => boolean }) {
   const { t, lang } = useI18n();
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const dates = new Intl.DateTimeFormat(lang === 'pt' ? 'pt-BR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   return (
     <section className="card practice-past" aria-labelledby="practice-past">
       <h2 id="practice-past">{t('practice.free.past')}</h2>
+      <p role="status">{failed && t('practice.saveFailed')}</p>
       {entries.length === 0 ? <p className="muted">{t('practice.free.none')}</p> : (
         <ul>
           {[...entries].reverse().map(entry => {
@@ -41,7 +43,7 @@ export const Past = memo(function Past({ entries, onRemove }: { entries: readonl
       )}
       {deleting && (
         <ConfirmDialog title={t('practice.free.deleteTitle')} note={t('practice.free.deleteNote')} cancelLabel={t('practice.cancel')} confirmLabel={t('practice.delete')}
-          onCancel={() => setDeleting(null)} onConfirm={() => { onRemove(deleting); setDeleting(null); }} />
+          onCancel={() => setDeleting(null)} onConfirm={() => { setFailed(!onRemove(deleting)); setDeleting(null); }} />
       )}
     </section>
   );

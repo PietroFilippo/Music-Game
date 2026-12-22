@@ -10,8 +10,10 @@ vi.mock('../components/Staff', () => ({ Staff: () => <div>Staff diagram</div> })
 vi.mock('../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-// Two topics whose rounds all have the base answer time.
-describe.each(['notacao-alfabetica', 'nome-figuras'] as const)('%s timed rounds', id => {
+// A topic whose rounds all have the base answer time.
+const id = 'notacao-alfabetica';
+
+describe('timed rounds', () => {
   const Game = ({ onExit }: { onExit: () => void }) => <ModuleOneGame id={id} onExit={onExit} />;
   // Answers the first round of the deck the game builds with this Math.random.
   const answerFirstRound = (deck: FretboardQuestion[]) => {

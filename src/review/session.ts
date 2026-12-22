@@ -1,3 +1,4 @@
+import { newDeal } from '../games/fretboard/deck';
 import { shuffle } from '../music/theory';
 import { dueItems } from '../store/attempts';
 import type { GameId, Language, Notation } from '../types';
@@ -15,6 +16,7 @@ export function buildReviewDeck(
   gameIds: readonly GameId[], language: Language, notation: Notation,
   now = Date.now(), limit = REVIEW_ROUNDS, topics = REVIEW_TOPICS,
 ): QuizItem[] {
+  newDeal();
   const lookups = new Map<GameId, (id: string) => QuizItem | undefined>();
   const deck: QuizItem[] = [];
   for (const candidate of dueItems(gameIds, now)) {

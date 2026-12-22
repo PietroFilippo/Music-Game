@@ -7,7 +7,7 @@ import { useI18n } from './hooks/useI18n';
 import { dueItems, hasAnyHistory, hasAttempts, historyChecked, resetAttempts } from './store/attempts';
 import type { PracticeId } from './practice/ids';
 import { allPractice, resetExercises } from './store/practice';
-import { getScore, resetAllScores, resetScore } from './store/scores';
+import { allScores, getScore, resetAllScores, resetScore } from './store/scores';
 import { GAME_IDS, type GameId, type PlayRecord } from './types';
 
 // It brings the exercises with it, so it loads only for who has practiced some.
@@ -36,8 +36,8 @@ export function Stats({ onBack, onStart, onOpenExercise = () => {} }: Props) {
   const played = scores.filter(s => s.rec);
   const totalPlays = played.reduce((sum, s) => sum + (s.rec?.plays ?? 0), 0);
   const overall = average(played.flatMap(s => s.rec?.history ?? []));
-  // Answers are recorded before a quiz ends, so history can exist without a score; resets must reach it.
-  const anyHistory = played.length > 0 || hasAnyHistory();
+  // Answers are recorded before a quiz ends, and topics can be gone from the course: resets must reach both.
+  const anyHistory = Object.keys(allScores()).length > 0 || hasAnyHistory();
   // Due counts wait, as on Home, until the answers to dropped questions are known.
   const checked = historyChecked();
   const due = Object.fromEntries(COURSE_MODULES.map(m => [m.id, checked ? dueItems(m.games).length : 0]));

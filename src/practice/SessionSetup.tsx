@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { useI18n } from '../hooks/useI18n';
 import { allPractice, lastPracticed, removeSession } from '../store/practice';
@@ -9,7 +9,8 @@ import { Past } from './Past';
 import { PLAYED_WITH } from './pick';
 import { canSwap, LENGTHS, planSession, swapBlock, type Block } from './plan';
 import { loadPrefs, savePrefs, type SessionPrefs } from './prefs';
-import { closeTimed, loadTimed, minutesLeft, saveTimed, startTimed } from './timed';
+import { pauseFreePlay } from './session';
+import { closeTimed, loadTimed, minutesLeft, saveTimed, startTimed, TIMED_KEY } from './timed';
 
 const plan = (choices: SessionPrefs) => planSession(choices.length, choices, { last: lastPracticed });
 
@@ -37,14 +38,27 @@ export function SessionSetup({ onStart }: { onStart: () => void }) {
   const swap = (index: number) => {
     const before = [...(skipped[index] ?? []), blocks[index].id!];
     setSkipped({ ...skipped, [index]: before });
-    setBlocks(swapBlock(blocks, index, choices, before, { last: lastPracticed }));
+    setBlocks(swapBlock(blocks, index, choices.length, choices, before, { last: lastPracticed }));
+  };
+  // Begun, left or ended in another tab.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => { if (event.key === null || event.key === TIMED_KEY) setPaused(loadTimed()); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+  const go = () => {
+    pauseFreePlay();
+    onStart();
   };
   const start = () => {
     saveTimed(startTimed(choices.length, blocks));
-    onStart();
+    go();
   };
   const end = () => {
-    setFailed(!closeTimed(paused!));
+    const timed = loadTimed();
+    const kept = !timed || closeTimed(timed);
+    setFailed(!kept);
+    if (!kept) return;
     setPaused(null);
     // The exercises just practiced give way to others.
     setBlocks(plan(choices));
@@ -59,7 +73,7 @@ export function SessionSetup({ onStart }: { onStart: () => void }) {
             <p>{t('practice.session.pausedLeft', { block: t(`practice.block.${paused.blocks[paused.index].kind}`), n: minutesLeft(paused) })}</p>
           </div>
           <div className="practice-buttons">
-            <button type="button" className="btn btn-primary" onClick={onStart}><Icon name="play" size={18} /> {t('practice.free.resume')}</button>
+            <button type="button" className="btn btn-primary" onClick={go}><Icon name="play" size={18} /> {t('practice.free.resume')}</button>
             <button type="button" className="btn btn-secondary" onClick={end}>{t('practice.session.end')}</button>
           </div>
         </section>
@@ -93,7 +107,7 @@ export function SessionSetup({ onStart }: { onStart: () => void }) {
           <ol className="practice-plan" aria-label={t('practice.session.plan')}>
             {blocks.map((block, i) => (
               <PlanRow key={i} block={block} title={block.id ? titleOf(block.id) : t('practice.block.music')}
-                about={block.id ? say(exerciseOf(block.id).purpose) : t('practice.music.about')} onSwap={canSwap(blocks, i, choices) ? () => swap(i) : undefined} />
+                about={block.id ? say(exerciseOf(block.id).purpose) : t('practice.music.about')} onSwap={canSwap(blocks, i, choices.length, choices) ? () => swap(i) : undefined} />
             ))}
           </ol>
           <button type="button" className="btn btn-primary btn-block" onClick={start}><Icon name="play" size={18} /> {t('practice.session.start')}</button>

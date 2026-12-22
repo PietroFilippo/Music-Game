@@ -1,5 +1,5 @@
 import type { Language, Notation } from '../../types';
-import { balancedDeck } from '../fretboard/deck';
+import { dealDeck } from '../fretboard/deck';
 import { createCopy } from '../fretboard/model';
 import { arpeggioQuestions } from './arpeggios';
 import type { TriadQuestion } from './common';
@@ -27,5 +27,5 @@ export function createQuestionPool(id: ModuleThreeId, language: Language, notati
 }
 
 export function createQuestionDeck(id: ModuleThreeId, language: Language, notation: Notation): TriadQuestion[] {
-  return balancedDeck(createQuestionGroups(id, language, notation));
+  return dealDeck(() => createQuestionGroups(id, language, notation));
 }

@@ -1,5 +1,5 @@
 import type { Language, Notation } from '../../types';
-import { balancedDeck, ROUNDS } from '../fretboard/deck';
+import { dealDeck, ROUNDS } from '../fretboard/deck';
 import { createCopy, type FretboardQuestion } from '../fretboard/model';
 import { octaveShift } from './common';
 import { fifthPositionQuestions, fifthSubject } from './fifth-position';
@@ -73,5 +73,5 @@ const SUBJECTS: Partial<Record<ModuleFiveId, (questionId: string) => string>> = 
 
 export function createQuestionDeck(id: ModuleFiveId, language: Language, notation: Notation): FretboardQuestion[] {
   const subject = SUBJECTS[id];
-  return balancedDeck(createQuestionGroups(id, language, notation), ROUNDS, subject && (q => subject(q.id)));
+  return dealDeck(() => createQuestionGroups(id, language, notation), ROUNDS, subject && (q => subject(q.id)));
 }

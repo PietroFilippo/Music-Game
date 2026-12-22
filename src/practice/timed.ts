@@ -13,17 +13,20 @@ export interface Timed {
   index: number;
   /** Milliseconds practiced in each block. */
   spent: number[];
-  /** When it began, as an ISO date. */
+  /** When it began, as an ISO date, by which it is known; and when it was last practiced. */
   from: string;
+  last: string;
 }
 
-const KEY = 'musicgame.practiceTimed';
+/** The storage key, so another tab's changes can be noticed. */
+export const TIMED_KEY = 'musicgame.practiceTimed';
 /** A block, or a session, shorter than this was only passed through: it leaves nothing behind. */
 export const SHORTEST = 30_000;
 
 export const startTimed = (length: SessionLength, blocks: Block[], now = new Date()): Timed =>
-  ({ length, blocks, index: 0, spent: blocks.map(() => 0), from: now.toISOString() });
+  ({ length, blocks, index: 0, spent: blocks.map(() => 0), from: now.toISOString(), last: now.toISOString() });
 
+const isDate = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value));
 const isTime = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 function parseBlock(value: unknown): Block[] {
   const { kind, minutes, id } = (value && typeof value === 'object' ? value : {}) as Partial<Record<keyof Block, unknown>>;
@@ -38,48 +41,49 @@ let unsaved: Timed | null = null;
 
 export function loadTimed(): Timed | null {
   if (unsaved) return unsaved;
-  const saved = readStored(KEY) as Partial<Record<keyof Timed, unknown>> | null | undefined;
+  const saved = readStored(TIMED_KEY) as Partial<Record<keyof Timed, unknown>> | null | undefined;
   if (!saved || typeof saved !== 'object' || !Array.isArray(saved.blocks)) return null;
   const blocks = saved.blocks.flatMap(parseBlock);
-  const { index, spent, from } = saved;
+  const { index, spent, from, last } = saved;
   const length = LENGTHS.find(n => n === saved.length);
   // A block this version does not know would shift the ones after it.
   if (!length || blocks.length !== saved.blocks.length || !blocks.length) return null;
   if (!isTime(index) || !Number.isInteger(index) || index >= blocks.length ) return null;
   if (!Array.isArray(spent) || spent.length !== blocks.length || !spent.every(isTime)) return null;
-  if (typeof from !== 'string' || Number.isNaN(Date.parse(from))) return null;
-  return { length, blocks, index, spent, from: new Date(from).toISOString() };
+  if (!isDate(from) || !isDate(last)) return null;
+  return { length, blocks, index, spent, from: new Date(from).toISOString(), last: new Date(last).toISOString() };
 }
 
 /** False when it could not be saved. */
 export function saveTimed(timed: Timed): boolean {
-  const saved = writeStored(KEY, timed);
+  const saved = writeStored(TIMED_KEY, timed);
   unsaved = saved ? null : timed;
   return saved;
 }
 
 export function clearTimed(): void {
   unsaved = null;
-  removeStored(KEY);
+  removeStored(TIMED_KEY);
 }
 
 export const total = ({ spent }: Timed): number => spent.reduce((sum, ms) => sum + ms, 0);
 /** Milliseconds left in the block under way. */
 export const leftInBlock = ({ blocks, index, spent }: Timed): number => Math.max(0, blocks[index].minutes * 60_000 - spent[index]);
 export const minutesLeft = (timed: Timed): number =>
-  Math.ceil((leftInBlock(timed) + timed.blocks.slice(timed.index + 1).reduce((sum, b) => sum + b.minutes * 60_000, 0)) / 60_000);
+  Math.max(1, Math.ceil((leftInBlock(timed) + timed.blocks.slice(timed.index + 1).reduce((sum, b) => sum + b.minutes * 60_000, 0)) / 60_000));
 
-/** Ends a session: what to keep of it, or null when it was too short. */
-export function endTimed(timed: Timed, now = new Date()): PracticeSession | null {
-  clearTimed();
+/** What to keep of a session, or null when it was too short. It is dated when it was last practiced, however late it is ended. */
+export function entryOf(timed: Timed): PracticeSession | null {
   if (total(timed) < SHORTEST) return null;
   return {
-    at: now.toISOString(), from: timed.from, seconds: Math.round(total(timed) / 1000), minutes: timed.length,
+    at: timed.last, from: timed.from, seconds: Math.round(total(timed) / 1000), minutes: timed.length,
     exercises: timed.blocks.flatMap(({ id }, i) => (id && timed.spent[i] >= SHORTEST ? [id] : [])), note: '',
   };
 }
-/** Ends a session without its closing screen. False when it could not be saved. */
+/** Ends a session. It stays under way when it could not be kept: false then, to try again. */
 export function closeTimed(timed: Timed): boolean {
-  const entry = endTimed(timed);
-  return !entry || keepSession(entry);
+  const entry = entryOf(timed);
+  const kept = !entry || keepSession(entry);
+  if (kept) clearTimed();
+  return kept;
 }

@@ -9,8 +9,11 @@ import { PROGRESS_CHANGED, readStored, writeStored } from './storage';
 const KEY = 'musicgame.practice';
 /** The storage key, so other tabs' changes can be noticed. */
 export const PRACTICE_KEY = KEY;
-/** Tries kept for each exercise, the newest ones. */
+/** Tries kept for each exercise, the newest ones… */
 const MAX_RUNS = 200;
+/** …and, for the time practiced lately, those of this many days, up to a limit. */
+const LATELY = 31 * 24 * 60 * 60 * 1000;
+const MAX_LATELY = 1000;
 export const MAX_NOTE = 2000;
 
 export interface PracticeRun {
@@ -25,6 +28,8 @@ export interface PracticeRun {
   count?: number;
   /** The measure it stayed on, from 1, when it was not the whole part. */
   measure?: number;
+  /** The clock it was played under, which counts its time: when its session began, or free play. */
+  within?: string;
 }
 export interface PartRecord {
   /** Where to go on from. */
@@ -34,10 +39,12 @@ export interface PartRecord {
 }
 export interface ExerciseRecord { parts: Record<string, PartRecord>; runs: PracticeRun[] }
 export interface FreePlay { at: string; seconds: number; note: string }
-/** A timed session, known by when it ended. */
+/** What a try is `within` while the free-play clock runs. */
+export const FREE_PLAY = 'free';
+/** A timed session, known by when it began. */
 export interface PracticeSession {
+  /** When it was last practiced, which can be days after it began. */
   at: string;
-  /** When it began: a try between the two belongs to it. */
   from: string;
   /** Time practiced, without the pauses. */
   seconds: number;
@@ -53,21 +60,29 @@ export interface PracticeLog { exercises: Partial<Record<PracticeId, ExerciseRec
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const isAmount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const isDate = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value));
-/** Entries in the order of their dates, one for each: they are known by their date. */
-function inOrder<T extends { at: string }>(entries: T[]): T[] {
-  const byDate = new Map(entries.map(entry => [entry.at, entry]));
-  return [...byDate.values()].sort((a, b) => a.at.localeCompare(b.at));
+/** Entries in the order of their dates, one for each: most are known by their date. */
+function inOrder<T extends { at: string }>(entries: T[], key: (entry: T) => string = entry => entry.at): T[] {
+  const known = new Map(entries.map(entry => [key(entry), entry]));
+  return [...known.values()].sort((a, b) => a.at.localeCompare(b.at));
 }
+const byStart = (session: PracticeSession) => session.from;
+/** Without the tries that there is no need to keep. */
+const trim = (runs: PracticeRun[], now = Date.now()): PracticeRun[] => {
+  if (runs.length <= MAX_RUNS) return runs;
+  const since = new Date(now - LATELY).toISOString();
+  return runs.slice(-MAX_LATELY).filter((run, i, all) => i >= all.length - MAX_RUNS || run.at >= since);
+};
 /** Dates written in one way, so they compare as text. */
 const dateOf = (at: string) => new Date(at).toISOString();
 
 function parseRun(value: unknown): PracticeRun[] {
   if (!isObject(value) || !isDate(value.at) || typeof value.part !== 'string' || !isAmount(value.tempo) || !isAmount(value.seconds)) return [];
   return [{
-    at: dateOf(value.at), part: value.part, tempo: value.tempo, seconds: value.seconds,
+    at: dateOf(value.at), part: value.part, tempo: Math.min(value.tempo, clampTempo(value.tempo)), seconds: value.seconds,
     clean: typeof value.clean === 'boolean' ? value.clean : null,
     ...(isAmount(value.count) && { count: value.count }),
-    ...(isAmount(value.measure) && { measure: value.measure }),
+    ...(Number.isInteger(value.measure) && value.measure as number > 0 && { measure: value.measure as number }),
+    ...(value.within === FREE_PLAY ? { within: FREE_PLAY } : isDate(value.within) && { within: dateOf(value.within) }),
   }];
 }
 
@@ -97,12 +112,13 @@ export function parsePractice(saved: unknown): PracticeLog {
   }
   if (Array.isArray(saved.sessions)) {
     log.sessions = inOrder(saved.sessions.flatMap((entry): PracticeSession[] => (
-      isObject(entry) && isDate(entry.at) && isDate(entry.from) && isAmount(entry.seconds) && isAmount(entry.minutes) && Array.isArray(entry.exercises)
+      isObject(entry) && isDate(entry.at) && isDate(entry.from) && dateOf(entry.from) <= dateOf(entry.at)
+      && isAmount(entry.seconds) && isAmount(entry.minutes) && Array.isArray(entry.exercises)
         ? [{
           at: dateOf(entry.at), from: dateOf(entry.from), seconds: entry.seconds, minutes: entry.minutes,
           exercises: entry.exercises.filter((id): id is PracticeId => typeof id === 'string' && isPracticeId(id)),
           note: typeof entry.note === 'string' ? entry.note.slice(0, MAX_NOTE) : '',
-        }] : [])));
+        }] : [])), byStart);
   }
   return log;
 }
@@ -141,7 +157,7 @@ function update(id: PracticeId, change: (record: ExerciseRecord) => ExerciseReco
 export const saveTempo = (id: PracticeId, part: string, tempo: number): boolean =>
   update(id, record => ({ ...record, parts: { ...record.parts, [part]: { ...record.parts[part], tempo } } }));
 
-const add = (runs: PracticeRun[], run: PracticeRun) => [...runs, run].slice(-MAX_RUNS);
+const add = (runs: PracticeRun[], run: PracticeRun) => trim([...runs, run]);
 /** Adds a try as it ends, before the player says how it went. */
 export const recordRun = (id: PracticeId, run: PracticeRun): boolean =>
   update(id, record => ({ ...record, runs: add(record.runs, run) }));
@@ -175,22 +191,21 @@ export function removeFreePlay(at: string): boolean {
   const log = allPractice();
   return save({ ...log, freePlay: log.freePlay.filter(entry => entry.at !== at) });
 }
-/** Adds a session, or replaces it when its note changes. */
+/** Adds a session, or replaces it: when its note changes, or when it was ended twice, in two tabs. */
 export function keepSession(entry: PracticeSession): boolean {
   const log = allPractice();
-  return save({ ...log, sessions: inOrder([...log.sessions, { ...entry, note: entry.note.slice(0, MAX_NOTE) }]) });
+  return save({ ...log, sessions: inOrder([...log.sessions, { ...entry, note: entry.note.slice(0, MAX_NOTE) }], byStart) });
 }
 export function removeSession(at: string): boolean {
   const log = allPractice();
   return save({ ...log, sessions: log.sessions.filter(entry => entry.at !== at) });
 }
 
-/** Seconds practiced since a moment: the sessions, the free play, and the tries outside a session. */
+/** Seconds practiced since a moment: the sessions, the free play, and the tries that neither of their clocks counted. */
 export function practicedSince(since: Date, log = allPractice()): number {
   const from = since.toISOString();
   const sum = (entries: readonly { at: string; seconds: number }[]) => entries.reduce((total, { at, seconds }) => total + (at >= from ? seconds : 0), 0);
-  const alone = Object.values(log.exercises).flatMap(record => record.runs)
-    .filter(run => !log.sessions.some(session => run.at >= session.from && run.at <= session.at));
+  const alone = Object.values(log.exercises).flatMap(record => record.runs).filter(run => run.within === undefined);
   return sum(log.sessions) + sum(log.freePlay) + sum(alone);
 }
 
@@ -220,7 +235,7 @@ export function mergePractice(current: PracticeLog, incoming: PracticeLog): { me
     const known = new Map(mine.runs.map(run => [run.at, run]));
     // The same try on both sides keeps the answer that one of them has.
     const news = theirs.runs.filter(run => { const own = known.get(run.at); return !own || (!settled(own) && settled(run)); });
-    const runs = inOrder([...mine.runs, ...news]).slice(-MAX_RUNS);
+    const runs = trim(inOrder([...mine.runs, ...news]));
     changes += news.filter(run => runs.includes(run)).length;
     const parts = { ...mine.parts };
     for (const [part, record] of Object.entries(theirs.parts)) {
@@ -232,8 +247,14 @@ export function mergePractice(current: PracticeLog, incoming: PracticeLog): { me
     }
     exercises[id] = { parts, runs };
   }
-  const freePlay = inOrder([...incoming.freePlay, ...current.freePlay]);
-  const sessions = inOrder([...incoming.sessions, ...current.sessions]);
-  changes += freePlay.length - current.freePlay.length + sessions.length - current.sessions.length;
+  // Entries on both sides are the same ones; a note that only one side has is kept.
+  const join = <T extends { at: string; note: string }>(own: T[], theirs: T[], key: (entry: T) => string): T[] => {
+    const mine = new Map(own.map(entry => [key(entry), entry]));
+    const added = theirs.filter(entry => { const same = mine.get(key(entry)); return !same || (!same.note && !!entry.note); });
+    changes += added.length;
+    return inOrder([...own, ...added], key);
+  };
+  const freePlay = join(current.freePlay, incoming.freePlay, entry => entry.at);
+  const sessions = join(current.sessions, incoming.sessions, byStart);
   return { merged: { exercises, freePlay, sessions }, changes };
 }

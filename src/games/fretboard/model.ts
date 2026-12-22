@@ -12,7 +12,7 @@ import type { MeasureNote } from '../../music/measure';
 import type { RhythmId } from '../../music/rhythm';
 import type { RhythmLine, RhythmTiming } from '../../music/timing';
 
-// Fretboard quizzes (modules 2–4) stay between the open strings and the octave at fret 12.
+// Fretboard quizzes stay between the open strings and the octave at fret 12.
 export const NECK_FRETS = 12;
 export const STRINGS = Array.from({ length: STRING_COUNT }, (_, s) => s);
 

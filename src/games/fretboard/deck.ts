@@ -1,6 +1,16 @@
-import { shuffle } from '../../music/theory';
+import { seeded, shuffle } from '../../music/theory';
 
 export const ROUNDS = 10;
+
+// Banks pick some wrong choices at random each time they are built. The deal is the seed they are built from: a round
+// redrawn in another language is built from the deal of its deck, so its choices stay the ones on the screen.
+let deal = 1;
+export const currentDeal = (): number => deal;
+export const newDeal = (): number => (deal = Math.floor(Math.random() * 2 ** 31));
+
+/** A deck from a topic's question groups, with a deal of its own. */
+export const dealDeck = <T>(groups: () => T[][], rounds = ROUNDS, subject?: (question: T) => string): T[] =>
+  balancedDeck(seeded(newDeal(), groups), rounds, subject);
 
 /**
  * Take questions from each type in turn so a large group cannot crowd out the others.

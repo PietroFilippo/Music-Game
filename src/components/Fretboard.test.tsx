@@ -58,6 +58,19 @@ describe('fretboard', () => {
     vi.unstubAllGlobals();
   });
 
+  it('draws a short neck to tap at the size of a finger on narrow screens', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width: 480px'), addEventListener: () => {}, removeEventListener: () => {},
+    }));
+    renderBoard({ onSelect: () => {}, frets: 5 });
+    const board = screen.getByRole('group', { name: 'Guitar fretboard' });
+    expect(board.style.maxWidth).toBe('360px');
+    const cell = screen.getByRole('button', { name: 'String 4, fret 3' });
+    expect(Number(cell.getAttribute('height'))).toBeGreaterThanOrEqual(38);
+    expect(Number(cell.getAttribute('width'))).toBeGreaterThanOrEqual(38);
+    vi.unstubAllGlobals();
+  });
+
   it('ignores selection while disabled', () => {
     const onSelect = vi.fn();
     renderBoard({ onSelect, disabled: true });

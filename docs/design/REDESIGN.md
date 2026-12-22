@@ -408,7 +408,6 @@ Every colour in the stylesheets and components is one of these custom properties
 | `--danger`, `--danger-soft`, `--danger-line` | wrong; its tint; the outline of destructive buttons |
 | `--root` (was `--amber`) | the root marker on the neck and in chord diagrams |
 | `--warn` | due for review, low scores, off pitch (text, so it can be darker than `--root` in light themes) |
-| `--key-white`, `--key-black`, `--key-ink`, `--key-edge` | the keyboard picture: white keys stay light in every theme, with an outline |
 | `--scrim`, `--shadow` | behind dialogs; drop shadows |
 
 `--amber` stays defined as `var(--root)` for code written before the rename.
@@ -449,7 +448,6 @@ A custom canvas serves the appearance its own lightness belongs to (L ≥ 0.5 is
 | `--fret` on `--bg`, `--surface`, `--surface-hover` (a hovered chord card) and across a lit string's lane (accent at 6 %); under a hovered position, whose 8 % accent tint covers fret and background alike, on the page, a panel and a lane | 3 |
 | The tuner: the needle (`--accent`) on `--zone`; the needle and the zone's edge (`--accent`) on the track (`--line-strong`); the off-pitch needle (`--warn`) on the track | 3 |
 | Progress fills (`--accent`) on `--line`; the switch knob (`--fg`) on `--outline`; switches and slider thumbs (`--accent-strong`) on `--surface` | 3 |
-| `--key-ink` / `--key-edge` on `--key-white` | 7 / 3 |
 
 **Distinct** pairs (`DISTINCT_PAIRS`): accent and wrong, accent and root, root and wrong, accent-strong and wrong (the answer buttons), and accent and warn (the tuner needle) are at least 30° apart in OKLCH hue (when both have chroma ≥ 0.05) and at least 0.10 apart in OKLab (ΔE_OK), measured on the final colours. When no wrong colour keeps that margin from the correct-answer button, the derivation moves `--accent-strong` in lightness (within its own contrast limits, the key hint included) and tries again. Mint dark sits at 52° and 0.14 for root against wrong, its closest pair.
 

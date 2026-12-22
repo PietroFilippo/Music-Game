@@ -89,7 +89,7 @@ describe('Review weak spots', () => {
     expect(screen.getByRole('timer').getAttribute('aria-label')).toBe('30 seconds left');
   });
 
-  it('reviews fretboard topics with their own renderer', () => {
+  it('offers no other review once nothing is due', () => {
     const pool = createQuestionPool('notas-braco', 'en', 'letter');
     const board = pool.find(q => q.answer.kind === 'board')!;
     const choice = pool.find(q => q.answer.kind === 'choice')!;
