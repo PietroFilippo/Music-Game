@@ -1,6 +1,6 @@
 # Guitar curriculum roadmap
 
-Updated 2026-12-21. Guitar and electric guitar are the primary instruments for this project.
+Updated 2026-12-22. Guitar and electric guitar are the primary instruments for this project.
 
 ## Original plan and present scope
 
@@ -12,10 +12,10 @@ The README at commit `09d4ca7` planned **four modules**: complete the remaining 
 | 2 | Guitar fretboard, intervals and scale foundations | Interactive fretboard and seven bilingual lesson/quiz pairs available |
 | 3 | Triads, chord shapes and triad arpeggios | Four bilingual lesson/quiz pairs available |
 | 4 | Tetrads/seventh chords, four-note arpeggios and harmonic application | Four bilingual lesson/quiz pairs available |
-| 5 | Reading on the guitar: notes above and below the staff, positions, rests, counting, meters and key signatures | Planned 2026-12-08: ten topics in three phases. Phases 1 (topics 1, 2 and 9) and 2 (its shared rhythm groundwork and topics 3–6: Rests, Counting Eighths, Dots and Ties, Time Signatures) built: seven bilingual lesson/quiz pairs; see [Module 5](#module-5-reading-on-the-guitar) |
+| 5 | Reading on the guitar: notes above and below the staff, positions, rests, counting, meters and key signatures | Ten bilingual lesson/quiz pairs available, built in three phases; see [Module 5](#module-5-reading-on-the-guitar) |
 | 6 | Reading real charts: sixteenths, triplets, technique marks, chord symbols and road maps | Proposed; see [Module 6](#module-6-reading-real-charts-proposed) |
 
-All five sections can be expanded or collapsed independently, and the browser remembers the selection. A module opens by default while it has topics not yet played. Learner and real-instrument testing is pending for every module.
+All five sections can be expanded or collapsed independently, and the browser remembers the selection. In one column, only the module of the suggested topic starts open. Learner and real-instrument testing is pending for every module.
 
 ## Milestones
 
@@ -153,7 +153,7 @@ Planned 2026-12-08. Module 1 reads natural notes inside the staff (E4–F5), and
 | 9 | High notes, 8va and the treble clef with an 8 | G5–E6; 8va lasts until "loco" or the end of its line; the 8 under the clef is the guitar's octave transposition, not an instruction | Name and tap the note; 8va or clef 8: where you play it |
 | 10 | Fifth position, one phrase in two positions | Frets 5–8, with stretches to frets 4 and 9 (B4 needs one) | Which position holds the phrase; which finger, stretches included |
 
-**Phases.** Unbuilt topics are listed on the module card as upcoming topics, so Module 5 appears before all of them exist.
+**Phases.** Unbuilt topics were listed on the module card as upcoming topics, so Module 5 appeared before all of them existed.
 
 1. **Topics 1, 2 and 9.** They use the existing staff and neck questions, plus a staff without tab (a tab would give the answer away), an 8va bracket and the treble clef with an 8. Module 2's reading topic already asks for E3, A3 and C4; its questions stay as they are, so their IDs and answer history do not change.
 2. **Topics 3–6.** These need shared groundwork first:
@@ -181,7 +181,17 @@ Planned 2026-12-08. Module 1 reads natural notes inside the staff (E4–F5), and
 - **Topic 5, Dots and Ties.** A six-step lesson (the dot, dotted quarter and eighth counted "1 2 e", the tie inside the measure and over the barline with its tab, syncopation written with a tie, tie or slur, a real-guitar exercise) and four question types: how many times you pick (19 lines, 0 to 3 ties), on which count a ringed note starts after dots and ties (19 lines, two or three on each count from "1 e" to "4 e"), choose the count (15 lines) and listen and pick a dotted, tied or plain writing (13 rhythms). Every tie lands on a beat, so a held "e" never has to be written, and only ties a chart would write appear: over the barline, across the middle of the measure, from an offbeat into the beat, for 2½ or 3½ beats, or a quarter tied to an eighth (the dotted quarter's long form). Most pick lines repeat a note without a tie, so only the curve tells one pick from two; where a tie crosses the barline the explanation says it counts once even when a phone breaks the line there. Each ringed note has a dot or tie before it in its measure and, in most lines, after it. The lesson also says that many method books put a held count in parentheses, where here they mean silence; that a dotted quarter on 2 still counts the 3; that a quarter tied to an eighth equals a dotted quarter; and that on a tied-over beat the picking hand still comes down without touching the string.
 - **Stage B review.** Two reviewers (music and teaching, code) recomputed all 111 questions of the first build and found no wrong answers; their points are fixed, and the lines rewritten since are checked by tests that recompute every answer from the rhythm text.
 - **Topic 6, Time Signatures (Stage C).** A six-step lesson (the two numbers, C and ¢, 6/8 in two beats of three, 3/4 or 6/8, pickups, the same six eighths accented in 3/4 and in 6/8 on the guitar) and three question types: where the bar lines go (16 lines in 2/4, 3/4, 4/4, C and ¢, nine with a pickup, drawn on one staff without bar lines against four drawn barrings), which time signature goes in the box (21 lines, seven 6/8 and eight 3/4; dotted quarters and lone eighths appear in both, so neither decides) and on which count of 6/8 a ringed note starts (15 lines, all six counts offered). Wrong barrings are one or two real misreadings, some counted back from the end, never cutting a beam, and a wrong pick is told what it misread; Listen plays each meter at its own tempo (60 dotted quarters in 6/8, 60 halves in ¢), and the lesson plays 3/4 beside 6/8 at one speed of eighths. A review by two reviewers (music and teaching, code) found no wrong answers; its points are fixed.
-- **Next:** phase 3, topics 7, 8 and 10.
+
+**Status, phase 3 (2026-12-22):** Phase 3 is complete, and with it Module 5.
+
+- **Groundwork.** A line may have a key (`src/music/keys.ts`: up to four sharps and two flats, major and relative minor). It gives each note's real pitch, and the drawing works out the signs from the rules: none where the signature or an earlier sign on the same line or space already gives the note, a natural to cancel one, nothing new on a note tied over the barline, and reminders in parentheses where a line asks for them. So the staff and the answer cannot disagree, and the names in explanations, on the neck and under the notes come from the key: in F, string 3 at fret 3 is B♭, not A♯. The notation also draws signatures at the start of every wrapped line, and note names under a line. Screen readers hear the number of sharps or flats, each note's line or space and the sign before it, never its name.
+- **Topic 7, Key Signatures.** A six-step lesson (one sign for the whole piece, every octave, the order of the sharps and of the flats, major or minor, a line to read on the guitar) and four question types: which note it is (30), tap it (31), which key has the signature (12) and how many notes of a line it changes (20). A note the signature leaves alone is offered beside one it changes, and the four keys always have four different signatures, so neither can be crossed out without reading.
+- **Topic 8, Accidentals in the Measure.** A six-step lesson (until the barline, its own line or space only, the natural sign, a tie over the barline, reminders, a line to read) and three question types: name the ringed note (28), tap it (18) and which sign it needs, if any (22). Forgetting earlier signs, or keeping every sign for good, finds the ringed note about six times in ten; choosing a sign by the signature alone is right half the time.
+- **Topic 10, Fifth Position.** A six-step lesson (the hand at fret 5, the map, the four stretches, one phrase in two positions, which position to choose, a scale and a line to read) and four question types: find a note (28), which finger, stretches included (32), which position holds a phrase (24, six for each answer) and tap a note of a phrase (68). Frets 5–8 come first; frets 4 and 9 count only for the four notes those do not have. Open strings are left out, and so is E3 in the phrases, since the open 6th string plays it from any position.
+- **Review.** Two reviewers (music and teaching, code) checked the phase; the first recomputed all 311 questions from the drawings and found no wrong answers, and the points of both are fixed.
+- **First visit.** Home now greets a learner with no finished quiz: what the app is, the first lesson as the main button and a note on the staff beside its place on the neck. The app starts in the browser's language when that is Portuguese or English. See [REDESIGN.md, 7.1](design/REDESIGN.md).
+
+**Next:** [practice sessions](#practice-sessions-warm-ups-and-exercises-proposed-2026-12-10) or [Module 6](#module-6-reading-real-charts-proposed); learner and real-instrument testing of all five modules.
 
 ## Module 6: reading real charts (proposed)
 

@@ -208,7 +208,7 @@ Top bar: 56 px, icons 44 × 44 at y = 8, title `--t1`; the desktop build keeps `
 - **Module grid**: `grid-template-columns: repeat(4, minmax(0, 1fr))` at XL, 2 at L, 1 below; gap `--s4`; `align-items: start`.
 - **Module card**: label "Module n"; h3 `--t1`; a 44 px ring (4 px stroke, `--line-strong` track, `--accent` fill) with "2/10" in the readout face; a 4 px bar under the header; then one of: Review weak spots · n (secondary `sm`, retry icon) when due > 0, "Nothing to review today" (`--muted`) when the module has history and nothing due, or the module description when it has no history yet.
 - **Topic row**: min-height 56 px, `border-top: 1px solid var(--line)`; name `--t0` 600, clamped to two lines (the 45-character Portuguese title wraps once at every width ≥ 390); score line `--t-1` muted ("Best 90%, last 80%" or "Not played yet"); Learn as a ghost `sm` button with the book icon and its text at L and XL, icon-only 44 × 44 with `aria-label` below L; Practice primary `sm` (44 px). The current `article[aria-label]` stays so the tests keep working.
-- **Collapsing**: at L and XL all modules are open (the grid absorbs the length). Below L the existing rule applies (modules with unplayed topics open, others collapsed) with "Show n topics" as the secondary `sm` button.
+- **Collapsing**: at L and XL all modules are open (the grid absorbs the length). Below L only the suggested topic's module starts open and Home remembers the modules the learner opens or closes, with "Show n topics" as the secondary `sm` button.
 - **Keyboard**: unchanged; the Learn/Practice tab order is row by row.
 
 ### 7.2 Lesson (`LessonShell.tsx`)
