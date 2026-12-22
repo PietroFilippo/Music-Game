@@ -27,6 +27,7 @@ The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000
   - Results compare the score with the previous best and last play, list each missed round with the right answer, and offer Play again, Lesson and Back to course. After misses, Review these N replays the missed questions once each, without changing scores. After a perfect score, the next recommended topic is offered.
 - **Lessons:** in two panes, the step list, explanation and Previous/Next are on the left and the diagram, fretboard and Listen buttons in a panel on the right; in one column, a step strip and a sticky Previous/Next bar. The ← and → keys change steps (inside the fretboard explorer they move its cursor).
 - **Notation** is drawn in the app's colors, without a white card: staff lines in a quiet grey, notes in the text color, a highlighted note in the theme's accent color with a ring and a bold label. Tabs draw their six lines like the fretboard's strings, named E B G D A E from string 1 at the top (or in solfège), with the played string lit. Staves grow with the room they have, about twice as large in the lesson panel.
+- **Back and reload:** the browser's Back button (the back gesture on phones) closes an open dialog, or returns to Home from any screen; reloading keeps the screen, starting its quiz or lesson again. If a screen fails, a message offers Home or a reload instead of a blank page, and saved progress is untouched.
 - **Stats** shows totals (plays, average, topics played, due for review) and one table per module; scores under 60% are marked "low".
 - **Phones:** a selectable fretboard splits into frets 0–6 and 7–12, so each fret is a large touch target.
 
@@ -63,7 +64,7 @@ All seven topics of the fretboard module are available in Portuguese and English
 | Octaves on the Neck | Tap the octave two strings over (two frets up, or three when crossing the 3rd and 2nd strings); tap the same pitch on the next string; classify two marked positions as one octave, two octaves, the same pitch or different notes |
 | Intervals | Name the interval between a root and a marked note; tap a requested interval on a given string; name the interval between two spelled notes, such as C → E♭ (minor 2nd to octave) |
 | Major and Minor Scales | Name a degree of a major or natural minor key, with its whole/half-step pattern as a hint; tap a degree above a marked root; identify a scale from its notes among its parallel and relative scales |
-| Staff, Tab and Rhythm | Tap every position that plays a written note; match a staff note to its tab fret; read how long a note lasts in a 4/4 measure shown as staff and rhythmic tab |
+| Staff, Tab and Rhythm | Tap every position that plays a written note; match a staff note to its tab fret, at any of the places it is played; read how long a note lasts in a 4/4 measure shown as staff and rhythmic tab |
 
 The fretboard is interactive. Positions can be selected with a pointer, or with the arrow keys, Home, End and Enter. Answers that need a position are given by tapping the board. After each answer, the feedback shows the position as tablature and as written notation. The Natural Notes lesson includes an explorer: select any position to see its name, tab and written note, show every natural note, or highlight one note everywhere it appears. The board accepts labeled markers in several highlight colors, which Modules 3 and 4 use for roots, degrees, chord shapes and arpeggios.
 
@@ -76,9 +77,9 @@ Four topics on triads are available in Portuguese and English, each with a six-s
 | Topic | Practice |
 | --- | --- |
 | Building Triads | Spell the 3rd or 5th of a chord; identify major, minor, diminished or augmented from the notes; choose the chord symbol; tap a missing 3rd or 5th above a root |
-| Inversions and String Sets | Tell root position from the 1st and 2nd inversions by the bass note; name the degree of a marked note; tap the root of a shape; name the chord on a string set |
+| Inversions and String Sets | Tell root position from the 1st and 2nd inversions by the bass note; name the degree of a marked note; tap the root of a shape; name the chord from its three notes, against the chords one gets by taking the 3rd or the 5th for the root |
 | Triad Arpeggios | Complete an ascending or descending arpeggio; name a marked degree; tell major from minor with the roots marked; move a shape to a new root |
-| Triads in Progressions | Name the chord on a degree of a major key; transpose I–IV–V, I–V–vi–IV and ii–V–I; choose the voicing that moves least; find the common tone; tap the root of a degree's chord |
+| Triads in Progressions | Name the chord on a degree of a major key, among chords of the same quality; transpose I–IV–V, I–V–vi–IV and ii–V–I; choose the voicing that moves least; find the common tone; tap the root of a degree's chord |
 
 Triad voicings and arpeggio shapes are generated and tested rather than copied: every chord tone appears once, the inversion follows the lowest note, frets stay within 0–12, and introductory arpeggios skip no strings and stretch at most three frets. Chord symbols use letter names in both languages, following Brazilian practice in Portuguese (C, Cm, Cm(♭5), C(♯5)) and American practice in English (C, Cm, C°, C+). Degrees are written I, IIm, IIIm, IV, V, VIm, VIIm(♭5) in Portuguese and I, ii, iii, IV, V, vi, vii° in English.
 
@@ -118,7 +119,7 @@ The tuner (wave icon on the home screen) checks standard tuning (E A D G B E, A 
 - It shows a cents meter with ticks; within ±5 cents counts as in tune. The readout keeps its size while idle, so nothing moves when listening starts.
 - Each open string can be played as a plucked reference tone, synthesized within 1 cent of the target. On wide screens the six strings are a list beside the readout, and the string being heard is outlined.
 
-Pitch detection uses the YIN algorithm with the browser's voice processing turned off. Audio is analyzed on the device and never recorded or sent. The microphone needs a secure page (HTTPS or localhost) and the player's permission. An unplugged electric guitar is quiet, so an amp or audio interface works best.
+Pitch detection uses the YIN algorithm with the browser's voice processing turned off. Audio is analyzed on the device and never recorded or sent, and the microphone is released when the tuner is left or its window or tab is hidden. The microphone needs a secure page (HTTPS or localhost) and the player's permission. An unplugged electric guitar is quiet, so an amp or audio interface works best.
 
 ## Desktop app (Windows)
 
@@ -144,7 +145,7 @@ The installer is about 1.4 MB. It installs per user, without administrator right
 
 All settings live in one sheet, opened from the gear icon on the home screen or during a quiz.
 
-- English (the default) or Portuguese; letter names, solfege, or both.
+- English (the default) or Portuguese; letter names, solfege, or both. The lessons of Modules 1 and 2 are written with letters in English and solfège in Portuguese, and switch to the other names when only those are chosen.
 - Fixed note-name mapping: C = Dó/Do and B = Si (PT) / Ti (EN). Alphabetical Notation uses the question's requested format so the answer is not revealed by the notation preference.
 - Automatic advance with a configurable 0.5–2 second delay, or manual Continue.
 - Untimed practice, or 15-second Easy, 8-second Medium, and 4-second Hard rounds. Difficulty changes the time limit, not the question bank. A timeout counts as incorrect and the next round receives a fresh timer. Rounds count down to a deadline, so a busy or throttled page cannot stretch them.
@@ -154,7 +155,7 @@ All settings live in one sheet, opened from the gear icon on the home screen or 
 - Progress: Export progress… saves scores and answer history as one `.json` file (settings stay per device); Import progress… merges such a file after a confirmation. Importing never replaces anything: play histories are combined by date, best scores keep the higher value, the more recent record of each question wins, and importing the same file twice adds nothing. Use it to move progress between the browser and the desktop app.
 - Stats shows total plays, the overall average and topics played. Each module lists every topic's plays, average, best and last score, with low scores highlighted, and the number of questions due for review. Per-topic and global resets ask for confirmation, clear the answer history too (also for topics never finished), and preserve settings.
 
-Progress lives in `localStorage` under `musicgame.scores`, with settings under `musicgame.settings`. Every answer is also recorded per question under `musicgame.attempts`: times seen, times correct, current correct streak, last result, average answer time and a Leitner box (1–5). A correct answer moves a question up a box; a miss or timeout sends it back to box 1. Review weak spots uses the box to schedule questions: box 1 is due at once, then after 1, 3, 7 and 14 calendar days. Existing scores from before play-history support are preserved; averages use only plays with recorded history. Saved settings with unknown values fall back to the defaults, and malformed saved scores or answer records are skipped rather than trusted. There is no account or cloud sync. Leaving an unfinished quiz does not record a score, and any pending automatic advance is cancelled.
+Progress lives in `localStorage` under `musicgame.scores`, with settings under `musicgame.settings`. Every answer is also recorded per question under `musicgame.attempts`: times seen, times correct, current correct streak, last result, average answer time and a Leitner box (1–5). A correct answer moves a question up a box if the question was due; answered early, it stays in its box and its wait starts again, so playing a topic many times in one day does not count as remembering it for weeks. A miss or timeout sends it back to box 1. Review weak spots uses the box to schedule questions: box 1 is due at once, then after 1, 3, 7 and 14 calendar days. Existing scores from before play-history support are preserved; averages use only plays with recorded history. Saved settings with unknown values fall back to the defaults, and malformed saved scores or answer records are skipped rather than trusted. There is no account or cloud sync. Leaving an unfinished quiz does not record a score, and any pending automatic advance is cancelled.
 
 Expanded module sections are stored separately under `musicgame.modules`. Score resets preserve this preference.
 
@@ -199,9 +200,12 @@ Tests use Vitest and React Testing Library. They cover:
 - Audio: the synthesized reference tones are tuned within 1 cent; the microphone is released if audio setup fails.
 - Fretboard: pointer and keyboard selection, and the written-pitch guitar mapping.
 - Storage: score and history compatibility, malformed records, invalid settings and blocked storage.
+- Navigation: Back, reload and dialogs in the browser history, and the error screen.
 - The menu's module sections, Stats resets and dialog focus handling.
+- Notation: VexFlow draws to SVG in jsdom, which checks values, bar lines, widths and labels.
+- Texts: both languages have the same strings, and lesson copy follows the chosen note names.
 
-Music rendering is checked in a real browser rather than simulated by jsdom. GitHub Actions runs type checking, tests and a production build on pushes and pull requests.
+How the notation looks is still checked by eye in a real browser, since jsdom has no layout. GitHub Actions runs type checking, tests and a production build on pushes and pull requests, and the desktop shell's Rust tests on Windows when `src-tauri/` changes. Run those locally, after `npm run build`, with `cargo test --lib` in `src-tauri/`.
 
 ## Project structure
 
@@ -219,6 +223,7 @@ src/
                          rests, dots, ties, a pickup and the counts, wrapped one measure per line on phones
     notation.ts          Shared VexFlow drawing: colors, rings, tab strings, scaling, line layout
     Stage.tsx            The two-pane quiz layout and notation sizing in its left pane
+    ErrorBoundary.tsx    The message shown in place of a screen that failed
   games/index.tsx        Lazy-loaded game registry
   games/DeckQuiz.tsx     Quiz runner for decks that can mix question types
   games/fretboard/       Shared fretboard quiz: question model, balanced decks, renderer
@@ -230,7 +235,8 @@ src/
   lessons/index.ts       Lazy-loaded lesson registry
   lessons/               Module 1–5 lessons
   review/                Review weak spots: topic registry, deck builder and session screen
-  hooks/                 Quiz rounds, progress, timers, microphone pitch and translations
+  hooks/                 Quiz rounds, progress, timers, microphone pitch, translations, and the
+                         current screen in the browser history (useRoute.ts)
   i18n/                  Shared UI strings
   music/                 Notes, rhythm, guitar positions, intervals, scales, chords,
                          chord shapes and harmonized scales
@@ -247,14 +253,14 @@ Games and lessons load on demand. VexFlow is imported with only its Bravura musi
 
 ## Current status
 
-All five modules are playable: 29 lesson/quiz pairs in Portuguese and English.
+All five modules are playable: 32 lesson/quiz pairs in Portuguese and English.
 - Module 1: ten reading-foundation topics.
 - Module 2: seven fretboard topics, from strings and tuning to staff, tab and rhythm.
 - Module 3: four triad topics.
 - Module 4: four seventh-chord topics.
-- Module 5: four of ten reading topics (low notes, first position, rests, high notes with 8va and the clef with an 8); the rest come in the remaining stages of phase 2 and in phase 3.
+- Module 5: seven of ten reading topics (low notes, first position, rests, counting eighths, dots and ties, time signatures, high notes with 8va and the clef with an 8); the other three come in phase 3.
 
-Review weak spots (Leitner-scheduled, per module) and Review these N are implemented, and fretboard feedback can play its answer. Answering by playing into the microphone waits for the tuner to be tested on real guitars, and an accuracy map grouped by note is still open; see the [roadmap](docs/ROADMAP.md#practice-features-across-modules). A visible play-history view and progress export/sync are other possible extensions.
+Review weak spots (Leitner-scheduled, per module) and Review these N are implemented, and fretboard feedback can play its answer. Answering by playing into the microphone waits for the tuner to be tested on real guitars, and an accuracy map grouped by note is still open; see the [roadmap](docs/ROADMAP.md#practice-features-across-modules). A visible play-history view and syncing progress between devices are other possible extensions.
 
 The next step is testing with learners, on real guitars and on phones. The chord shapes were compared with the teacher's handouts on 2026-12-07: Module 4 now quizzes the handout's seventh-chord voicings, and Reference draws both handouts; see the [roadmap](docs/ROADMAP.md#2026-12-07-reference-screen-and-the-handouts-compared).
 
