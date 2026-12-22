@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon } from '../components/Icon';
 import { useI18n } from '../hooks/useI18n';
@@ -50,12 +50,12 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
     savePrefs({ filters: to });
     setPicked([]);
   };
-  const find = (words: string) => { setSearch(words); setPicked([]); };
-  lastSearch = search;
+  const find = (words: string) => { setSearch(words); setPicked([]); lastSearch = words; };
+  const field = useRef<HTMLInputElement>(null);
   // A search looks at everything written on an exercise's row, and at its title in the other language too.
   const wordsOf = (e: Exercise) => [
     e.title.pt, e.title.en, say(e.purpose), t(`practice.technique.${e.technique}`),
-    t(`practice.level.${e.level}`), t(`practice.hands.${e.hands}`), e.warmup ? t('practice.warmup') : '', ...e.styles.map(style => t(`practice.style.${style}`)),
+    t(`practice.level.${e.level}`), t(`practice.hands.${e.hands}`), t('practice.minutes', { n: e.minutes }), e.warmup ? t('practice.warmup') : '', ...e.styles.map(style => t(`practice.style.${style}`)),
   ].join(' ');
   const shown = EXERCISES.filter(e => matches(e, filters) && hasWords(wordsOf(e), search));
   const on = Object.values(filters).filter(Boolean).length;
@@ -75,7 +75,7 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
   const filterFields = (
     <div className="practice-filters" id="practice-filters">
       <Choice label={t('practice.filter.area')} value={filters.area} onChange={value => change({ area: AREAS.find(a => a === value) ?? null })}>
-        <option value="">{t('practice.filter.anyArea')}</option>
+        <option value="">{t('practice.filter.any')}</option>
         {SECTION_IDS.map(id => (
           <optgroup key={id} label={t(`practice.section.${id}`)}>
             <option value={id}>{t('practice.filter.whole', { section: t(`practice.section.${id}`) })}</option>
@@ -96,19 +96,12 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
   return (
     <>
       <section className="card hero practice-pick" aria-labelledby="practice-pick">
-        {suggestion ? (
-          <div className="practice-pick-text" role="status">
-            <p className="label">{t('practice.pick.label')}</p>
-            <h2 id="practice-pick">{say(suggestion.title)}</h2>
-            <p>{say(suggestion.purpose)}</p>
-            <Labels exercise={suggestion} />
-          </div>
-        ) : (
-          <div className="practice-pick-text">
-            <h2 id="practice-pick">{t('practice.pick.title')}</h2>
-            <p>{t(narrowed ? 'practice.pick.textFiltered' : 'practice.pick.text')}</p>
-          </div>
-        )}
+        <div className="practice-pick-text" role="status">
+          {suggestion && <p className="label">{t('practice.pick.label')}</p>}
+          <h2 id="practice-pick">{suggestion ? say(suggestion.title) : t('practice.pick.title')}</h2>
+          <p>{suggestion ? say(suggestion.purpose) : t(narrowed ? 'practice.pick.textFiltered' : 'practice.pick.text')}</p>
+          {suggestion && <Labels exercise={suggestion} />}
+        </div>
         <div className="practice-pick-actions">
           {suggestion && (
             <button type="button" className="btn btn-primary" onClick={() => onOpen(suggestion.id)}>
@@ -125,7 +118,7 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
       </section>
 
       <div className="practice-filter-bar">
-        <input type="search" className="practice-search" value={search} aria-label={t('practice.search')} placeholder={t('practice.searchHint')}
+        <input ref={field} type="search" className="practice-search" value={search} aria-label={t('practice.search')} placeholder={t('practice.searchHint')}
           enterKeyHint="search" onChange={e => find(e.target.value)} />
         {!wide && (
           <button type="button" className="btn btn-secondary sm" aria-expanded={filtersOpen} aria-controls="practice-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
@@ -133,7 +126,7 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
           </button>
         )}
         {wide && filterFields}
-        {narrowed && <button type="button" className="btn btn-ghost sm" onClick={() => { find(''); change(NO_FILTERS); }}>{t('practice.filter.clear')}</button>}
+        {narrowed && <button type="button" className="btn btn-ghost sm" onClick={() => { find(''); change(NO_FILTERS); field.current?.focus(); }}>{t('practice.filter.clear')}</button>}
         <p className="label practice-shown" role="status">{narrowed && t('practice.filter.shown', { n: shown.length, total: EXERCISE_COUNT })}</p>
       </div>
       {!wide && filtersOpen && filterFields}

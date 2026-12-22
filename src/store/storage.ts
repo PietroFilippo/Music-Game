@@ -7,6 +7,9 @@
 // megabyte, so it is parsed again only when the saved text has changed.
 const parsed = new Map<string, { raw: string; value: unknown }>();
 
+/** Dispatched on window when progress changed somewhere the open screens do not see, so they read it again: an import, or a try of an exercise. */
+export const PROGRESS_CHANGED = 'musicgame:progress-changed';
+
 /** The saved value, or undefined. It is shared between calls: copy it before changing anything in it. */
 export function readStored(key: string): unknown {
   try {

@@ -8,9 +8,9 @@ export function useWakeLock(active: boolean): void {
     let over = false;
     // The browser lets go of it when the page is hidden, so it is asked for again when it comes back.
     const ask = () => {
-      if (document.hidden) return;
+      if (document.hidden || (lock && !lock.released)) return;
       navigator.wakeLock.request('screen').then(got => {
-        if (over) void got.release().catch(() => {});
+        if (over || (lock && !lock.released)) void got.release().catch(() => {});
         else lock = got;
       }, () => { /* Refused, for example to save battery. */ });
     };

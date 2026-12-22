@@ -18,13 +18,13 @@ vi.mock('../audio/loop', () => ({
   startLoop: (plan: LoopPlan, options: LoopOptions) => {
     if (!sound) return null;
     let on = true;
-    const end = (finished: boolean, laps: number) => { if (on) { on = false; options.onEnd?.({ finished, laps }); } };
+    const end = (finished: boolean, laps: number) => { if (on) { on = false; options.onEnd?.({ finished, laps, seconds: laps * 4 }); } };
     last = { plan, options, stop: vi.fn(() => end(false, 1)), tempo: vi.fn() };
     return { stop: last.stop, setTempo: last.tempo, setNotes: vi.fn(), position: () => (on ? { tick: 0, lap: 0 } : null) };
   },
 }));
 /** The playback gets to its end. */
-const finish = () => act(() => { last.options.onEnd!({ finished: true, laps: last.options.laps! }); });
+const finish = () => act(() => { last.options.onEnd!({ finished: true, laps: last.options.laps!, seconds: 20 }); });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const rows = () => [...document.querySelectorAll('.practice-row-title')].map(e => e.textContent);
@@ -46,13 +46,16 @@ beforeEach(() => { sound = true; localStorage.setItem('musicgame.settings', JSON
 describe('the list of exercises', () => {
   it('narrows by labels and by words, and shows all again', async () => {
     await openList();
-    expect(rows()).toHaveLength(38);
+    const all = rows();
     click('Filters');
     choose('Technique', 'sweep');
     choose('Level', 'hard');
     expect(rows()).toEqual(['Sweep: the turn', 'Four- to six-string sweep']);
     expect(screen.getByText('2 of 38 exercises')).toBeDefined();
     click('Show all');
+    expect(rows()).toEqual(all);
+    // The button that had the focus is gone.
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'));
     // Words from the labels and the title, in the other language too.
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'metal easy' } });
     expect(rows()).toEqual(['Palm muting', 'Sweep: the motion', 'Moving power chords']);
@@ -121,10 +124,13 @@ describe('an exercise', () => {
     fireEvent.change(screen.getByRole('slider', { name: 'Tempo' }), { target: { value: '80' } });
     click('Play along');
     finish();
+    // The answer's button gives way to the next one, and that to the next part's title.
+    screen.getByRole('button', { name: 'Yes, clean' }).focus();
     click('Yes, clean');
-    click(/^Next part/);
-    expect(screen.getByRole('heading', { name: 'Up and back', level: 2 })).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Next part/ }));
     expect(screen.getByRole('button', { name: /at the goal/ }).textContent).toContain('One stroke, then wait');
+    click(/^Next part/);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Up and back', level: 2 }));
   });
 
   it('counts a try at its slowest tempo, and not at all before one time through', async () => {
@@ -137,7 +143,7 @@ describe('an exercise', () => {
     expect(practiceRecord('sweep-three')!.runs[0].tempo).toBe(50);
     click('Skip');
     click('Play along');
-    act(() => { last.options.onEnd!({ finished: false, laps: 0 }); });
+    act(() => { last.options.onEnd!({ finished: false, laps: 0, seconds: 0 }); });
     expect(practiceRecord('sweep-three')!.runs).toHaveLength(1);
   });
 
@@ -151,6 +157,25 @@ describe('an exercise', () => {
     expect(screen.getByText(/^That measure is ready/)).toBeDefined();
     expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
     expect(practiceRecord('finger-pairs')!.parts.pairs.best).toBeUndefined();
+  });
+
+  it('keeps a try stopped after one time through, at its own tempo, and asks nothing', async () => {
+    await openExercise('sweep-three');
+    click('Play along');
+    fireEvent.change(screen.getByRole('slider', { name: 'Tempo' }), { target: { value: '80' } });
+    click('Listen');
+    expect(practiceRecord('sweep-three')!.runs).toMatchObject([{ tempo: 60, clean: null }]);
+    expect(screen.queryByText('Was it clean?')).toBeNull();
+  });
+
+  it('says when a result could not be saved', async () => {
+    await openExercise('sweep-three');
+    click('Play along');
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    finish();
+    click('Yes, clean');
+    expect(screen.getByText(/^Could not save/)).toBeDefined();
+    full.mockRestore();
   });
 
   it('only listens without keeping a try, and stops when the part changes', async () => {
@@ -169,8 +194,8 @@ describe('an exercise', () => {
     finish();
     fireEvent.change(screen.getByLabelText('How many changes did you make?'), { target: { value: '42' } });
     click('Save');
-    expect(screen.getByText('42 changes in a minute: your best so far.')).toBeDefined();
-    expect(screen.getByText('Goal: 60 changes · Best: 42 changes')).toBeDefined();
+    expect(screen.getByText('Changes in a minute: 42, your best so far.')).toBeDefined();
+    expect(screen.getByText('Goal: 60 changes · Best: 42')).toBeDefined();
     expect(practiceRecord('two-chords')).toMatchObject({ parts: { 'c-am': { best: 42 } }, runs: [{ count: 42 }] });
   });
 
@@ -198,6 +223,15 @@ describe('metronome and free play', () => {
     expect(screen.getByRole('slider', { name: 'Tempo' })).toHaveProperty('value', '81');
     // Only a bar of four can be clicked on some of its beats.
     expect(screen.queryByRole('group', { name: 'Click on' })).toBeNull();
+  });
+
+  it('follows the session in another tab', async () => {
+    await openList();
+    click('Free play');
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'here' } });
+    localStorage.setItem('musicgame.practiceSession', JSON.stringify({ before: 0, since: null, note: 'there' }));
+    fireEvent(window, new StorageEvent('storage', { key: 'musicgame.practiceSession' }));
+    expect(screen.getByLabelText('Notes')).toHaveProperty('value', 'there');
   });
 
   it('times a session while other screens are open, and keeps its notes', async () => {

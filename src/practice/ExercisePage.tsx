@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Icon } from '../components/Icon';
 import { ScreenTitle } from '../components/ScreenTitle';
 import { focusIfLost } from '../hooks/screen';
@@ -6,6 +6,7 @@ import { useI18n } from '../hooks/useI18n';
 import { closeOnBack } from '../hooks/useRoute';
 import { useSettings } from '../SettingsContext';
 import { practiceRecord, recordRun, saveTempo, settleRun } from '../store/practice';
+import { saveFailed } from '../store/storage';
 import { CountedMinute } from './CountedMinute';
 import { Grips } from './Grips';
 import type { PracticeId } from './ids';
@@ -15,7 +16,7 @@ import { Marks } from './Marks';
 import { BAR_TICKS, patternPlan } from './pattern';
 import { PatternView, type PatternCursor } from './PatternView';
 import { loadPrefs, savePrefs } from './prefs';
-import { afterTry, lapsFor, type Verdict } from './progress';
+import { afterTry, lapsFor, TEMPO, type Verdict } from './progress';
 import { TempoControl } from './TempoControl';
 import { prose, type Text } from './text';
 import { usePlayer } from './usePlayer';
@@ -51,6 +52,10 @@ export function ExercisePage({ id, onExit, onOpen }: Props) {
   exit.current = onExit;
   useEffect(() => closeOnBack(() => exit.current()), []);
 
+  // The next part takes the place of the button that opened it: its title has the focus then.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => focusIfLost(heading.current), [index]);
+
   const next = parts[index + 1];
   return (
     <div className="page practice-exercise">
@@ -84,7 +89,7 @@ export function ExercisePage({ id, onExit, onOpen }: Props) {
             })}
           </div>
         )}
-        <PartPlayer key={part.id} exercise={exercise} part={part}
+        <PartPlayer key={part.id} heading={heading} exercise={exercise} part={part}
           next={next && { name: say(next.name), open: () => setIndex(index + 1) }} onChoose={onExit} />
         <div className="practice-text">
           <section className="card">
@@ -114,6 +119,7 @@ export function ExercisePage({ id, onExit, onOpen }: Props) {
 }
 
 interface PartProps {
+  heading: RefObject<HTMLHeadingElement>;
   exercise: Exercise;
   part: Part;
   next?: { name: string; open: () => void };
@@ -125,7 +131,7 @@ interface Try { at: string; tempo: number; whole: boolean }
 interface Told { verdict: Verdict; tempo: number; next: number }
 
 /** One part's pattern with its controls: listen, play along, and what to do after each try. */
-function PartPlayer({ exercise, part, next, onChoose }: PartProps) {
+function PartPlayer({ heading, exercise, part, next, onChoose }: PartProps) {
   const { t } = useI18n();
   const say = useProse();
   const { id, count } = exercise;
@@ -148,8 +154,15 @@ function PartPlayer({ exercise, part, next, onChoose }: PartProps) {
   const slowest = useRef(tempo);
   const best = bestOf(id, part);
 
+  // What had the focus gives way to the question, and the question to what comes next.
   const question = useRef<HTMLParagraphElement>(null);
-  useEffect(() => { if (ask) focusIfLost(question.current); }, [ask]);
+  const onward = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (ask) focusIfLost(question.current);
+    else if (asked.current) focusIfLost(onward.current);
+    asked.current = !!ask;
+  }, [ask]);
 
   const update = (patch: Partial<typeof prefs>) => { setPrefs({ ...prefs, ...patch }); savePrefs(patch); };
   const changeTempo = (to: number) => {
@@ -160,6 +173,8 @@ function PartPlayer({ exercise, part, next, onChoose }: PartProps) {
   const played = only === null ? bars : [bars[only]];
   const begin = (kind: 'listen' | 'play') => {
     const listening = kind === 'listen';
+    // The try under way ends first, with its own tempo.
+    player.stop();
     setMode(kind);
     setAsk(null);
     setTold(null);
@@ -167,13 +182,12 @@ function PartPlayer({ exercise, part, next, onChoose }: PartProps) {
     laps.current = listening ? (played.length > 1 ? 1 : 2) : lapsFor(played.length, tempo);
     slowest.current = tempo;
     if (!listening) saveTempo(id, part.id, tempo);
-    const began = Date.now();
     const whole = only === null;
     const ok = player.start(patternPlan(played, { ring: part.ring, clicks: part.clicks }), {
       tempo, laps: laps.current, notes: listening || prefs.notes, countIn: !listening,
       onEnd: end => {
         if (listening || end.laps === 0) return;
-        const run = { at: new Date().toISOString(), part: part.id, tempo: slowest.current, clean: null, seconds: Math.round((Date.now() - began) / 1000) };
+        const run = { at: new Date().toISOString(), part: part.id, tempo: slowest.current, clean: null, seconds: Math.round(end.seconds) };
         recordRun(id, run);
         if (end.finished) setAsk({ at: run.at, tempo: run.tempo, whole });
       },
@@ -202,7 +216,7 @@ function PartPlayer({ exercise, part, next, onChoose }: PartProps) {
       <section className="card practice-pattern" aria-label={name}>
         <div className="practice-pattern-head">
           <div>
-            <h2>{name}</h2>
+            <h2 ref={heading} tabIndex={-1}>{name}</h2>
             {part.note && <p>{say(part.note)}</p>}
             {part.notes && <p>{t('practice.notes', { notes: say({ pt: named(part.notes), en: named(part.notes) }) })}</p>}
           </div>
@@ -226,10 +240,20 @@ function PartPlayer({ exercise, part, next, onChoose }: PartProps) {
       <div className="practice-transport">
         {count ? <CountedMinute exercise={exercise} part={part} next={next} onChoose={onChoose} /> : (
           <>
+            <div role="status" className="practice-told">
+              {silent && <p>{t('practice.noSound')}</p>}
+              {told && (
+                <p>
+                  {t(`practice.told.${told.verdict}`, { n: told.tempo, next: told.next })}
+                  {told.verdict === 'slower' && bars.length > 1 && only === null && ` ${t('practice.told.oneMeasure')}`}
+                </p>
+              )}
+              {told && saveFailed() && <p>{t('practice.saveFailed')}</p>}
+            </div>
             {ask ? (
               <div className="practice-ask">
                 <div>
-                  <p ref={question} className="practice-question" role="status" tabIndex={-1}>{t('practice.ask')}</p>
+                  <p ref={question} className="practice-question" tabIndex={-1}>{t('practice.ask')}</p>
                   <p className="label">{t('practice.askHint')}</p>
                 </div>
                 <div className="actions">
@@ -240,17 +264,8 @@ function PartPlayer({ exercise, part, next, onChoose }: PartProps) {
               </div>
             ) : (
               <>
-                <div role="status" className="practice-told">
-                  {silent && <p>{t('practice.noSound')}</p>}
-                  {told && (
-                    <p>
-                      {t(`practice.told.${told.verdict}`, { n: told.tempo, next: told.next })}
-                      {told.verdict === 'slower' && bars.length > 1 && only === null && ` ${t('practice.told.oneMeasure')}`}
-                    </p>
-                  )}
-                </div>
                 {told?.verdict === 'goal' && (
-                  <button type="button" className="btn btn-primary btn-block" onClick={next?.open ?? onChoose}>
+                  <button ref={onward} type="button" className="btn btn-primary btn-block" onClick={next?.open ?? onChoose}>
                     {next ? t('practice.nextPart', { name: next.name }) : t('practice.choose')} <Icon name="arrowRight" size={18} />
                   </button>
                 )}
@@ -260,7 +275,7 @@ function PartPlayer({ exercise, part, next, onChoose }: PartProps) {
                     // The first time, listening comes first.
                     const lead = told?.verdict === 'goal' ? null : best === undefined && !practiceRecord(id)?.runs.length ? 'listen' : 'play';
                     return (
-                      <button key={kind} type="button" className={`btn ${on || (!playing && kind === lead) ? 'btn-primary' : 'btn-secondary'}`}
+                      <button key={kind} ref={kind === 'play' && told?.verdict !== 'goal' ? onward : undefined} type="button" className={`btn ${on || (!playing && kind === lead) ? 'btn-primary' : 'btn-secondary'}`}
                         onClick={() => (on ? player.stop() : begin(kind))}>
                         <Icon name={on ? 'stop' : kind === 'listen' ? 'sound' : 'play'} size={18} /> {t(on ? 'practice.stop' : `practice.${kind}`)}
                       </button>
@@ -283,7 +298,7 @@ function PartPlayer({ exercise, part, next, onChoose }: PartProps) {
                 </div>
               </>
             )}
-            {!ask && <TempoControl tempo={tempo} min={Math.min(40, start)} max={Math.round((goal * 1.25) / 10) * 10} onChange={changeTempo} />}
+            {!ask && <TempoControl tempo={tempo} min={Math.min(40, start)} max={Math.min(TEMPO.max, Math.round((goal * 1.25) / 10) * 10)} onChange={changeTempo} />}
           </>
         )}
       </div>

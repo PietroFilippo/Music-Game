@@ -19,7 +19,9 @@ interface Props {
 export function Practice({ from = null, onBack, onOpen }: Props) {
   const { t } = useI18n();
   const [view, setView] = useState<View>(() => (from ? 'exercises' : loadPrefs().view));
-  const show = (to: View) => { setView(to); savePrefs({ view: to }); };
+  // The way back to an exercise's place is taken once, not every time the list is shown again.
+  const [returned, setReturned] = useState(from);
+  const show = (to: View) => { setView(to); setReturned(null); savePrefs({ view: to }); };
   return (
     <div className="page practice">
       <header className="topbar" data-tauri-drag-region="deep">
@@ -32,7 +34,7 @@ export function Practice({ from = null, onBack, onOpen }: Props) {
             <button key={v} type="button" aria-pressed={view === v} onClick={() => show(v)}>{t(`practice.view.${v}`)}</button>
           ))}
         </div>
-        {view === 'exercises' && <ExerciseList from={from} onOpen={onOpen} />}
+        {view === 'exercises' && <ExerciseList from={returned} onOpen={onOpen} />}
         {view === 'metronome' && <Metronome />}
         {view === 'free' && <FreePlay />}
       </main>

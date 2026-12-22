@@ -75,7 +75,7 @@ export function Metronome() {
         </button>
         <button type="button" className="btn btn-secondary" title={t('practice.metronome.tapHint')}
           // Taken when the finger lands, not when it leaves; a key press has no pointer.
-          onPointerDown={e => tap(e.timeStamp)} onClick={e => { if (e.detail === 0) tap(e.timeStamp); }}>
+          onPointerDown={e => { if (e.button === 0) tap(e.timeStamp); }} onClick={e => { if (e.detail === 0) tap(e.timeStamp); }}>
           {t('practice.metronome.tap')}
         </button>
       </div>

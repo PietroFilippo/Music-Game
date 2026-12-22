@@ -1,7 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { lazy, memo, Suspense, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useStringNames } from '../components/useStringNames';
 import { useI18n } from '../hooks/useI18n';
 import { TICKS_PER_QUARTER } from '../music/timing';
+import { describeBars } from './describe';
 import { fitScale, layoutPattern, NAMES_ROOM, placeOf, type Chunk } from './layout';
 import { BAR_TICKS, BEATS, beamed, beatOf, degreeOf, isPlayed, placeBars, triplets, type Bar, type PatternEvent } from './pattern';
 import { neededSigns, staffHeight } from './staff-room';
@@ -75,7 +76,8 @@ export function StrokeMark({ x, y, up }: { x: number; y: number; up: boolean }) 
 /** A container's width and the sizes its stylesheet allows the drawing; undefined until measured, and in tests. */
 function useRoom(box: React.RefObject<HTMLElement | null>): { pixels: number; least: number; most: number } | undefined {
   const [room, setRoom] = useState<{ pixels: number; least: number; most: number }>();
-  useEffect(() => {
+  // Before the first paint, so the pattern is not drawn at one size and then at another.
+  useLayoutEffect(() => {
     const el = box.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
@@ -97,9 +99,11 @@ function useRoom(box: React.RefObject<HTMLElement | null>): { pixels: number; le
 /**
  * A pattern to practice: tab with its rhythm, the counts, and the fingers and
  * strokes to use, with the staff above it. It wraps by bars, or by beats on a
- * phone. A play-along moves a line over it through `cursor`, without rendering.
+ * phone. A play-along moves a line over it through `cursor`, without rendering:
+ * the page around it renders at every beat, the pattern does not.
  */
-export function PatternView({ bars, label, staff = false, groups = false, ring = false, only = null, cursor }: Props) {
+export const PatternView = memo(function PatternView({ bars, label, staff = false, groups = false, ring = false, only = null, cursor }: Props) {
+  const { t, lang } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const space = useRoom(box);
   const events = useMemo(() => placeBars(bars), [bars]);
@@ -139,24 +143,27 @@ export function PatternView({ bars, label, staff = false, groups = false, ring =
   useImperativeHandle(cursor, () => ({ move }), [move]);
 
   return (
-    <div className="pattern" ref={box} role="img" aria-label={label}>
-      {lines.map((line, i) => (
-        <div key={line[0].from} className="pattern-line" ref={el => { lineRefs.current[i] = el; }}
-          style={{ width: width * scale }}>
-          {room && (
-            <div className="pattern-staff" style={{ aspectRatio: `${width} / ${room.height}` }}>
-              <Suspense fallback={null}>
-                <PatternStaff events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} room={room} first={i === 0} />
-              </Suspense>
-            </div>
-          )}
-          <TabLine events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} first={i === 0} groups={groups} ring={ring} only={only} />
-          <span className="pattern-cursor" aria-hidden="true" ref={el => { cursorRefs.current[i] = el; }} />
-        </div>
-      ))}
-    </div>
+    <>
+      <div className="pattern" ref={box} role="img" aria-label={label}>
+        {lines.map((line, i) => (
+          <div key={line[0].from} className="pattern-line" ref={el => { lineRefs.current[i] = el; }}
+            style={{ width: width * scale }}>
+            {room && (
+              <div className="pattern-staff" style={{ aspectRatio: `${width} / ${room.height}` }}>
+                <Suspense fallback={null}>
+                  <PatternStaff events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} room={room} first={i === 0} />
+                </Suspense>
+              </div>
+            )}
+            <TabLine events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} first={i === 0} groups={groups} ring={ring} only={only} />
+            <span className="pattern-cursor" aria-hidden="true" ref={el => { cursorRefs.current[i] = el; }} />
+          </div>
+        ))}
+      </div>
+      <div className="visually-hidden">{describeBars(bars, t, lang).map((text, i) => <p key={i}>{text}</p>)}</div>
+    </>
   );
-}
+});
 
 interface TabLineProps {
   events: readonly PatternEvent[];
@@ -321,7 +328,7 @@ function TabLine({ events, bars, line, width, beatWidth, first, groups, ring, on
         const before = [...events].reverse().find(b => b.start < e.start && b.notes.some(n => n.string === note.string));
         const x2 = at(e.start);
         // Coming from the line before, it starts at the edge.
-        const x1 = before && inLine.includes(before) ? at(before.start) : x2 - 18;
+        const x1 = before && inLine.includes(before) ? at(before.start) : x2 - 28;
         const from = before?.notes.find(n => n.string === note.string)?.fret ?? 0;
         const sy = stringY(note.string);
         if (e.reach === 's') {

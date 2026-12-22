@@ -33,33 +33,57 @@ describe('what was practiced', () => {
   it('reads only what is well formed', () => {
     expect(parsePractice('no')).toEqual({ exercises: {}, freePlay: [] });
     expect(parsePractice({
-      exercises: { 'sweep-three': { parts: { wait: { tempo: 'x', best: 50 }, odd: 3 }, runs: [run('01'), { at: 'never' }, null] }, unknown: { parts: {}, runs: [] } },
+      exercises: { 'sweep-three': { parts: { wait: { tempo: 'x', best: 50 }, odd: 3 }, runs: [run('02'), { at: 'never' }, run('01'), null, run('02')] }, unknown: { parts: {}, runs: [] } },
       freePlay: [{ at: 'bad', seconds: 1, note: '' }, { at: '2026-12-01T10:00:00Z', seconds: 90, note: 'ok' }],
     })).toEqual({
-      exercises: { 'sweep-three': { parts: { wait: { best: 50 } }, runs: [run('01')] } },
-      freePlay: [{ at: '2026-12-01T10:00:00Z', seconds: 90, note: 'ok' }],
+      exercises: { 'sweep-three': { parts: { wait: { best: 50 } }, runs: [run('01'), run('02')] } },
+      freePlay: [{ at: '2026-12-01T10:00:00.000Z', seconds: 90, note: 'ok' }],
     });
   });
 
   it('clears the exercises and keeps the free-play notes', () => {
     recordRun('swing', run('01'));
-    addFreePlay({ at: '2026-12-01T10:00:00Z', seconds: 90, note: 'a riff' });
+    addFreePlay({ at: '2026-12-01T10:00:00.000Z', seconds: 90, note: 'a riff' });
     resetExercises();
-    expect(allPractice()).toEqual({ exercises: {}, freePlay: [{ at: '2026-12-01T10:00:00Z', seconds: 90, note: 'a riff' }] });
-    removeFreePlay('2026-12-01T10:00:00Z');
+    expect(allPractice()).toEqual({ exercises: {}, freePlay: [{ at: '2026-12-01T10:00:00.000Z', seconds: 90, note: 'a riff' }] });
+    removeFreePlay('2026-12-01T10:00:00.000Z');
     expect(allPractice().freePlay).toEqual([]);
   });
 
-  it('merges another device’s: tries by date, the higher best, the tempo of the last one to practice', () => {
-    const here = parsePractice({ exercises: { swing: { parts: { a: { tempo: 90, best: 100 }, b: { tempo: 70 } }, runs: [run('01'), run('03')] } } });
-    const there = parsePractice({ exercises: { swing: { parts: { a: { tempo: 80, best: 110 }, c: { tempo: 50 } }, runs: [run('01'), run('02'), run('04')] } }, freePlay: [{ at: '2026-12-01T10:00:00Z', seconds: 5, note: '' }] });
-    const { merged, added } = mergePractice(here, there);
-    expect(added).toBe(3);
-    expect(merged.exercises.swing!.runs.map(r => r.at)).toEqual(['01', '02', '03', '04'].map(d => run(d).at));
-    expect(merged.exercises.swing!.parts).toEqual({ a: { tempo: 80, best: 110 }, b: { tempo: 70 }, c: { tempo: 50 } });
-    // The other way round, the newer tempo stays.
-    expect(mergePractice(there, here).merged.exercises.swing!.parts.a).toEqual({ tempo: 80, best: 110 });
-    expect(mergePractice(merged, there).added).toBe(0);
+  it('never plays a damaged tempo, and trusts no name every object has', () => {
+    const parts = (saved: string) => parsePractice({ exercises: { swing: { parts: JSON.parse(saved), runs: [] } } }).exercises.swing!.parts;
+    expect(parts('{"a":{"tempo":0},"b":{"tempo":1e9},"constructor":{"tempo":60},"__proto__":{"tempo":60}}')).toEqual({ a: { tempo: 30 }, b: { tempo: 240 } });
+  });
+
+  describe('merging another device’s', () => {
+    const log = (parts: object, runs: PracticeRun[]) => parsePractice({ exercises: { swing: { parts, runs } } });
+    const swing = (merged: ReturnType<typeof mergePractice>['merged']) => merged.exercises.swing!;
+
+    it('joins tries by date, keeps the higher best, and each part’s tempo from its last try', () => {
+      const here = log({ a: { tempo: 95, best: 100 }, b: { tempo: 70 } }, [run('01', { part: 'b' }), run('05', { part: 'a' })]);
+      const there = log({ a: { tempo: 60, best: 110 }, b: { tempo: 80 }, c: { tempo: 50 } }, [run('01', { part: 'b' }), run('02', { part: 'a' }), run('06', { part: 'b' })]);
+      const { merged, changes } = mergePractice(here, there);
+      expect(swing(merged).runs.map(r => r.at)).toEqual(['01', '02', '05', '06'].map(d => run(d).at));
+      // Practicing part b later says nothing about part a.
+      expect(swing(merged).parts).toEqual({ a: { tempo: 95, best: 110 }, b: { tempo: 80 }, c: { tempo: 50 } });
+      expect(changes).toBe(5);
+      expect(mergePractice(merged, there).changes).toBe(0);
+    });
+
+    it('takes the answer to a try, and a tempo with no try yet', () => {
+      const asked = log({}, [run('01')]);
+      const answered = log({ wait: { tempo: 64, best: 60 } }, [run('01', { clean: true })]);
+      expect(mergePractice(asked, answered)).toMatchObject({ changes: 2, merged: { exercises: { swing: { runs: [{ clean: true }] } } } });
+      expect(swing(mergePractice(answered, asked).merged).runs).toMatchObject([{ clean: true }]);
+      expect(mergePractice(parsePractice({}), log({ wait: { tempo: 70 } }, [])).changes).toBe(1);
+    });
+
+    it('counts nothing it has no room to keep', () => {
+      const runs = (from: number, n: number) => Array.from({ length: n }, (_, i) => run('01', { at: new Date(1e12 + (from + i) * 1000).toISOString() }));
+      const full = log({}, runs(1000, 200));
+      expect(mergePractice(full, log({}, runs(0, 50))).changes).toBe(0);
+      expect(mergePractice(full, log({}, runs(1200, 3)))).toMatchObject({ changes: 3 });
+    });
   });
 
   it('travels in an export', () => {

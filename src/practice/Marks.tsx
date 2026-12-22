@@ -1,5 +1,6 @@
 import { useI18n } from '../hooks/useI18n';
 import type { Exercise } from './library';
+import { StrokeMark } from './PatternView';
 
 /** The marks an exercise uses, in the order they are explained. */
 export function marksOf({ parts }: Exercise): string[] {
@@ -33,7 +34,14 @@ export function Marks({ exercise }: { exercise: Exercise }) {
   const { t } = useI18n();
   return (
     <ul className="practice-marks">
-      {marksOf(exercise).map(mark => <li key={mark}>{t(`practice.mark.${mark}`)}</li>)}
+      {marksOf(exercise).map(mark => (
+        <li key={mark}>
+          {(mark === 'down' || mark === 'up') && (
+            <svg className="practice-mark" viewBox="0 0 14 14" width={14} height={14} aria-hidden="true"><StrokeMark x={7} y={7} up={mark === 'up'} /></svg>
+          )}
+          {t(`practice.mark.${mark}`)}
+        </li>
+      ))}
     </ul>
   );
 }

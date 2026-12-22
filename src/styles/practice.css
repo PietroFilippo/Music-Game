@@ -23,17 +23,17 @@
 .practice-filter-bar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s2) var(--s3); }
 .practice-search {
   flex: 1 1 180px; min-width: 0; min-height: var(--tap-sm); padding: 6px 12px; border: 1px solid var(--outline); border-radius: 10px;
-  background: var(--bg-sunken); color: var(--fg); font: inherit; font-size: 15px;
+  /* 16 px: under that, iPhones zoom the page in when a field gets the focus. */
+  background: var(--bg-sunken); color: var(--fg); font: inherit; font-size: 16px;
 }
 .practice-search::placeholder { color: var(--muted); opacity: 1; }
 .practice-shown { margin-left: auto; align-self: center; }
-.practice-shown:empty { display: none; }
 .practice-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); align-items: end; }
 .practice-choice { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .practice-choice:first-child { grid-column: 1 / -1; }
 .practice-choice select {
   width: 100%; min-height: var(--tap-sm); padding: 6px 10px; border: 1px solid var(--outline); border-radius: 10px;
-  background: var(--elevated); color: var(--fg); font: inherit; font-size: 15px; text-overflow: ellipsis;
+  background: var(--elevated); color: var(--fg); font: inherit; font-size: 16px; text-overflow: ellipsis;
 }
 .practice-choice.on select { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 
@@ -63,12 +63,13 @@
 .practice-link { padding: 4px 0; border: 0; background: none; color: var(--accent); font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .practice-parts { display: flex; flex-wrap: wrap; gap: 8px; }
 .practice-parts .toggle-chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; }
-.practice-parts .toggle-chip .readout { opacity: 0.7; }
+.practice-parts .toggle-chip .readout { opacity: 0.75; }
 
 .practice-pattern { display: flex; flex-direction: column; gap: var(--s4); --diagram-bg: var(--surface); }
 .practice-pattern-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
 .practice-pattern-head .toggle-chip { flex: none; }
 .card .practice-pattern-head h2 { margin: 0; font-size: var(--t2); line-height: 1.3; }
+.practice-pattern-head h2:focus { outline: none; }
 .practice-pattern-head p { margin-top: 4px; max-width: 72ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .practice-loop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .practice-loop .toggle-chip { min-width: var(--tap-sm); padding: 6px 12px; }
@@ -116,7 +117,8 @@
 .pattern-stroke-letter { font-size: 13px; font-weight: 600; font-style: italic; fill: var(--fg-2); }
 .pattern-finger { font-family: var(--font-readout); font-size: 13px; fill: var(--muted); }
 .pattern-degree { font-family: var(--font-readout); font-size: 13px; font-weight: 600; fill: var(--fg-2); }
-.pattern-degree.root { fill: var(--root); }
+/* The root's colour, in the shade that small text can use. */
+.pattern-degree.root { fill: var(--warn); }
 .pattern-dot { fill: var(--fg-2); }
 .pattern-mark text { font-size: 12px; font-style: italic; fill: var(--muted); }
 .pattern-mark path { fill: none; stroke: var(--muted); }
@@ -127,7 +129,8 @@
   margin: 0 calc(-1 * var(--gutter)); padding: 12px var(--gutter) max(12px, env(safe-area-inset-bottom));
   background: var(--surface); border-top: 1px solid var(--line-strong); box-shadow: 0 -10px 24px var(--shadow);
 }
-.practice-told:empty { display: none; }
+/* Stays in the page while it says nothing, so screen readers notice when it does. */
+.practice-told:empty { margin-bottom: -10px; }
 .practice-told p { line-height: 1.45; font-weight: 500; }
 .practice-buttons { display: flex; align-items: center; gap: 10px; }
 .practice-buttons .btn { flex: 1; }
@@ -159,6 +162,7 @@
 .practice-text p + h2 { margin-top: var(--s4); }
 .practice-text ol, .practice-text ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
 .practice-text .practice-marks { padding-left: 18px; font-size: 14px; color: var(--fg-2); }
+.practice-mark { margin-right: 6px; vertical-align: -2px; color: var(--fg); }
 .practice-text dl { margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .practice-text dt { font-weight: 600; }
 .practice-text dd { margin: 2px 0 0; color: var(--fg-2); }
@@ -184,7 +188,7 @@
 .practice-note { display: flex; flex-direction: column; gap: 6px; }
 .practice-note textarea {
   width: 100%; padding: 10px 12px; border: 1px solid var(--outline); border-radius: var(--r-ctl); resize: vertical;
-  background: var(--bg-sunken); color: var(--fg); font: inherit; line-height: 1.5;
+  background: var(--bg-sunken); color: var(--fg); font: inherit; font-size: max(16px, 1em); line-height: 1.5;
 }
 .practice-note textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .practice-past ul { margin: 0; padding: 0; list-style: none; }
@@ -227,6 +231,11 @@
   .practice-transport .practice-tempo { flex: 1 1 320px; order: 1; }
   .practice-line { gap: var(--s4); order: 2; }
   .practice-ask { flex: 1; }
+}
+/* A phone on its side has no room for controls that stay: they follow the pattern. */
+@media (max-height: 520px) {
+  .practice-transport { position: static; }
+  .pattern-line { scroll-margin-bottom: 8px; }
 }
 @media (min-width: 1600px) {
   .practice-sections { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -7,7 +7,7 @@ import { QuizNavContext, type QuizNav } from './components/QuizNav';
 import { askedTestLoaded, ATTEMPTS_KEY, setAskedTest } from './store/attempts';
 import { PRACTICE_KEY } from './store/practice';
 import { SCORES_KEY } from './store/scores';
-import { PROGRESS_CHANGED } from './store/transfer';
+import { PROGRESS_CHANGED } from './store/storage';
 import { Menu, recommendTopic } from './Menu';
 import { GAMES } from './games';
 import { LESSONS } from './lessons';

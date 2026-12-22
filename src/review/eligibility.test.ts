@@ -3,7 +3,8 @@ import {
   allAttempts, dueItems, getAttempts, hasAnyHistory, historyChecked, importReplaces, nextDueAt, parseAttempts, recordAttempt,
   resetAttempts, setAskedTest, type ItemRecord,
 } from '../store/attempts';
-import { buildExport, checkImport, PROGRESS_CHANGED } from '../store/transfer';
+import { PROGRESS_CHANGED } from '../store/storage';
+import { buildExport, checkImport } from '../store/transfer';
 import { isAsked } from './eligibility';
 
 // Real IDs from before the 2026-12-07 voicing change: the first shape is still

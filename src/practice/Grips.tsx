@@ -1,6 +1,8 @@
+import { memo } from 'react';
 import { ChordDiagram, type DiagramDot } from '../components/ChordDiagram';
 import { useI18n } from '../hooks/useI18n';
 import { soundingMidi } from '../music/guitar';
+import { describeGrip } from './describe';
 import type { Grip } from './library';
 import { parseChord, pitchOf } from './pattern';
 import { chordText } from './text';
@@ -29,7 +31,7 @@ export function gripShape({ name, chart, fingers }: Grip) {
 }
 
 /** The chords a part uses, each with its fingers. */
-export function Grips({ grips }: { grips: readonly Grip[] }) {
+export const Grips = memo(function Grips({ grips }: { grips: readonly Grip[] }) {
   const { t, lang } = useI18n();
   const shapes = grips.map(gripShape);
   const columns = Math.max(4, ...shapes.map(s => s.frets.to - s.frets.from + 1));
@@ -38,9 +40,10 @@ export function Grips({ grips }: { grips: readonly Grip[] }) {
       {grips.map((grip, i) => (
         <li key={grip.name + grip.chart}>
           <b className="readout">{chordText(grip.name, lang)}</b>
+          <span className="visually-hidden">{describeGrip(grip, t)}</span>
           <ChordDiagram {...shapes[i]} columns={columns} fretLabel={n => t('reference.fretShort', { n })} />
         </li>
       ))}
     </ul>
   );
-}
+});

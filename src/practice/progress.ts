@@ -1,5 +1,3 @@
-import { BAR_TICKS } from './pattern';
-
 // How a try leads to the next one. Rules of thumb, in the order teachers give
 // them: raise the tempo a little after a clean try, repeat after a miss, and
 // slow down or shorten after a second one.
@@ -16,8 +14,6 @@ export const clampTempo = (tempo: number): number => Math.min(TEMPO.max, Math.ma
 const barSeconds = (bars: number, tempo: number) => (bars * 4 * 60) / tempo;
 /** Times through a pattern in one try. */
 export const lapsFor = (bars: number, tempo: number): number => Math.max(LAPS, Math.ceil(SECONDS / barSeconds(bars, tempo)));
-/** The seconds that so many laps take. */
-export const lapSeconds = (laps: number, length: number, tempo: number): number => Math.round(laps * barSeconds(length / BAR_TICKS, tempo));
 
 export type Verdict =
   /** Clean at the goal: on to the next step. */

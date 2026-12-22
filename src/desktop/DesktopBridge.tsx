@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef } from 'react';
 import { useI18n } from '../hooks/useI18n';
 import { setShellHidden } from '../hooks/usePageHidden';
 import { recommendTopic } from '../Menu';
-import { PROGRESS_CHANGED } from '../store/transfer';
+import { PROGRESS_CHANGED } from '../store/storage';
 import { useSettings } from '../SettingsContext';
 import { invokeShell, listenShell } from './shell';
 

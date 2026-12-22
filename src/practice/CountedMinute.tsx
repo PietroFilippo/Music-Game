@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon';
 import { focusIfLost } from '../hooks/screen';
 import { useI18n } from '../hooks/useI18n';
 import { practiceRecord, recordRun, settleRun } from '../store/practice';
+import { saveFailed } from '../store/storage';
 import type { Exercise, Part } from './library';
 import { usePlayer } from './usePlayer';
 
@@ -35,7 +36,13 @@ export function CountedMinute({ exercise, part, next, onChoose }: {
   const [silent, setSilent] = useState(false);
   const best = practiceRecord(id)?.parts[part.id]?.best;
   const field = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (ended) focusIfLost(field.current); }, [ended]);
+  const onward = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (ended) focusIfLost(field.current);
+    else if (asked.current) focusIfLost(onward.current);
+    asked.current = !!ended;
+  }, [ended]);
 
   const begin = () => {
     setTold(null);
@@ -61,37 +68,44 @@ export function CountedMinute({ exercise, part, next, onChoose }: {
   };
   const reached = !!told && told.n >= goal;
 
+  const status = (
+    <div role="status" className="practice-told">
+      {silent && <p>{t('practice.noSound')}</p>}
+      {told && <p>{t(reached ? 'practice.told.countGoal' : told.best ? 'practice.told.countBest' : 'practice.told.count', { n: told.n })}</p>}
+      {told && saveFailed() && <p>{t('practice.saveFailed')}</p>}
+    </div>
+  );
   if (ended) {
     return (
-      <form className="practice-ask" onSubmit={save}>
-        <label className="practice-question" htmlFor="practice-count">{t('practice.count.ask')}</label>
-        <div className="actions">
-          <input ref={field} id="practice-count" className="practice-number readout" type="number" inputMode="numeric" min={1} max={999}
-            value={typed} onChange={e => setTyped(e.target.value)} />
-          <button type="submit" className="btn btn-primary" disabled={!(n >= 1 && n <= 999)}>{t('practice.count.save')}</button>
-          <button type="button" className="btn btn-ghost practice-skip" onClick={() => setEnded(null)}>{t('practice.skip')}</button>
-        </div>
-      </form>
+      <>
+        {status}
+        <form className="practice-ask" onSubmit={save}>
+          <label className="practice-question" htmlFor="practice-count">{t('practice.count.ask')}</label>
+          <div className="actions">
+            <input ref={field} id="practice-count" className="practice-number readout" type="number" inputMode="numeric" min={1} max={999}
+              value={typed} onChange={e => setTyped(e.target.value)} />
+            <button type="submit" className="btn btn-primary" disabled={!(n >= 1 && n <= 999)}>{t('practice.count.save')}</button>
+            <button type="button" className="btn btn-ghost practice-skip" onClick={() => setEnded(null)}>{t('practice.skip')}</button>
+          </div>
+        </form>
+      </>
     );
   }
   return (
     <>
-      <div role="status" className="practice-told">
-        {silent && <p>{t('practice.noSound')}</p>}
-        {told && <p>{t(reached ? 'practice.told.countGoal' : told.best ? 'practice.told.countBest' : 'practice.told.count', { n: told.n })}</p>}
-      </div>
+      {status}
       {reached && (
-        <button type="button" className="btn btn-primary btn-block" onClick={next?.open ?? onChoose}>
+        <button ref={onward} type="button" className="btn btn-primary btn-block" onClick={next?.open ?? onChoose}>
           {next ? t('practice.nextPart', { name: next.name }) : t('practice.choose')} <Icon name="arrowRight" size={18} />
         </button>
       )}
       <div className="practice-buttons">
-        <button type="button" className={`btn ${reached ? 'btn-secondary' : 'btn-primary'}`} onClick={() => (playing ? player.stop() : begin())}>
+        <button ref={reached ? undefined : onward} type="button" className={`btn ${reached ? 'btn-secondary' : 'btn-primary'}`} onClick={() => (playing ? player.stop() : begin())}>
           <Icon name={playing ? 'stop' : 'clock'} size={18} /> {t(playing ? 'practice.stop' : 'practice.count.start')}
         </button>
         {playing && (
-          <span className="practice-clock readout" role="timer">
-            {playing.countIn > 0 ? playing.countIn : t('practice.count.left', { n: Math.max(0, seconds - playing.beat) })}
+          <span className="practice-clock readout" role="timer" aria-label={t('practice.count.time')}>
+            {playing.countIn > 0 ? t('practice.countIn', { n: playing.countIn }) : t('practice.count.left', { n: Math.max(0, seconds - playing.beat) })}
           </span>
         )}
       </div>

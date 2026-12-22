@@ -11,12 +11,14 @@ class FakeParam {
   cancelScheduledValues() {}
 }
 let now = 0;
+let latency = 0;
 let started: { at: number; stopped: number | null }[] = [];
 class FakeContext {
   sampleRate = 8000;
   state = 'running';
   destination = {};
   get currentTime() { return now; }
+  get outputLatency() { return latency; }
   createBuffer(_: number, length: number) { return { length, getChannelData: () => new Float32Array(length) }; }
   createGain() { return { gain: new FakeParam(), connect: (to: unknown) => to }; }
   createBufferSource() {
@@ -49,7 +51,7 @@ const pass = (seconds: number) => {
 const times = () => started.map(s => Number((s.at - 0.1).toFixed(2)));
 
 describe('the loop player', () => {
-  beforeEach(() => { vi.useFakeTimers(); now = 0; started = []; });
+  beforeEach(() => { vi.useFakeTimers(); now = 0; latency = 0; started = []; });
   afterEach(() => { stopPlayback(); vi.useRealTimers(); });
 
   it('counts in, goes round and ends by itself', () => {
@@ -63,7 +65,7 @@ describe('the loop player', () => {
     expect(loop.position()).toMatchObject({ lap: 1 });
     expect(onEnd).not.toHaveBeenCalled();
     pass(1.1);
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ finished: true, laps: 2 });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ finished: true, laps: 2, seconds: expect.closeTo(4, 1) });
     expect(loop.position()).toBeNull();
     // Two clicks to count in, then a click, and a click with a note, twice.
     expect(times()).toEqual([0, 1, 2, 3, 3, 4, 5, 5]);
@@ -99,21 +101,61 @@ describe('the loop player', () => {
     pass(4.5);
     loop.stop();
     loop.stop();
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ finished: false, laps: 2 });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ finished: false, laps: 2, seconds: expect.closeTo(4.4, 1) });
     const count = started.length;
     pass(3);
     expect(started).toHaveLength(count);
   });
 
-  it('gives way to another playback, and leaves out what a sleeping computer missed', () => {
+  it('never moves back while the tempo is dragged, heard late over Bluetooth', () => {
+    latency = 0.25;
+    const loop = startLoop(PLAN, { tempo: 60, countIn: false, notes: false })!;
+    pass(1);
+    let before = loop.position()!.tick;
+    for (const tempo of [70, 90, 120, 160, 200, 150, 90]) {
+      loop.setTempo(tempo);
+      expect(loop.position()!.tick).toBeCloseTo(before, 5);
+      pass(0.05);
+      const after = loop.position()!.tick;
+      expect(after).toBeGreaterThan(before);
+      expect(after - before).toBeLessThan(0.05 * 48 * (200 / 60) + 0.1);
+      before = after;
+    }
+  });
+
+  it('ends when its last beat has been heard, not when it was sent', () => {
+    latency = 0.3;
     const onEnd = vi.fn();
-    startLoop(PLAN, { tempo: 60, countIn: false, notes: false, onEnd });
-    pass(0.5);
-    now += 10;
-    vi.advanceTimersByTime(50);
+    startLoop(PLAN, { tempo: 60, laps: 1, countIn: false, onEnd });
+    pass(2.3);
+    expect(onEnd).not.toHaveBeenCalled();
     pass(0.2);
-    // Not the ten seconds of clicks that were due meanwhile, all at once.
-    expect(started.length).toBeLessThan(4);
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  it('schedules further ahead as soon as the page is hidden', () => {
+    startLoop(PLAN, { tempo: 60, countIn: false, notes: false });
+    pass(0.2);
+    expect(times()).toEqual([0]);
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(times()).toEqual([0, 1]);
+    hidden.mockRestore();
+  });
+
+  it('stops after a computer slept, and does not count what nobody heard', () => {
+    const onEnd = vi.fn();
+    startLoop(PLAN, { tempo: 60, laps: 3, countIn: false, onEnd });
+    pass(2.5);
+    now += 60;
+    vi.advanceTimersByTime(50);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ finished: false, laps: 1, seconds: expect.closeTo(3, 1) });
+  });
+
+  it('gives way to another playback', () => {
+    const onEnd = vi.fn();
+    startLoop(PLAN, { tempo: 60, countIn: false, onEnd });
+    pass(0.5);
     playNotes([60]);
     expect(onEnd).toHaveBeenCalledOnce();
   });

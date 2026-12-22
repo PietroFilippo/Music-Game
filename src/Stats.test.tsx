@@ -7,6 +7,7 @@ import { dueItems, getAttempts, recordAttempt, setAskedTest } from './store/atte
 
 // Stats on its own: every stored answer is to a question the course asks.
 beforeEach(() => setAskedTest(() => true));
+import { addFreePlay, allPractice, saveTempo } from './store/practice';
 import { getScore, recordScore } from './store/scores';
 
 function showStats(props: { onBack?: () => void; onStart?: (id: string) => void } = {}) {
@@ -97,14 +98,17 @@ describe('stats resets and reviews', () => {
     expect(button('Reset all progress')).toBeDefined();
   });
 
-  it('resets all scores and answer history', () => {
+  it('resets all scores, answer history and exercises, and keeps free-play notes', () => {
     recordScore('pauta-i', 80, 'none');
     recordAttempt('pauta-i', 'g/4', 'correct', 900);
     recordAttempt('oitavas', 'octave-5:3', 'wrong', 900);
+    saveTempo('swing', 'line', 90);
+    addFreePlay({ at: '2026-12-01T10:00:00.000Z', seconds: 60, note: 'a riff' });
     const { button, confirm } = showStats();
     fireEvent.click(button('Reset all progress'));
     confirm();
     expect(getScore('pauta-i')).toBeUndefined();
+    expect(allPractice()).toMatchObject({ exercises: {}, freePlay: [{ note: 'a riff' }] });
     expect(getAttempts('pauta-i')).toEqual({});
     expect(getAttempts('oitavas')).toEqual({});
     expect(screen.queryByText(/due for review/)).toBeNull();

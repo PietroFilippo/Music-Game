@@ -2,7 +2,7 @@ import type { Language } from '../types';
 import { allAttempts, mergeAttempts, parseAttempts, saveAllAttempts } from './attempts';
 import { allPractice, mergePractice, parsePractice, saveAllPractice } from './practice';
 import { allScores, mergeScores, parseScores, saveAllScores } from './scores';
-import { readStored, writeStored } from './storage';
+import { PROGRESS_CHANGED, readStored, writeStored } from './storage';
 
 // Moving progress between the browser and the desktop app, which keep separate
 // storage. An export holds scores, answer history and practice, not settings: those
@@ -72,7 +72,7 @@ export function checkImport(text: string): ImportCheck {
     plays: scores.newPlays,
     topics: scores.topics,
     answers: attempts.changed,
-    practice: mergePractice(allPractice(), incomingPractice).added,
+    practice: mergePractice(allPractice(), incomingPractice).changes,
     /** False if storage refused part of the import. */
     apply: () => {
       // Merged again with what is stored now, so answers given since the
@@ -82,12 +82,9 @@ export function checkImport(text: string): ImportCheck {
       const answers = mergeAttempts(allAttempts(), incomingAttempts);
       const savedAttempts = answers.changed === 0 || saveAllAttempts(answers.merged);
       const practice = mergePractice(allPractice(), incomingPractice);
-      const savedPractice = practice.added === 0 || saveAllPractice(practice.merged);
+      const savedPractice = practice.changes === 0 || saveAllPractice(practice.merged);
       window.dispatchEvent(new Event(PROGRESS_CHANGED));
       return savedScores && savedAttempts && savedPractice;
     },
   };
 }
-
-/** Dispatched on window after an import, so open screens can read progress again. */
-export const PROGRESS_CHANGED = 'musicgame:progress-changed';

@@ -44,8 +44,8 @@ export interface LoopOptions {
   onEnd?: (end: LoopEnd) => void;
 }
 
-/** How a playback ended: after its last lap or stopped before it, and the whole laps it played. */
-export interface LoopEnd { finished: boolean; laps: number }
+/** How a playback ended: after its last lap or stopped before it, the whole laps it played, and for how long after the count-in. */
+export interface LoopEnd { finished: boolean; laps: number; seconds: number }
 
 export interface LoopPosition {
   /** Ticks into the lap; negative while counting in. */
@@ -74,6 +74,8 @@ const TONES: Record<LoopVoice['tone'], { damping: number; hold: number; gain: nu
   mute: { damping: 0.972, hold: 0.24, gain: 1.4 },
   dead: { damping: 0.75, hold: 0.06, gain: 1.5 },
 };
+/** Notes this late, in seconds, mean that nothing was heard for a while: a sleeping computer, a frozen page. */
+const STALLED = 1;
 /** The longest a change of pitch takes to arrive, in seconds. */
 const GLIDE = 0.14;
 /** Buffers of notes that change pitch are read faster, so they are made longer. */
@@ -111,11 +113,12 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
 
   const out = ctx.createGain();
   out.connect(ctx.destination);
-  // Where the tempo last changed: the time of a tick follows from it. The one before still holds for what has not sounded yet.
-  let anchor = { time: ctx.currentTime + 0.1, tick: -lead, rate: secondsPerTick(tempo) };
-  let before = anchor;
-  let scheduled = anchor.time;
-  const timeOf = (tick: number) => anchor.time + (tick - anchor.tick) * anchor.rate;
+  // The tempo from each change on: the time of a tick follows from it. The earlier ones hold for what is still to be heard.
+  const tempos = [{ time: ctx.currentTime + 0.1, tick: -lead, rate: secondsPerTick(tempo) }];
+  const begins = tempos[0].time + lead * tempos[0].rate;
+  const newest = () => tempos[tempos.length - 1];
+  let scheduled = newest().time;
+  const timeOf = (tick: number) => newest().time + (tick - newest().tick) * newest().rate;
   let playing: { source: AudioBufferSourceNode; ends: number }[] = [];
 
   const sound = (item: Item, at: number) => {
@@ -126,16 +129,19 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
     }
     if (item.voice && notes) {
       const { voice } = item;
-      const { hold, buffer } = holdOf(voice, anchor.rate);
+      const { rate } = newest();
+      const { hold, buffer } = holdOf(voice, rate);
       const start = at + (voice.delay ?? 0);
       const source = pluck(ctx, out, buffer, start, voice.gain * TONES[voice.tone].gain, hold);
       let from = 0;
-      for (const bend of voice.bends ?? []) {
-        const begins = start + bend.tick * anchor.rate;
-        source.playbackRate.setValueAtTime(ratio(from), begins);
-        source.playbackRate.linearRampToValueAtTime(ratio(bend.semitones), begins + Math.min(GLIDE, voice.ticks * anchor.rate / 3));
+      (voice.bends ?? []).forEach((bend, i, bends) => {
+        const at = start + bend.tick * rate;
+        // One change arrives before the next one starts.
+        const room = ((bends[i + 1]?.tick ?? voice.ticks) - bend.tick) * rate;
+        source.playbackRate.setValueAtTime(ratio(from), at);
+        source.playbackRate.linearRampToValueAtTime(ratio(bend.semitones), at + Math.min(GLIDE, room * 0.8, voice.ticks * rate / 3));
         from = bend.semitones;
-      }
+      });
       if (voice.vibrato) {
         // A slow vibrato that starts once the note has been heard still.
         for (let t = 0.3; t + 0.2 < hold; t += 0.2) {
@@ -150,16 +156,23 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
 
   let stopped = false;
   // The moment being heard: the clock runs ahead of the speakers, by a lot over Bluetooth.
+  const heardTime = () => ctx.currentTime - (ctx.outputLatency || 0);
   const heard = () => {
-    const now = ctx.currentTime - (ctx.outputLatency || 0);
-    const { time, tick, rate } = now >= anchor.time ? anchor : before;
+    const now = heardTime();
+    while (tempos.length > 1 && tempos[1].time <= now) tempos.shift();
+    const [{ time, tick, rate }] = tempos;
     return Math.min(endTick, tick + (now - time) / rate);
   };
-  const finish = (finished: boolean) => {
+  const finish = (finished: boolean, stalledAt?: number) => {
     if (stopped) return;
     stopped = true;
-    const played = finished ? laps! : Math.max(0, Math.floor(heard() / plan.length));
+    const end = {
+      finished,
+      laps: finished ? laps! : Math.max(0, Math.floor((stalledAt ?? heard()) / plan.length)),
+      seconds: Math.max(0, (stalledAt === undefined ? heardTime() : timeOf(stalledAt)) - begins),
+    };
     window.clearInterval(timer);
+    document.removeEventListener('visibilitychange', pump);
     release();
     const now = ctx.currentTime;
     out.gain.cancelScheduledValues(now);
@@ -169,34 +182,41 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
       if (ends < now) continue;
       try { source.stop(now + 0.3); } catch { /* already stopped */ }
     }
-    onEnd?.({ finished, laps: played });
+    onEnd?.(end);
   };
   const pump = () => {
     const now = ctx.currentTime;
+    // Going on in the middle would leave a hole in the time, and count as played what nobody heard.
+    if (next && now - timeOf(next.tick) > STALLED) return finish(false, next.tick);
     const horizon = now + (document.hidden ? AHEAD_HIDDEN : AHEAD);
     while (next && timeOf(next.tick) < horizon) {
       const at = timeOf(next.tick);
-      // After a stall (a computer waking up), what is late is left out instead of sounding all at once.
+      // After a short stall, what is late is left out instead of sounding all at once.
       if (at > now - 0.05) sound(next, Math.max(at, now));
       next = items.next().value;
     }
     scheduled = Math.max(scheduled, horizon);
     playing = playing.filter(p => p.ends > now);
-    if (now >= timeOf(endTick)) finish(true);
+    if (heard() >= endTick) finish(true);
   };
   const release = claimPlayback(() => finish(false));
   const timer = window.setInterval(pump, EVERY);
+  // A page that is being hidden schedules further ahead at once, before its timers slow down.
+  document.addEventListener('visibilitychange', pump);
   pump();
 
   return {
     stop: () => finish(false),
     setTempo: bpm => {
       const rate = secondsPerTick(bpm);
-      if (stopped || rate === anchor.rate) return;
+      const last = newest();
+      if (stopped || rate === last.rate) return;
       // What is already scheduled keeps its time: the new tempo starts right after it.
-      const from = Math.max(scheduled, anchor.time);
-      before = anchor;
-      anchor = { time: from, tick: anchor.tick + (from - anchor.time) / anchor.rate, rate };
+      const from = Math.max(scheduled, last.time);
+      const tick = last.tick + (from - last.time) / last.rate;
+      if (tick >= endTick) return;
+      if (from === last.time) last.rate = rate;
+      else tempos.push({ time: from, tick, rate });
     },
     setNotes: on => { notes = on; },
     position: () => {

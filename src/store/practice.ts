@@ -1,5 +1,6 @@
 import { isPracticeId, type PracticeId } from '../practice/ids';
-import { readStored, writeStored } from './storage';
+import { clampTempo } from '../practice/progress';
+import { PROGRESS_CHANGED, readStored, writeStored } from './storage';
 
 // What was practiced: for each exercise, the tempo each of its parts goes on
 // from, its best clean tempo and its last tries; and the free-play sessions
@@ -36,12 +37,18 @@ export interface PracticeLog { exercises: Partial<Record<PracticeId, ExerciseRec
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const isAmount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const isDate = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value));
-const byDate = (a: { at: string }, b: { at: string }) => a.at.localeCompare(b.at);
+/** Entries in the order of their dates, one for each: they are known by their date. */
+function inOrder<T extends { at: string }>(entries: T[]): T[] {
+  const byDate = new Map(entries.map(entry => [entry.at, entry]));
+  return [...byDate.values()].sort((a, b) => a.at.localeCompare(b.at));
+}
+/** Dates written in one way, so they compare as text. */
+const dateOf = (at: string) => new Date(at).toISOString();
 
 function parseRun(value: unknown): PracticeRun[] {
   if (!isObject(value) || !isDate(value.at) || typeof value.part !== 'string' || !isAmount(value.tempo) || !isAmount(value.seconds)) return [];
   return [{
-    at: value.at, part: value.part, tempo: value.tempo, seconds: value.seconds,
+    at: dateOf(value.at), part: value.part, tempo: value.tempo, seconds: value.seconds,
     clean: typeof value.clean === 'boolean' ? value.clean : null,
     ...(isAmount(value.count) && { count: value.count }),
   }];
@@ -49,9 +56,10 @@ function parseRun(value: unknown): PracticeRun[] {
 
 function parseParts(value: unknown): Record<string, PartRecord> {
   if (!isObject(value)) return {};
-  return Object.fromEntries(Object.entries(value).filter(([id, part]) => id !== '__proto__' && isObject(part)).map(([id, part]) => {
+  // No part is called "constructor": a name every object has would be found where nothing was saved.
+  return Object.fromEntries(Object.entries(value).filter(([id, part]) => !(id in Object.prototype) && isObject(part)).map(([id, part]) => {
     const { tempo, best } = part as Record<string, unknown>;
-    return [id, { ...(isAmount(tempo) && { tempo }), ...(isAmount(best) && { best }) }];
+    return [id, { ...(isAmount(tempo) && { tempo: clampTempo(tempo) }), ...(isAmount(best) && { best }) }];
   }));
 }
 
@@ -62,29 +70,37 @@ export function parsePractice(saved: unknown): PracticeLog {
   if (isObject(saved.exercises)) {
     for (const [id, record] of Object.entries(saved.exercises)) {
       if (!isPracticeId(id) || !isObject(record)) continue;
-      log.exercises[id] = { parts: parseParts(record.parts), runs: Array.isArray(record.runs) ? record.runs.flatMap(parseRun) : [] };
+      log.exercises[id] = { parts: parseParts(record.parts), runs: Array.isArray(record.runs) ? inOrder(record.runs.flatMap(parseRun)) : [] };
     }
   }
   if (Array.isArray(saved.freePlay)) {
-    log.freePlay = saved.freePlay.flatMap((entry): FreePlay[] => (
+    log.freePlay = inOrder(saved.freePlay.flatMap((entry): FreePlay[] => (
       isObject(entry) && isDate(entry.at) && isAmount(entry.seconds) && typeof entry.note === 'string'
-        ? [{ at: entry.at, seconds: entry.seconds, note: entry.note.slice(0, MAX_NOTE) }] : []));
+        ? [{ at: dateOf(entry.at), seconds: entry.seconds, note: entry.note.slice(0, MAX_NOTE) }] : [])));
   }
   return log;
 }
 
+const NOTHING: PracticeLog = { exercises: {}, freePlay: [] };
 // The checked log by the saved value it came from: the same object as long as nothing was saved since.
 const checked = new WeakMap<object, PracticeLog>();
 
 /** Everything practiced. It is shared between calls: copy it before changing anything in it. */
 export function allPractice(): PracticeLog {
   const saved = readStored(KEY);
-  if (!isObject(saved)) return { exercises: {}, freePlay: [] };
+  if (!isObject(saved)) return NOTHING;
   let log = checked.get(saved);
   if (!log) checked.set(saved, log = parsePractice(saved));
   return log;
 }
 export const saveAllPractice = (log: PracticeLog): boolean => writeStored(KEY, log);
+
+/** Saves the log and has the open screens read it again: a try can end after the list behind it was drawn. */
+function save(log: PracticeLog): boolean {
+  const saved = saveAllPractice(log);
+  if (saved) window.dispatchEvent(new Event(PROGRESS_CHANGED));
+  return saved;
+}
 
 export const practiceRecord = (id: PracticeId): ExerciseRecord | undefined => allPractice().exercises[id];
 /** When an exercise was last practiced, as an ISO date. */
@@ -92,7 +108,7 @@ export const lastPracticed = (id: PracticeId): string | undefined => practiceRec
 
 function update(id: PracticeId, change: (record: ExerciseRecord) => ExerciseRecord): boolean {
   const log = allPractice();
-  return saveAllPractice({ ...log, exercises: { ...log.exercises, [id]: change(log.exercises[id] ?? { parts: {}, runs: [] }) } });
+  return save({ ...log, exercises: { ...log.exercises, [id]: change(log.exercises[id] ?? { parts: {}, runs: [] }) } });
 }
 
 /** Remembers the tempo a part was left at. */
@@ -123,44 +139,45 @@ export function settleRun(
 
 export function addFreePlay(entry: FreePlay): boolean {
   const log = allPractice();
-  return saveAllPractice({ ...log, freePlay: [...log.freePlay, { ...entry, note: entry.note.slice(0, MAX_NOTE) }] });
+  return save({ ...log, freePlay: [...log.freePlay, { ...entry, note: entry.note.slice(0, MAX_NOTE) }] });
 }
 export function removeFreePlay(at: string): boolean {
   const log = allPractice();
-  return saveAllPractice({ ...log, freePlay: log.freePlay.filter(entry => entry.at !== at) });
+  return save({ ...log, freePlay: log.freePlay.filter(entry => entry.at !== at) });
 }
 /** Forgets every try and tempo; the free-play sessions stay. */
-export const resetExercises = (): boolean => saveAllPractice({ ...allPractice(), exercises: {} });
+export const resetExercises = (): boolean => save({ ...allPractice(), exercises: {} });
 
-/** Joins two lists by date, so the same entry is kept once. */
-function union<T extends { at: string }>(mine: T[], theirs: T[]): T[] {
-  const known = new Set(mine.map(entry => entry.at));
-  return [...mine, ...theirs.filter(entry => !known.has(entry.at))].sort(byDate);
-}
+const settled = (run: PracticeRun) => run.clean !== null || run.count !== undefined;
+const lastRunOf = (runs: PracticeRun[], part: string) => runs.filter(run => run.part === part).at(-1)?.at ?? '';
 
 /**
  * Adds an imported log to this one: tries and sessions are joined by date, the
- * best result keeps the higher value, and the tempo to go on from is the one of
- * whoever practiced the exercise last. `added` counts what is new.
+ * best result keeps the higher value, and a part goes on from the tempo of
+ * whoever practiced it last. `changes` counts what the import adds or updates.
  */
-export function mergePractice(current: PracticeLog, incoming: PracticeLog): { merged: PracticeLog; added: number } {
+export function mergePractice(current: PracticeLog, incoming: PracticeLog): { merged: PracticeLog; changes: number } {
   const exercises = { ...current.exercises };
-  let added = 0;
+  let changes = 0;
   for (const [id, theirs] of Object.entries(incoming.exercises) as [PracticeId, ExerciseRecord][]) {
     const mine = current.exercises[id] ?? { parts: {}, runs: [] };
-    const runs = union(mine.runs, theirs.runs);
-    const newer = (theirs.runs.at(-1)?.at ?? '') > (mine.runs.at(-1)?.at ?? '');
-    const parts: Record<string, PartRecord> = { ...theirs.parts, ...mine.parts };
+    const known = new Map(mine.runs.map(run => [run.at, run]));
+    // The same try on both sides keeps the answer that one of them has.
+    const news = theirs.runs.filter(run => { const own = known.get(run.at); return !own || (!settled(own) && settled(run)); });
+    const runs = inOrder([...mine.runs, ...news]).slice(-MAX_RUNS);
+    changes += news.filter(run => runs.includes(run)).length;
+    const parts = { ...mine.parts };
     for (const [part, record] of Object.entries(theirs.parts)) {
-      const own = mine.parts[part];
-      if (!own) continue;
+      const own = mine.parts[part] ?? {};
+      const theirsIsLater = lastRunOf(theirs.runs, part) > lastRunOf(mine.runs, part);
+      const tempo = own.tempo === undefined || theirsIsLater ? record.tempo ?? own.tempo : own.tempo;
       const best = Math.max(own.best ?? 0, record.best ?? 0);
-      parts[part] = { ...own, ...(newer && record.tempo !== undefined && { tempo: record.tempo }), ...(best > 0 && { best }) };
+      if (tempo !== own.tempo || best !== (own.best ?? 0)) changes++;
+      parts[part] = { ...(tempo !== undefined && { tempo }), ...(best > 0 && { best }) };
     }
-    added += runs.length - mine.runs.length;
-    exercises[id] = { parts, runs: runs.slice(-MAX_RUNS) };
+    exercises[id] = { parts, runs };
   }
-  const freePlay = union(current.freePlay, incoming.freePlay);
-  added += freePlay.length - current.freePlay.length;
-  return { merged: { exercises, freePlay }, added };
+  const freePlay = inOrder([...incoming.freePlay, ...current.freePlay]);
+  changes += freePlay.length - current.freePlay.length;
+  return { merged: { exercises, freePlay }, changes };
 }
