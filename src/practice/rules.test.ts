@@ -7,7 +7,7 @@ import { hasWords, matches, NO_FILTERS, pickExercise } from './pick';
 import { loadPrefs, savePrefs } from './prefs';
 import { afterTry, lapsFor } from './progress';
 import { clock, elapsed, loadSession, LONGEST, saveSession } from './session';
-import { describeBars, describeGrip } from './describe';
+import { describeBars, describeGrip, describeStaff } from './describe';
 import { t } from '../i18n';
 import { bar } from './pattern';
 import { chordText, prose } from './text';
@@ -83,7 +83,8 @@ describe('what to do after a try', () => {
   it('goes on to a new line, at the same tempo, after one that had been seen', () => {
     expect(tried({ seen: true })).toEqual({ verdict: 'learned', tempo: 60 });
     expect(tried({ seen: true, tempo: 80 })).toEqual({ verdict: 'learned', tempo: 80 });
-    expect(tried({ seen: true, clean: false })).toEqual({ verdict: 'again', tempo: 60 });
+    // However many times: the tempo is that of the lines read at first sight.
+    for (const misses of [0, 1, 4]) expect(tried({ seen: true, clean: false, misses })).toEqual({ verdict: 'again', tempo: 60 });
   });
   it('plays about twenty seconds, and three times at least', () => {
     expect(lapsFor(1, 60)).toBe(5);
@@ -139,6 +140,15 @@ describe('texts and pictures', () => {
       .toBe('Measure 1. 1: string 6 fret 3 (down, finger 1, palm muted), hammer-on string 6 fret 5 (finger 3, with vibrato); 2: strings 5 to 1 muted (up); 3: rest.');
     expect(describeBars([bar('q*4', '[320003]*4')], say, 'en')[0]).toMatch(/fret 3; 2: the same; 3: the same; 4: the same\.$/);
     expect(describeGrip({ name: 'C', chart: 'x32010', fingers: 'x32-1-' }, say)).toBe('From string 6 to 1: x 3 2 0 1 0. Fingers: - 3 2 - 1 -.');
+  });
+  it('says a line to read by its figures and where they sit, once when it is all on one note', () => {
+    const say = (key: string, vars?: Record<string, string | number>) => t(key, 'en', vars);
+    const [first, second] = describeStaff([bar('qr 8 8 h', '3/5*3'), bar('q. 8 h', '=3/5 3/5 3/5')], say, 'en');
+    expect(first).toMatch(/^4\/4, no key signature\. Measure 1\. an upright zigzag rest; .*joined.*in the 3rd space; /);
+    expect(`${first}${second}`.match(/3rd space/g)).toHaveLength(1);
+    expect(second).toContain('with a dot after it, tied to the one before');
+    const key = { ...bar('q q h', '2/3 1/2 3/0'), key: 'G' as const };
+    expect(describeStaff([key], say, 'en')[0]).toMatch(/^4\/4, a key signature of one sharp\. .*on the 4th line; .*on the 5th line; .*on the 2nd line\.$/);
   });
   it('draws a grip with its fingers, its bar and the strings left out', () => {
     const am = gripShape({ name: 'Am', chart: '577555', fingers: '134111' });

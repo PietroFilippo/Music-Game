@@ -268,6 +268,57 @@ describe('an exercise', () => {
     expect(practiceRecord('read-first')!.parts.high.best).toBe(50);
   });
 
+  it('knows a line as new until it is really read, and as seen as soon as its tab is opened', async () => {
+    await openExercise('read-first');
+    const best = () => practiceRecord('read-first')?.parts.high?.best;
+    // Stopped while counting in: nothing was read yet.
+    click('Play along');
+    act(() => { last.options.onEnd!({ finished: false, laps: 0, seconds: 0, tempo: 50 }); });
+    expect(screen.getByText(/^Look the line over/)).toBeDefined();
+    // The tab opened in the middle of the try.
+    click('Play along');
+    click('Tab');
+    finish();
+    expect(screen.getByText('Was it clean?')).toBeDefined();
+    click('Yes, right');
+    expect(best()).toBeUndefined();
+    fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
+    // Stopped halfway: part of it was read.
+    click('Play along');
+    act(() => { last.options.onEnd!({ finished: false, laps: 0, seconds: 6, tempo: 50 }); });
+    expect(screen.getByText(/^You have seen this line/)).toBeDefined();
+    fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
+    click('Play along');
+    act(() => { last.options.onEnd!({ finished: false, laps: 0, seconds: 0, tempo: 50 }); });
+    click('Play along');
+    finish();
+    click('Yes, right');
+    expect(best()).toBe(50);
+  });
+
+  it('slows down after two new lines missed in a row, not after a line that is being learned', async () => {
+    await openExercise('read-first');
+    const miss = () => { click('Play along'); finish(); click('Not yet'); };
+    miss();
+    miss();
+    miss();
+    expect(practiceRecord('read-first')!.parts.high.tempo).toBe(50);
+    fireEvent.click(screen.getAllByRole('button', { name: 'New line' })[0]);
+    miss();
+    expect(practiceRecord('read-first')!.parts.high.tempo).toBe(45);
+    // Only what a new line asks for: the end of it, not one measure.
+    expect(screen.getByText('A new line, slower: 45 bpm. What counts is reaching the end.')).toBeDefined();
+  });
+
+  it('goes back to the whole line when its tab is put away with the measures to repeat', async () => {
+    await openExercise('read-first');
+    click('Tab');
+    click('Measure 2');
+    click('Tab');
+    click('Play along');
+    expect(last.plan.length).toBe(4 * 192);
+  });
+
   it('says that a line has notes missed in the quizzes, and names them only with the tab', async () => {
     recordAttempt('primeira-posicao', 'find-c/5', 'wrong', 900);
     vi.spyOn(Math, 'random').mockReturnValue(0.4);

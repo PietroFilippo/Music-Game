@@ -1,7 +1,7 @@
 import { OPEN_STRING_MIDI } from '../music/guitar';
+import type { ScaleKind } from '../music/scales';
 import { bar, type Bar } from './pattern';
-import type { Mode } from './lines';
-import { writtenKey } from './staff-room';
+import { nameOf, writtenKey } from './staff-room';
 
 // Shapes that move along the neck: written once, from the root A or D, and
 // played from any root by moving every fret by the same distance. None of them
@@ -21,12 +21,12 @@ const MINOR: readonly Spelling[] = [
   { root: 'F#' }, { root: 'G', flats: true }, { root: 'G#' }, { root: 'A' }, { root: 'Bb', flats: true }, { root: 'B' },
 ];
 /** The chord on a root: its triad is spelled like the scale, but for the two roots that have two names. */
-const chordSpelling = (pitch: number, mode: Mode): Spelling => {
+const chordSpelling = (pitch: number, mode: ScaleKind): Spelling => {
   if (pitch === 1) return { root: 'C#', ...(mode === 'major' && { respell: 'f=e#' }) };
   if (pitch === 8) return { root: 'Ab', flats: true, ...(mode === 'minor' && { respell: 'b=cb' }) };
   return (mode === 'major' ? MAJOR : MINOR)[pitch];
 };
-const scaleSpelling = (pitch: number, mode: Mode): Spelling => (mode === 'major' ? MAJOR : MINOR)[pitch];
+const scaleSpelling = (pitch: number, mode: ScaleKind): Spelling => (mode === 'major' ? MAJOR : MINOR)[pitch];
 /** The name of a key's root, as the exercise that is played in it writes it: "Db", "C#". */
 export const keyRoot = (pitch: number, names: 'major' | 'minor' | 'root'): string =>
   (names === 'root' ? chordSpelling(pitch, 'major') : scaleSpelling(pitch, names)).root;
@@ -42,9 +42,17 @@ function distance(rows: readonly string[], from: number, to: number): number {
   return by - 12 * Math.floor((lowest + by - 1) / 12);
 }
 
+/** The highest fret of the keys that are drawn: past it the body of the guitar is in the way. Any key can still be chosen. */
+const COMFORTABLE = 14;
+/** A key at random, other than the one there is. */
+export function drawKey(inKey: (pitch: number) => Bar[], not?: number): number {
+  const keys = Array.from({ length: 12 }, (_, p) => p).filter(p => p !== not && inKey(p).every(b => b.events.every(e => e.notes.every(n => n.fret <= COMFORTABLE))));
+  return keys[Math.floor(Math.random() * keys.length)];
+}
+
 /** Whole measures of eighths with a long note at the end, for a run of so many notes: 13, 15, 19 or 23. */
 const RUNS: Record<number, readonly string[]> = {
-  13: ['8*8', '8*4 h'], 15: ['8*8', '8*6 q'], 19: ['8*8', '8*8', 'q q h'], 23: ['8*8', '8*8', '8*6 q'],
+  13: ['8*8', '8*4 h'], 15: ['8*8', '8*6 q'], 19: ['8*8', '8*8', '8 8 h.'], 23: ['8*8', '8*8', '8*6 q'],
 };
 
 const words = (row: string) => row.split(' ');
@@ -78,7 +86,7 @@ const pitchAt = (note: string) => { const [string, fret] = note.split('/').map(N
 /** Major and minor on one root, each from its lowest root to the top, down and back. */
 export function triadIn(shape: TriadShape, pitch: number): Bar[] {
   const by = distance([shape.major, shape.minor], A, pitch);
-  const quality = (mode: Mode) => {
+  const quality = (mode: ScaleKind) => {
     const [notes, fingers] = mode === 'major' ? [shape.major, shape.majorFingers] : [shape.minor, shape.minorFingers];
     const from = words(notes).findIndex(note => pitchAt(note) === A);
     const { root, ...spelled } = chordSpelling(pitch, mode);
@@ -91,7 +99,7 @@ export function triadIn(shape: TriadShape, pitch: number): Bar[] {
 export interface ScaleShape {
   /** The pitch class it is written from. */
   from: number;
-  mode: Mode;
+  mode: ScaleKind;
   notes: string;
   fingers: string;
   /** Ends its way up on a long note at the top and begins again from there: a scale of two octaves. */
@@ -111,7 +119,4 @@ export function scaleIn({ from, mode, notes, fingers, twice }: ScaleShape, pitch
 }
 
 /** The notes of some bars by name, "A C# E", in the order they come. */
-export const namesIn = (bars: readonly Bar[]): string => [...new Set(bars.flatMap(b => b.events.flatMap(e => e.notes.map(note => {
-  const [name] = writtenKey(note, b).split('/');
-  return name[0].toUpperCase() + name.slice(1);
-}))))].join(' ');
+export const namesIn = (bars: readonly Bar[]): string => [...new Set(bars.flatMap(b => b.events.flatMap(e => e.notes.map(note => nameOf(writtenKey(note, b))))))].join(' ');

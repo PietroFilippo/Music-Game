@@ -61,7 +61,7 @@ export const READING: Exercise[] = [
     parts: [
       rhythm({
         id: 'quarters', name: { pt: 'Semínimas, mínimas e pausas', en: 'Quarters, halves and rests' }, tempo: { start: 60, goal: 100 },
-      }, { plain: ['q q', 'q q', 'h'], about: ['q qr', 'qr q', 'q q'], strokes: 24 }),
+      }, { plain: ['q q', 'q q', 'h'], about: ['q qr', 'qr q'], strokes: 24 }),
       rhythm({
         id: 'eighths', name: { pt: 'Colcheias', en: 'Eighths' }, tempo: { start: 60, goal: 96 },
         note: { pt: 'Palheta para baixo no tempo e para cima no “e”.', en: 'Pick down on the beat and up on the “and”.' },
@@ -104,7 +104,7 @@ export const READING: Exercise[] = [
     how: [
       LOOK,
       { pt: 'Mão na primeira posição: cada dedo cuida de uma casa, da 1 à 4. Olhe para a pauta, não para a mão.', en: 'Hand in first position: one finger per fret, from 1 to 4. Keep your eyes on the staff, not on your hand.' },
-      { pt: 'Leia os desenhos, não nota por nota: sobe por graus, repete, salta uma terça.', en: 'Read shapes instead of single notes: going up by step, repeating, skipping a third.' },
+      { pt: 'Leia os desenhos, não nota por nota: sobe por graus conjuntos, repete, salta uma terça.', en: 'Read shapes instead of single notes: going up by step, repeating, skipping a third.' },
       GO_ON, CHECK,
     ],
     parts: [
@@ -180,7 +180,7 @@ export const READING: Exercise[] = [
     },
     before: ['fifth-position', 'read-first'],
     how: [
-      { pt: 'Um dedo por casa, da 5 à 8. {B} pede um esticão: casa 9 da corda 4 ou casa 4 da corda 3.', en: 'One finger per fret, from 5 to 8. {B} needs a stretch: fret 9 on string 4, or fret 4 on string 3.' },
+      { pt: 'Um dedo por casa, da 5 à 8. Três notas não cabem ali: o {B} da 3ª linha, o {F#} do 1º espaço e o {C#} da 1ª linha suplementar abaixo da pauta. Abra a mão: dedo 4 na casa 9 ou dedo 1 na casa 4.', en: 'One finger per fret, from 5 to 8. Three notes do not fit there: {B} on the 3rd line, {F#} in the 1st space and {C#} on the 1st ledger line below. Stretch for them: finger 4 at fret 9 or finger 1 at fret 4.' },
       LOOK,
       { pt: 'Nenhuma corda solta: se a mão quiser voltar para a casa 1, baixe o andamento.', en: 'No open strings: if your hand wants to go back to fret 1, lower the tempo.' },
       GO_ON, CHECK,

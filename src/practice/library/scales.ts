@@ -104,12 +104,12 @@ export const SCALES: Exercise[] = [
     id: 'scale-any-key', technique: 'positions', level: 'medium', styles: [], minutes: 5, hands: 'pick',
     title: { pt: 'Escalas em qualquer tom', en: 'Scales in any key' },
     purpose: {
-      pt: 'Levar o mesmo desenho de escala para qualquer tom, a partir da fundamental na corda 6 ou 5.',
+      pt: 'Levar o mesmo desenho de escala para qualquer tom, a partir da tônica na corda 6 ou 5.',
       en: 'Take one scale shape to any key, from its root on string 6 or 5.',
     },
     before: ['fifth-position'],
     how: [
-      { pt: 'Ache a fundamental do tom na corda que o nome da parte diz e ponha nela o dedo da tablatura.', en: 'Find the root of the key on the string the name of the part gives, and put the finger from the tab on it.' },
+      { pt: 'Ache a tônica na corda que o nome da parte diz e ponha nela o dedo da tablatura.', en: 'Find the root of the key on the string the name of the part gives, and put the finger from the tab on it.' },
       { pt: 'Diga o nome das notas enquanto toca: o desenho é o mesmo, os nomes mudam.', en: 'Name the notes as you play: the shape is the same, the names change.' },
       { pt: 'Quando sair limpo, sorteie outro tom.', en: 'Once it is clean, draw another key.' },
     ],
@@ -139,7 +139,7 @@ export const SCALES: Exercise[] = [
     },
     faults: [
       { fault: { pt: 'A mão sabe o desenho, mas você não sabe as notas.', en: 'The hand knows the shape, but you do not know the notes.' }, fix: { pt: 'Toque devagar e pare em qualquer nota para dizer o nome dela.', en: 'Play slowly, and stop on any note to name it.' } },
-      { fault: { pt: 'Perto da casa 1, os esticões cansam a mão.', en: 'Near fret 1, the stretches tire the hand.' }, fix: { pt: 'Comece num tom do meio do braço, onde as casas são menores.', en: 'Start in a key around the middle of the neck, where the frets are closer together.' } },
+      { fault: { pt: 'Perto da casa 1, as aberturas cansam a mão.', en: 'Near fret 1, the stretches tire the hand.' }, fix: { pt: 'Comece num tom do meio do braço, onde as casas são menores.', en: 'Start in a key around the middle of the neck, where the frets are closer together.' } },
     ],
     music: { pt: 'Descubra o tom de uma música e improvise poucas notas com a escala dele.', en: 'Find the key of a song and improvise with a few notes of its scale.' },
   },

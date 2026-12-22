@@ -13,16 +13,18 @@ describe('what the quizzes were missed on', () => {
   });
 
   it('finds the note that the question shows, in every topic that shows one', () => {
+    // Questions about more than one note, or about a sign that moves it.
+    const others = /^(move|from|ottava|clef8)-/;
     let checked = 0;
-    for (const topic of ['clave-sol', 'nome-notas', 'sustenidos-bemois', 'notas-graves', 'primeira-posicao', 'notas-agudas', 'quinta-posicao'] as GameId[]) {
+    for (const topic of ['pauta-i', 'clave-sol', 'nome-notas', 'sustenidos-bemois', 'notas-graves', 'primeira-posicao', 'notas-agudas', 'quinta-posicao'] as GameId[]) {
       for (const { id, answer } of REVIEW_TOPICS[topic]!('en', 'letter')) {
-        const note = noteAsked(id);
-        if (!note || !('visual' in answer) || answer.visual?.kind !== 'staff') continue;
-        expect(note, `${topic} ${id}`).toBe(answer.visual.vexKey);
+        if (!('visual' in answer) || answer.visual?.kind !== 'staff' || others.test(id)) continue;
+        expect(noteAsked(id), `${topic} ${id}`).toBe(answer.visual.vexKey);
         checked++;
       }
     }
-    expect(checked).toBeGreaterThan(100);
+    expect(checked).toBeGreaterThan(150);
+    expect(noteAsked('written-3:2')).toBe('e/4');
   });
 
   it('is what was missed the last time, until it is answered right', () => {

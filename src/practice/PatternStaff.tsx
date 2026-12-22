@@ -24,6 +24,8 @@ interface Props {
 /** VexFlow leaves four spaces of 10 units above a staff's top line. */
 const ABOVE_STAFF = 40;
 const STAFF = 40;
+/** How far before its note a tie from the line above comes in. */
+const TIE_IN = 24;
 
 function drawLine(el: HTMLDivElement, { events, bars, line, width, beatWidth, room: { height, top }, first, once }: Props) {
   const ctx = startDrawing(el, width, height);
@@ -64,7 +66,7 @@ function drawLine(el: HTMLDivElement, { events, bars, line, width, beatWidth, ro
     const dead = event.notes.every(n => n.dead);
     const note = !isPlayed(event)
       ? new StaveNote({ clef: 'treble', keys: [event.duration === 'w' ? 'd/5' : 'b/4'], duration: `${code}r` })
-      : new StaveNote({ clef: 'treble', keys: dead ? keys.map(key => `${key}/x2`) : keys, duration: code, auto_stem: true });
+      : new StaveNote({ clef: 'treble', keys: dead ? keys.map(key => `${key}/x`) : keys, duration: code, auto_stem: true });
     if (isPlayed(event) && !dead) {
       signs[events.indexOf(event)].forEach((sign, i) => { if (sign) note.addModifier(new Accidental(sign), i); });
     }
@@ -102,13 +104,17 @@ function drawLine(el: HTMLDivElement, { events, bars, line, width, beatWidth, ro
   ctx.setFillStyle(INK.glyph);
   tuplets.forEach(tuplet => tuplet.setContext(ctx).draw());
   // A held note is tied to the one before it; a slur joins a hammer-on, pull-off, slide or release to where it comes from.
-  for (const event of inLine) {
+  // Across two lines, each has its half: the first tells the reader not to stop there.
+  for (const event of events) {
     if (!event.reach || event.notes.length !== 1) continue;
     const { string } = event.notes[0];
     const before = [...events].reverse().find(e => e.start < event.start && e.notes.some(n => n.string === string));
-    new StaveTie({
-      first_note: before && inLine.includes(before) ? noteOf(before) : undefined, last_note: noteOf(event), first_indices: [0], last_indices: [0],
-    }).setContext(ctx).draw();
+    const [from, to] = [before, event].map(e => (e && inLine.includes(e) ? noteOf(e) : undefined));
+    if (!from && !to) continue;
+    const tie = new StaveTie({ first_note: from, last_note: to, first_indices: [0], last_indices: [0] });
+    // VexFlow starts the second half where the staff's notes may, which is on the clef here.
+    if (!from) tie.render_options.first_x_shift = placeOf(line, event.start, beatWidth)! - TIE_IN - stave.getTieStartX();
+    tie.setContext(ctx).draw();
   }
 }
 

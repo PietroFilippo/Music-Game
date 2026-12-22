@@ -16,8 +16,8 @@ import { BAR_TICKS, patternPlan } from './pattern';
 import { PatternView, type PatternCursor } from './PatternView';
 import { loadPrefs, savePrefs } from './prefs';
 import { afterTry, lapsFor, TEMPO, type Verdict } from './progress';
-import { keyRoot, namesIn } from './shapes';
-import { writtenKeys } from './staff-room';
+import { drawKey, keyRoot, namesIn } from './shapes';
+import { nameOf, writtenKeys } from './staff-room';
 import { TempoControl } from './TempoControl';
 import { useInSession, useWithin } from './in-session';
 import { prose, type Text } from './text';
@@ -85,7 +85,7 @@ export const ExerciseBody = memo(function ExerciseBody({ exercise, onOpen, after
   const [index, setIndex] = useState(() => Math.max(0, parts.findIndex(p => p.id === practiceRecord(id)?.runs.at(-1)?.part)));
   const part = parts[index];
   // Drawn when it opens, and kept from one part to the next.
-  const [pitch, setPitch] = useState(() => Math.floor(Math.random() * 12));
+  const [pitch, setPitch] = useState(() => (part.inKey ? drawKey(part.inKey) : 0));
 
   // The next part takes the place of the button that opened it: its title has the focus then. The first one leaves
   // the focus to the title of the page, or of the session's block.
@@ -179,9 +179,12 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
   const [seed, setSeed] = useState(newSeed);
   const [weak] = useState(() => (exercise.technique === 'melody-reading' ? weakNotes() : []));
   const bars = useMemo(() => (deal ? deal(seed, weak) : inKey ? inKey(pitch) : part.bars), [part, seed, weak, pitch]);
-  // A line to read: whether its tab is there to compare, and whether it is still new to the player.
+  // A line to read: whether its tab is there to compare, and whether it was played, heard or looked up before. A play-along
+  // asks at its end, since the tab can be opened in the middle of it.
   const [shown, setShown] = useState(!reads);
-  const seen = useRef(false);
+  const [known, setKnown] = useState(false);
+  const seen = useRef(known);
+  const see = (to: boolean) => { seen.current = to; setKnown(to); };
   const [tempo, setTempo] = useState(() => practiceRecord(id)?.parts[part.id]?.tempo ?? start);
   const [prefs, setPrefs] = useState(loadPrefs);
   const [only, setOnly] = useState<number | null>(null);
@@ -227,7 +230,13 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
     setOnly(null);
     setSeed(newSeed());
     setShown(false);
-    seen.current = false;
+    see(false);
+  };
+  const showTab = (to: boolean) => {
+    setShown(to);
+    see(true);
+    // The buttons that repeat one measure go with the tab.
+    if (!to && only !== null) loop(null);
   };
   const changeKey = (to: number) => { again(); onPitch(to); };
   // The button of the line before is gone: the keyboard goes on from the one that plays the new line.
@@ -240,8 +249,6 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
   }, [seed]);
   const begin = (kind: 'listen' | 'play') => {
     const listening = kind === 'listen';
-    const known = seen.current;
-    seen.current = reads;
     setUnsaved(false);
     // The try under way ends first, with its own tempo, and may say that it was not saved.
     player.stop();
@@ -258,9 +265,12 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
     const ok = player.start(patternPlan(played, { ring: part.ring, clicks: part.clicks }), {
       tempo, laps: laps.current, notes: listening || (prefs.notes && !reads), countIn: !listening,
       onEnd: end => {
+        // Stopped while counting in, a line has not been read yet.
+        const before = seen.current;
+        if (reads && end.seconds > 0) see(true);
         if (listening || end.laps === 0) return;
         // A try counts at the slowest tempo it was played at.
-        const run = { at: new Date().toISOString(), part: part.id, tempo: end.tempo, clean: null, seconds: Math.round(end.seconds), ...(only !== null && { measure: only + 1 }), ...(known && { seen: true as const }), ...within() };
+        const run = { at: new Date().toISOString(), part: part.id, tempo: end.tempo, clean: null, seconds: Math.round(end.seconds), ...(only !== null && { measure: only + 1 }), ...(before && { seen: true as const }), ...within() };
         setUnsaved(!recordRun(id, run));
         if (!end.finished) return;
         setShown(true);
@@ -268,6 +278,7 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
       },
     });
     setSilent(!ok);
+    if (reads && listening && ok) see(true);
     // Back to where it begins during the count-in, not when its first note is due.
     if (ok) cursor.current?.show(firstTick.current);
   };
@@ -276,7 +287,8 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
     const { run, whole } = ask;
     const { verdict, tempo: to } = afterTry({ tempo: run.tempo, goal, whole, clean, misses, seen: run.seen });
     setUnsaved(!settleRun(id, run, { clean }, { tempo: to, ...(clean && whole && !run.seen && { result: run.tempo }) }));
-    setMisses(clean || verdict === 'slower' ? 0 : misses + 1);
+    // Two misses in a row are of two lines read at first sight, or of the same pattern.
+    if (!run.seen) setMisses(clean || verdict === 'slower' ? 0 : misses + 1);
     if (verdict === 'whole') setOnly(null);
     setTempo(to);
     setTold({ verdict, tempo: run.tempo, next: to });
@@ -291,7 +303,7 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
   const name = say(part.name);
   const sayNotes = (names: string) => say({ pt: named(names), en: named(names) });
   const notes = inKey ? namesIn(bars) : part.notes;
-  const missed = weak.length ? [...new Set(bars.flatMap(b => b.events.flatMap(e => (e.notes.length ? writtenKeys({ ...e, bar: 0 }, [b]) : []))))].filter(n => weak.includes(n)) : [];
+  const missed = weak.length ? [...new Set(bars.flatMap(b => b.events.flatMap(e => writtenKeys({ ...e, bar: 0 }, [b]))).filter(key => weak.includes(key)).map(nameOf))] : [];
   // What the player goes on with when a try is over: another part, or another line.
   const next = told?.verdict === 'goal' ? { ...onward, icon: 'arrowRight' as const }
     : reads && told && MOVES_ON.includes(told.verdict) ? { label: t('practice.read.new'), go: newLine, icon: 'dice' as const } : null;
@@ -305,7 +317,7 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
             {notes && <p>{t('practice.notes', { notes: sayNotes(notes) })}</p>}
             {missed.length > 0 && (
               // Their names would read part of the line for the player.
-              <p className="practice-missed">{shown ? t('practice.read.missedNotes', { notes: missed.map(key => sayNotes(nameOf(key))).join(', ') }) : t('practice.read.missed')}</p>
+              <p className="practice-missed">{shown ? t('practice.read.missedNotes', { notes: missed.map(sayNotes).join(', ') }) : t('practice.read.missed')}</p>
             )}
           </div>
           <div className="practice-tools">
@@ -314,13 +326,13 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
                 <select className="practice-key" value={pitch} aria-label={t('practice.key')} onChange={e => changeKey(Number(e.target.value))}>
                   {Array.from({ length: 12 }, (_, p) => <option key={p} value={p}>{sayNotes(keyRoot(p, part.keyNames!))}{part.keyNames !== 'root' && ` ${t(`practice.key.${part.keyNames}`)}`}</option>)}
                 </select>
-                <button type="button" className="toggle-chip" onClick={() => changeKey((pitch + 1 + Math.floor(Math.random() * 11)) % 12)}><Icon name="dice" size={16} /> {t('practice.key.another')}</button>
+                <button type="button" className="toggle-chip" onClick={() => changeKey(drawKey(inKey, pitch))}><Icon name="dice" size={16} /> {t('practice.key.another')}</button>
               </>
             )}
             {reads ? (
               <>
                 <button type="button" className="toggle-chip" onClick={newLine}><Icon name="dice" size={16} /> {t('practice.read.new')}</button>
-                <button type="button" className="toggle-chip" aria-pressed={shown} onClick={() => { setShown(!shown); seen.current = true; }}>{t('practice.read.tab')}</button>
+                <button type="button" className="toggle-chip" aria-pressed={shown} onClick={() => showTab(!shown)}>{t('practice.read.tab')}</button>
               </>
             ) : <button type="button" className="toggle-chip" aria-pressed={prefs.staff} onClick={() => update({ staff: !prefs.staff })}>{t('practice.staff')}</button>}
           </div>
@@ -346,11 +358,11 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
           <>
             <div role="status" className="practice-told">
               {silent && <p>{t('practice.noSound')}</p>}
-              {reads && !told && !ask && !playing && <p>{t(shown ? 'practice.read.compare' : 'practice.read.before')}</p>}
+              {reads && !told && !ask && !playing && <p>{t(shown ? 'practice.read.compare' : known ? 'practice.read.known' : 'practice.read.before')}</p>}
               {told && (
                 <p>
                   {t(`practice.${reads && told.verdict !== 'whole' ? 'read.' : ''}told.${told.verdict}`, { n: told.tempo, next: told.next })}
-                  {told.verdict === 'slower' && bars.length > 1 && only === null && ` ${t('practice.told.oneMeasure')}`}
+                  {told.verdict === 'slower' && !reads && bars.length > 1 && only === null && ` ${t('practice.told.oneMeasure')}`}
                 </p>
               )}
               {unsaved && !ask && <p>{t('practice.saveFailed')}</p>}
@@ -419,7 +431,5 @@ function PartPlayer({ heading, exercise, part, pitch, onPitch, onward }: PartPro
   );
 }
 
-/** The name of a written note, without its octave: "bb/4" is "Bb". */
-const nameOf = (key: string) => `${key[0].toUpperCase()}${key.split('/')[0].slice(1)}`;
 /** "A C#" as marked notes, to be written in the learner's note names. */
 const named = (notes: string) => notes.split(' ').map(note => `{${note}}`).join(' ');

@@ -148,7 +148,7 @@ export const ARPEGGIOS: Exercise[] = [
       return {
         id: `shape-${shape.toLowerCase()}`, tempo: { start: 50, goal: 80 }, inKey, keyNames: 'root' as const, bars: inKey(9), notes: namesIn(inKey(9)),
         name: { pt: `Forma ${shape}, corda ${ROOT_STRING[shape]}`, en: `${shape} shape, string ${ROOT_STRING[shape]}` },
-        ...(shape === 'D' && { note: { pt: 'Na maior, o dedo 1 desliza na corda 3 para chegar à casa de cima, e volta.', en: 'In the major shape, finger 1 slides along string 3 to reach the higher fret, and back.' } }),
+        ...(shape === 'D' && { note: { pt: 'Na maior, o dedo 1 desliza três casas na corda 3, para cima e depois de volta.', en: 'In the major shape, finger 1 slides three frets along string 3, up and later back.' } }),
       };
     }),
     done: {

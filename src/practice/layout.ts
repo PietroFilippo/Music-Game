@@ -23,9 +23,10 @@ const SIGN_ROOM = 14;
 /** The least room a note takes, the least a beat takes, and the most a beat is stretched to. */
 const NOTE_ROOM = 24;
 const MIN_BEAT = 46;
-/** The same where no fret has two digits, as in the lines to read: a phone holds a whole bar of them, and a line is easier to read in one piece. */
-const TIGHT_NOTE = 15;
+/** In a line to read, where no fret has two digits, a phone holds a whole bar: the least a beat takes there, a note, and a sign before one. */
 const TIGHT_BEAT = 36;
+const TIGHT_NOTE = 15;
+const TIGHT_SIGN = 12;
 const MAX_BEAT = 150;
 /** A line may be drawn down to this share of its natural size before it is split. */
 const MIN_SHRINK = 0.88;
@@ -60,8 +61,8 @@ interface Options {
   signs?: boolean;
   /** How many sharps or flats its key signature has, on every line. */
   keySigns?: number;
-  /** Notes closer to each other: none of its frets has two digits. */
-  tight?: boolean;
+  /** The least a beat takes, instead of what its fullest beat asks for. */
+  beat?: number;
   /** The notes of the pattern's fullest beat, when they are already known. */
   fullest?: number;
 }
@@ -72,11 +73,20 @@ export const keyRoom = (signs: number): number => (signs ? signs * KEY_SIGN + KE
 const fullestBeat = (events: readonly PatternEvent[], bars: number) =>
   Math.max(1, ...Array.from({ length: bars }, (_, b) => notesPerBeat(events, b)).flat());
 
+/**
+ * The least width of a beat that keeps the notes of a line to read apart: by
+ * the time between each two, and the sign before the second. The first of a
+ * bar has its own room for one.
+ */
+export const tightBeat = (events: readonly PatternEvent[], signs: readonly (readonly string[])[]): number =>
+  Math.max(TIGHT_BEAT, ...events.map((event, i) => (event.onset === 0 ? 0
+    : ((TIGHT_NOTE + (signs[i].some(Boolean) ? TIGHT_SIGN : 0)) * TICKS_PER_QUARTER) / (event.start - events[i - 1].start))));
+
 export function layoutPattern(
-  events: readonly PatternEvent[], bars: number, { available = DEFAULT_WIDTH, signs = false, keySigns = 0, tight = false, fullest = fullestBeat(events, bars) }: Options = {},
+  events: readonly PatternEvent[], bars: number, { available = DEFAULT_WIDTH, signs = false, keySigns = 0, beat, fullest = fullestBeat(events, bars) }: Options = {},
 ): PatternLayout {
   const pad = BAR_PAD + (signs ? SIGN_ROOM : 0);
-  const natural = tight ? Math.max(TIGHT_BEAT, fullest * TIGHT_NOTE) : Math.max(MIN_BEAT, fullest * NOTE_ROOM);
+  const natural = beat ?? Math.max(MIN_BEAT, fullest * NOTE_ROOM);
   const head = (first: boolean) => NAMES_ROOM + (first ? HEAD_FIRST : HEAD) + keyRoom(keySigns);
   const room = (beats: number, chunks: number, first: boolean) =>
     head(first) + chunks * pad + beats * natural + END_PAD;

@@ -1,6 +1,7 @@
 import { vexKeyToMidi } from '../music/guitar';
 import { KEY_SIGNATURES, keyScale, type KeyId } from '../music/keys';
 import { fifthRoute, fingerNumber, firstPositionOf } from '../music/positions';
+import type { ScaleKind } from '../music/scales';
 import { randomFrom, shuffle, seeded, type Random } from '../music/theory';
 import { DURATION_TICKS, TICKS_PER_QUARTER, type Duration } from '../music/timing';
 import { bar, BAR_TICKS, type Bar } from './pattern';
@@ -114,11 +115,10 @@ export function rhythmLine(style: RhythmStyle, place: string, seed: number): Bar
   return writeLine(rhythm, rhythm.values.map(() => ({ place })), style, {});
 }
 
-export type Mode = 'major' | 'minor';
 export interface MelodyStyle {
   rhythm: RhythmStyle;
   /** The keys it can be in, by signature. */
-  keys: readonly (readonly [KeyId, Mode])[];
+  keys: readonly (readonly [KeyId, ScaleKind])[];
   position: 'first' | 'fifth';
   /** The lowest and the highest written note. */
   range: readonly [string, string];
@@ -131,7 +131,7 @@ export interface MelodyStyle {
 interface Pitch { key: string; midi: number; /** From 0, the tonic. */ degree: number }
 
 /** The notes of a scale inside a range, from the lowest up. */
-function pitchesOf(key: KeyId, mode: Mode, [low, high]: MelodyStyle['range']): Pitch[] {
+function pitchesOf(key: KeyId, mode: ScaleKind, [low, high]: MelodyStyle['range']): Pitch[] {
   const scale = keyScale(key, mode).map((n, degree) => ({ name: `${n.letter.toLowerCase()}${n.accidental}`, degree }));
   return [3, 4, 5, 6].flatMap(octave => scale.map(({ name, degree }) => ({ key: `${name}/${octave}`, midi: vexKeyToMidi(`${name}/${octave}`), degree })))
     .filter(p => p.midi >= vexKeyToMidi(low) && p.midi <= vexKeyToMidi(high)).sort((a, b) => a.midi - b.midi);
@@ -222,6 +222,8 @@ export function melodyLine(style: MelodyStyle, seed: number, weak: readonly stri
   const { rhythm, pitches, key } = made.reduce((best, line) => (worked(line) > worked(best) ? line : best));
   const keys = pitches.map(p => p.key);
   const places = style.position === 'first' ? keys.map(k => firstPositionOf(k)[0]) : fifthRoute(keys);
+  // A note played again stays on its string, though fifth position may have two places for it.
+  keys.forEach((k, i) => { if (k === keys[i - 1]) places[i] = places[i - 1]; });
   const flats = KEY_SIGNATURES[key].sign === 'b';
   return writeLine(rhythm, places.map(p => ({
     place: `${p.string + 1}/${p.fret}`,

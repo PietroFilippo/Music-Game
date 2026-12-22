@@ -72,12 +72,13 @@ export function describeStaff(bars: readonly Bar[], t: Translate, language: Lang
   const joined = beamed(events).filter(group => group.length > 1).flat();
   const inThree = triplets(events).flatMap(group => group.events);
   // On one pitch the place is said once.
+  const first = events.findIndex(isPlayed);
   const places = new Set(events.filter(isPlayed).flatMap(e => writtenKeys(e, bars)));
   const say = (event: PatternEvent, i: number) => {
     const extra = [event.dot && t('practice.say.dot'), event.triplet && inThree.includes(event) && t('practice.say.triplet'), event.reach === '=' && t('practice.say.tied')];
     if (!isPlayed(event)) return [describeRest(event.duration, language), ...extra].filter(Boolean).join(', ');
     const [key] = writtenKeys(event, bars);
-    const place = places.size > 1 || i === 0 ? staffPlace(key, language) : '';
+    const place = places.size > 1 || i === first ? staffPlace(key, language) : '';
     const sign = signs[i][0] && accidentalWords(key.replace(/^(.)[#b]?/, `$1${signs[i][0]}`), language);
     return [describeFigure(event.duration, language, joined.includes(event)), ...extra, event.notes[0].dead && t('practice.say.crossed'), place, sign].filter(Boolean).join(', ');
   };

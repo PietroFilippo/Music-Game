@@ -4,7 +4,7 @@ import { useI18n } from '../hooks/useI18n';
 import { KEY_SIGNATURES } from '../music/keys';
 import { TICKS_PER_QUARTER } from '../music/timing';
 import { describeBars, describeStaff } from './describe';
-import { fitScale, keyRoom, layoutPattern, middleOf, NAMES_ROOM, placeOf, type Chunk } from './layout';
+import { fitScale, keyRoom, layoutPattern, middleOf, NAMES_ROOM, placeOf, tightBeat, type Chunk } from './layout';
 import { BAR_TICKS, BEATS, beamed, beatOf, degreeOf, isPlayed, placeBars, triplets, type Bar, type PatternEvent } from './pattern';
 import { neededSigns, staffHeight } from './staff-room';
 import { chordText } from './text';
@@ -116,8 +116,9 @@ export const PatternView = memo(function PatternView({ bars, label, staff = fals
   const events = useMemo(() => placeBars(bars), [bars]);
   const keySigns = staff ? KEY_SIGNATURES[bars[0].key ?? 'C'].letters.length : 0;
   const { scale, width, beatWidth, lines } = useMemo(() => {
-    const signs = staff && neededSigns(events, bars).some((needed, i) => events[i].onset === 0 && needed.some(Boolean));
-    const options = { signs, keySigns, tight: once };
+    const written = staff ? neededSigns(events, bars) : [];
+    const signs = written.some((needed, i) => events[i].onset === 0 && needed.some(Boolean));
+    const options = { signs, keySigns, ...(once && staff && { beat: tightBeat(events, written) }) };
     const scale = space ? fitScale(events, bars.length, { ...space, ...options }) : 1;
     return { scale, ...layoutPattern(events, bars.length, { ...options, available: space && space.pixels / scale }) };
   }, [events, bars, space, staff, keySigns, once]);

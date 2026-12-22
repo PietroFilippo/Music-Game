@@ -18,6 +18,9 @@ export function writtenKey(note: PatternNote, { flats, respell }: Pick<Bar, 'fla
   return `${to}/${Number(octave) + (to === 'cb' ? 1 : to === 'b#' ? -1 : 0)}`;
 }
 
+/** The name of a written note, without its octave: "bb/4" is "Bb". */
+export const nameOf = (key: string): string => `${key[0].toUpperCase()}${key.split('/')[0].slice(1)}`;
+
 const sounding = (note: PatternNote) => OPEN_STRING_MIDI[note.string] + (note.bend ?? note.fret);
 
 /** The notes of an event from the lowest up, each written once. Muted strings around one that sounds are left to the tab. */

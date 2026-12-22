@@ -24,7 +24,7 @@ export type Verdict =
   | 'whole'
   /** Clean, on a line seen before: on to a new one, at the same tempo. */
   | 'learned'
-  /** Not yet: once more the same. */
+  /** Not yet: once more the same. On a line seen before, always this: the tempo is that of the first time through. */
   | 'again'
   /** Not yet, twice in a row: slower, or one measure alone. */
   | 'slower';
@@ -39,6 +39,6 @@ export function afterTry({ tempo, goal, whole, clean, misses, seen = false }: {
   if (clean && seen) return { verdict: 'learned', tempo };
   if (clean && tempo >= goal) return { verdict: 'goal', tempo };
   if (clean) return { verdict: 'faster', tempo: Math.min(goal, Math.max(tempo + 2, Math.round(tempo * FASTER))) };
-  if (misses === 0) return { verdict: 'again', tempo };
+  if (seen || misses === 0) return { verdict: 'again', tempo };
   return { verdict: 'slower', tempo: clampTempo(tempo * SLOWER) };
 }

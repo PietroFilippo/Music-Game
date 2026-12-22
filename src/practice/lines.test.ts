@@ -4,6 +4,7 @@ import { KEY_SIGNATURES, keyScale } from '../music/keys';
 import { spelledPitchClass } from '../music/notes';
 import { EXERCISES } from './library';
 import { BAR_TICKS, placeBars, type Bar } from './pattern';
+import { layoutPattern, placeOf, tightBeat } from './layout';
 import { neededSigns, writtenKeys } from './staff-room';
 
 const parts = EXERCISES.filter(e => e.reads).flatMap(e => e.parts.map(part => ({ id: e.id, part, name: `${e.id} / ${part.id}` })));
@@ -60,6 +61,8 @@ describe('the lines to read', () => {
       // The signature is there for something.
       const signed = KEY_SIGNATURES[key].letters;
       if (signed.length) expect(keys.filter(k => signed.includes(k[0].toUpperCase() as typeof signed[number])).length, what).toBeGreaterThanOrEqual(2);
+      // The same note again is on the same string.
+      keys.forEach((k, i) => { if (k === keys[i - 1]) expect(events[i].notes, what).toEqual(events[i - 1].notes); });
       const [low, high] = id === 'read-fifth' ? [4, 9] : [0, 4];
       for (const e of events) {
         const [{ fret }] = e.notes;
@@ -93,9 +96,30 @@ describe('the lines to read', () => {
     }
   });
 
+  it('leaves room on a phone for every note and the sign before it, and keeps a measure in one piece where it can', () => {
+    for (const { part, name } of parts) {
+      for (const seed of SEEDS) {
+        const bars = part.deal!(seed);
+        const events = placeBars(bars);
+        const signs = neededSigns(events, bars);
+        for (const available of [230, 270, 330]) {
+          const { lines, beatWidth } = layoutPattern(events, 4, { available, beat: tightBeat(events, signs) });
+          for (const line of lines) {
+            const inside = events.map((e, i) => ({ x: placeOf(line, e.start, beatWidth), sign: signs[i].some(Boolean) })).filter(e => e.x !== null);
+            // A head is about 12 wide, and a sharp about 10.
+            inside.slice(1).forEach(({ x, sign }, i) => expect(x! - inside[i].x!, `${name} ${seed}`).toBeGreaterThanOrEqual(sign ? 24 : 14));
+          }
+          // 330 is what a phone of 390 pixels leaves.
+          if (available === 330 && !['sixteenths', 'raised', 'more'].includes(part.id)) expect(lines, name).toHaveLength(4);
+        }
+      }
+    }
+  });
+
   it('is about what its name says: three halves of a measure at least', () => {
     const count = (id: string, is: (e: ReturnType<typeof played>[number]) => boolean) => Math.min(...SEEDS.map(seed =>
       new Set(placeBars(parts.find(p => p.name === `read-rhythm / ${id}`)!.part.deal!(seed)).filter(is).map(e => Math.floor(e.start / 96))).size));
+    expect(count('quarters', e => !e.notes.length)).toBeGreaterThanOrEqual(3);
     expect(count('sixteenths', e => e.duration === '16')).toBeGreaterThanOrEqual(3);
     expect(count('triplets', e => !!e.triplet)).toBeGreaterThanOrEqual(3);
     expect(count('offbeats', e => e.duration === '8' && !e.notes.length)).toBeGreaterThanOrEqual(3);

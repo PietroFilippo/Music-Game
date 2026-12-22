@@ -5,7 +5,7 @@ import { spelledPitchClass, type Accidental, type LetterNote, type SpelledNote }
 import { scaleNotes } from '../music/scales';
 import { exerciseOf, type Part } from './library';
 import { placeBars, pitchOf, type Bar } from './pattern';
-import { keyRoot, namesIn } from './shapes';
+import { drawKey, keyRoot, namesIn } from './shapes';
 import { writtenKeys } from './staff-room';
 
 const PITCHES = Array.from({ length: 12 }, (_, i) => i);
@@ -62,6 +62,15 @@ describe('shapes in any key', () => {
       const from = 'CDEFGAB'.indexOf(root[0]);
       expect(letters.sort()).toEqual([0, 2, 4].map(n => 'CDEFGAB'[(from + n) % 7]).sort());
     });
+  });
+
+  it('draws another key, and none that takes the hand past fret 14', () => {
+    for (const part of [...exerciseOf('scale-any-key').parts, ...exerciseOf('arpeggio-any-key').parts]) {
+      const drawn = new Set(Array.from({ length: 200 }, () => drawKey(part.inKey!, 9)));
+      expect(drawn.has(9)).toBe(false);
+      expect(drawn.size, part.id).toBeGreaterThanOrEqual(6);
+      for (const pitch of drawn) expect(Math.max(...placeBars(part.inKey!(pitch)).map(e => e.notes[0].fret))).toBeLessThanOrEqual(14);
+    }
   });
 
   it('names each key once', () => {

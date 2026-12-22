@@ -1,5 +1,6 @@
+import { parsePositionKey, writtenVexKey } from '../music/guitar';
 import { inSignature, KEY_SIGNATURES, type KeyId } from '../music/keys';
-import { getAttempts } from '../store/attempts';
+import { weakItems } from '../store/attempts';
 import type { GameId } from '../types';
 import type { PracticeId } from './ids';
 
@@ -12,7 +13,9 @@ const NOTE_TOPICS: readonly GameId[] = [
   'pauta-i', 'clave-sol', 'nome-notas', 'sustenidos-bemois', 'leitura-braco', 'notas-graves', 'primeira-posicao', 'armaduras', 'notas-agudas', 'quinta-posicao',
 ];
 
-const NOTE = /^(?:(?:find|which|tap|written|name|staff|staff-position|staff-tab|finger|finger-\d)-)?([a-g][#b]?\/\d)$/;
+const NOTE = /^(?:(?:find|which|tap|name|open|octave|staff|staff-position|staff-tab|finger|finger-\d)-)?([a-g][#b]?\/\d)$/;
+/** The natural note of a place on the neck, to be written: "written-3:2". */
+const AT_PLACE = /^written-(\d:\d+)$/;
 /** One note of a phrase, by its number: "phrase-e3.f3.g3.a3-2". */
 const IN_PHRASE = /^phrase-([a-g#b\d.]+)-(\d+)$/;
 /** A note under a signature, written without the sign it has: "tap-G-f/4" is F sharp. */
@@ -24,10 +27,12 @@ export function noteAsked(itemId: string): string | undefined {
   if (phrase) return phrase[1].split('.')[Number(phrase[2]) - 1]?.replace(/(\d)$/, '/$1');
   const keyed = itemId.match(IN_KEY);
   if (keyed) return keyed[1] in KEY_SIGNATURES ? inSignature(keyed[1] as KeyId, keyed[2]) : undefined;
+  const place = itemId.match(AT_PLACE);
+  if (place) return writtenVexKey(parsePositionKey(place[1]));
   return itemId.match(NOTE)?.[1];
 }
 
-const missed = (topic: GameId) => Object.entries(getAttempts(topic)).filter(([, record]) => record.box === 1).map(([id]) => id);
+const missed = (topic: GameId) => weakItems([topic]).filter(({ record }) => record.box === 1).map(({ itemId }) => itemId);
 
 /** The written notes missed the last time a quiz asked for them. */
 export const weakNotes = (): string[] => [...new Set(NOTE_TOPICS.flatMap(missed).flatMap(id => noteAsked(id) ?? []))];
