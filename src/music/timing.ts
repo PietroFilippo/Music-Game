@@ -1,5 +1,6 @@
 import type { Language } from '../types';
 import { GUITAR_WRITTEN_OFFSET, soundingMidi, vexKeyToMidi, writtenVexKey, type FretPosition } from './guitar';
+import type { KeyId } from './keys';
 
 // When each note and rest of a line of music starts and how long it lasts,
 // for Module 5's rhythm topics (rests, eighths, dots and ties, meters). Time
@@ -32,10 +33,14 @@ interface Timed {
 export interface NoteEvent extends Timed {
   rest?: false;
   position?: FretPosition;
-  /** Written pitch as a VexFlow key, e.g. 'b/4', when there is no position. */
+  /** Written pitch as a VexFlow key, e.g. 'b/4': the note when there is no position, its spelling when there is one. */
   pitch?: string;
   /** Tied to the next note, which must sound the same pitch: one attack, held through both. */
   tie?: boolean;
+  /** In a line with a `key`: drawn with its sign in parentheses though it needs none, as a reminder. */
+  courtesy?: boolean;
+  /** In a line with a `key`: drawn without the sign it needs, which is the question. */
+  unsigned?: boolean;
 }
 
 /** Silence for its value. A whole rest alone in a measure lasts the whole measure, in any meter. */
@@ -53,6 +58,11 @@ export interface RhythmLine {
   meter: Meter;
   measures: Measure[];
   pickup?: boolean;
+  /**
+   * The key signature, drawn at the start of every line of music. With one (C for none at all), each note is drawn
+   * with a sign only where it needs it (see drawnSigns); without one, every sharp or flat is drawn on its note.
+   */
+  key?: KeyId;
 }
 
 export interface MeterInfo {
@@ -513,15 +523,16 @@ export const rhythmId = (text: string) => parseRhythm(text)
   .map(measure => measure.map(t => `${t.duration}${t.dot ? 'd' : ''}${t.rest ? 'r' : ''}${t.tie ? '~' : ''}`).join('.')).join('_');
 
 /** Where a note is written: a place on the neck, or a written pitch for a rhythm-only line. */
-export type NotePlace = { position: FretPosition } | { pitch: string };
+export type NotePlace = { position: FretPosition; pitch?: string } | { position?: undefined; pitch: string };
 
 /**
  * A line from a rhythm and the pitch of each attack, in order: a note tied
  * from the previous one keeps its pitch. `place` turns a written pitch into
- * where the note is written, e.g. its first-position place.
+ * where the note is written, e.g. its first-position place (with its pitch
+ * too, where the spelling matters). `key` gives the line a key signature.
  */
 export function buildLine(meter: Meter, rhythm: string, pitches: readonly string[],
-  place: (pitch: string) => NotePlace = pitch => ({ pitch }), { pickup = false } = {}): RhythmLine {
+  place: (pitch: string) => NotePlace = pitch => ({ pitch }), { pickup = false, key }: { pickup?: boolean; key?: KeyId } = {}): RhythmLine {
   let next = 0;
   let tiedFrom: NotePlace | null = null;
   const measures = parseRhythm(rhythm).map(tokens => tokens.map((t): RhythmEvent => {
@@ -539,5 +550,5 @@ export function buildLine(meter: Meter, rhythm: string, pitches: readonly string
     return t.tie ? { ...timed, ...where, tie: true } : { ...timed, ...where };
   }));
   if (next !== pitches.length) throw new Error(`Rhythm "${rhythm}" has ${next} attacks for ${pitches.length} pitches`);
-  return pickup ? { meter, measures, pickup: true } : { meter, measures };
+  return { meter, measures, ...(pickup ? { pickup: true } : {}), ...(key ? { key } : {}) };
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Stave } from 'vexflow/bravura';
+import type { KeyId } from '../music/keys';
 import { drawNotes, fitDrawing, INK, inkNote, READOUT_FONT, startDrawing, styleStave, TEXT_FONT } from './notation';
 import { usePaletteVersion } from '../theme/useTheme';
 
@@ -13,6 +14,8 @@ export interface DiagramNote {
 
 interface Props {
   clef?: 'treble' | 'alto' | 'bass' | 'none';
+  /** A key signature after the clef. Notes are drawn as given: with a sign only where their key says so. */
+  signature?: KeyId;
   notes?: DiagramNote[];
   /** Numbers the staff lines from the bottom: all five, or only the ones listed. */
   numberLines?: boolean | number[];
@@ -29,6 +32,7 @@ interface Props {
 
 export function StaffDiagram({
   clef = 'none',
+  signature,
   notes = [],
   numberLines = false,
   numberSpaces = false,
@@ -55,6 +59,7 @@ export function StaffDiagram({
     const staveW = width - staveX - (numberSpaces ? 30 : 20);
     const stave = new Stave(staveX, staveY, staveW);
     if (clef !== 'none') stave.addClef(clef);
+    if (signature) stave.addKeySignature(signature);
     styleStave(stave).setContext(ctx).draw();
 
     const positionClef = clef === 'none' ? 'treble' : clef;
@@ -90,7 +95,7 @@ export function StaffDiagram({
       ctx.fillText(n.label, Math.min(width - labelWidth - 2, Math.max(2, x - labelWidth / 2)), labelY);
     });
     fitDrawing(el, width, height);
-  }, [clef, content, numbered, numberSpaces, width, height, staveY, centered, palette]);
+  }, [clef, signature, content, numbered, numberSpaces, width, height, staveY, centered, palette]);
 
   return <div className="vex-stave vex-diagram" ref={ref} {...(label ? { role: 'img', 'aria-label': label } : {})} />;
 }

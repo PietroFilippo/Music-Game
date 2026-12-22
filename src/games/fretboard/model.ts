@@ -6,6 +6,7 @@ import {
 } from '../../music/notes';
 import { shuffle } from '../../music/theory';
 import type { Language, Notation } from '../../types';
+import type { KeyId } from '../../music/keys';
 import type { MeasureNote } from '../../music/measure';
 import type { RhythmLine, RhythmTiming } from '../../music/timing';
 
@@ -27,21 +28,27 @@ export interface BoardView {
 export type QuestionVisual =
   | { kind: 'board'; board: BoardView }
   | { kind: 'tab'; position: FretPosition }
-  /** `ottava`: an 8va bracket over the note. `clef`: 'treble8' draws the treble clef with an 8 below. */
-  | { kind: 'staff'; vexKey: string; ottava?: boolean; clef?: 'treble' | 'treble8' }
+  /**
+   * `ottava`: an 8va bracket over the note. `clef`: 'treble8' draws the treble clef with an 8 below. `signature`: a key
+   * signature after the clef; the note is drawn as `vexKey` says ('f/4' with no sign of its own).
+   */
+  | { kind: 'staff'; vexKey: string; ottava?: boolean; clef?: 'treble' | 'treble8'; signature?: KeyId }
+  /** A key signature alone: which key it is for is the question. */
+  | { kind: 'signature'; signature: KeyId }
   /** `highlight`: the index of the note the question asks about. `tab`: false draws the staff alone. */
   | { kind: 'measure'; notes: MeasureNote[]; label: string; highlight?: number; tab?: boolean }
   /**
    * Measures with rests, dots and ties in any meter. `highlight`: a note or rest to ring, by its place in the
-   * line. `placeholder`: an event drawn as a box to work out. `counts`: the counts under the staff;
-   * `countRoom` keeps their room empty, so the feedback's drawing with counts replaces it in place.
+   * line. `placeholder`: an event drawn as a box to work out. `counts`: the counts under the staff, or `names`:
+   * what each event is called; `countRoom` keeps their room empty, so the feedback's drawing with them replaces it
+   * in place.
    * `barLines: false` draws every value on one staff with no bar lines before the final one (where they go is
    * the question); `signature: false` draws a box with a question mark in place of the time signature.
    * `openWidth`: in the two-pane stage, the width of the same line drawn without bar lines, so the line drawn
    * again with its bar lines and counts replaces that open line in place.
    */
   | {
-    kind: 'rhythm'; line: RhythmLine; label: string; highlight?: number; placeholder?: number; tab?: boolean; counts?: boolean;
+    kind: 'rhythm'; line: RhythmLine; label: string; highlight?: number; placeholder?: number; tab?: boolean; counts?: boolean; names?: string[];
     countRoom?: boolean; barLines?: boolean; signature?: boolean; openWidth?: boolean;
   }
   /**
@@ -83,9 +90,10 @@ export type QuestionAnswer =
   | { kind: 'choice'; visual: QuestionVisual; choices: Choice[]; correct: string }
   | { kind: 'board'; board: BoardView; accepts: FretPosition[]; visual?: QuestionVisual };
 
-/** A position shown as tablature and written notation; `flat` spells it with a flat. */
+/** A position shown as tablature and written notation; `flat` spells it with a flat, `signature` writes it under a key signature. */
 export interface NotatedPosition extends FretPosition {
   flat?: boolean;
+  signature?: KeyId;
 }
 
 /**

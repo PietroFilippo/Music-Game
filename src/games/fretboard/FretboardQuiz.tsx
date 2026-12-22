@@ -12,7 +12,7 @@ import { Staff } from '../../components/Staff';
 import { useI18n } from '../../hooks/useI18n';
 import type { QuizRound } from '../../hooks/useQuizRound';
 import { parsePositionKey, positionKey, samePosition, soundingMidi, type FretPosition } from '../../music/guitar';
-import { describeStaffNote } from '../../music/staff-place';
+import { describeSignatureStaff, describeStaffNote } from '../../music/staff-place';
 import type { QuizItem } from '../../review/registry';
 import type { GameId } from '../../types';
 import { DeckQuiz, type DeckRound } from '../DeckQuiz';
@@ -40,8 +40,13 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
     case 'staff': return (
       <StageNotation width={280} height={180} max={720} board={board} share={board === 'interactive' ? 0.45 : 0.7}>
         {/* Screen readers hear where the note sits, not its name: reading it is the question. */}
-        <Staff noteVexKey={visual.vexKey} height={180} ottava={visual.ottava} clef={visual.clef}
+        <Staff noteVexKey={visual.vexKey} height={180} ottava={visual.ottava} clef={visual.clef} signature={visual.signature}
           label={describeStaffNote(visual.vexKey, lang, visual)} />
+      </StageNotation>
+    );
+    case 'signature': return (
+      <StageNotation width={220} height={140} max={620} board={board} share={0.6}>
+        <Staff signature={visual.signature} width={220} label={describeSignatureStaff(visual.signature, lang)} />
       </StageNotation>
     );
     case 'measure': return (
@@ -60,11 +65,11 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
       // bar lines and counts keeps that width too, so it replaces it in place. Stacked, that drawing wraps as usual.
       const open = visual.barLines === false;
       const width = open || (wide && visual.openWidth) ? openLineWidth(visual.line) : undefined;
-      const size = lineLayout(visual.line, { tab: open ? false : visual.tab ?? true, counts: visual.counts || countRoom, available, width });
+      const size = lineLayout(visual.line, { tab: open ? false : visual.tab ?? true, counts: visual.counts || !!visual.names || countRoom, available, width });
       return (
         <StageNotation width={size.width} height={size.height} max={900} board={board} share={RHYTHM_SHARE}>
           <MeasureNotation line={visual.line} label={visual.label} highlightIndex={visual.highlight} placeholder={visual.placeholder}
-            tab={visual.tab} counts={visual.counts} countRoom={countRoom} available={available} width={width}
+            tab={visual.tab} counts={visual.counts} names={visual.names} countRoom={countRoom} available={available} width={width}
             barLines={visual.barLines} signature={visual.signature} spacing={width && !open ? 'values' : undefined} />
         </StageNotation>
       );
@@ -132,9 +137,11 @@ function FretboardVisual({ question, quiz }: RoundProps) {
     const board = solved
       ? { ...answer.board, ...solutionBoard({ question, quiz })! }
       : { ...answer.board, markers: [...(answer.board.markers ?? []), ...pickedMarkers({ question, quiz })] };
+    // In the stage, an answered line of music may be drawn again in place with more on it, such as its notes' names.
+    const visual = solved && question.feedbackVisual ? question.feedbackVisual : answer.visual;
     return (
       <>
-        {answer.visual && <QuestionIllustration visual={answer.visual} board="interactive" />}
+        {visual && <QuestionIllustration visual={visual} board="interactive" />}
         <Fretboard
           frets={NECK_FRETS}
           {...board}
@@ -194,7 +201,7 @@ function FretboardFeedback({ question, quiz }: RoundProps) {
         <div className="feedback-visual">
           {visual && <QuestionIllustration visual={visual} />}
           {board && <Fretboard frets={NECK_FRETS} {...board} />}
-          {question.notation && <PositionNotation position={question.notation} flat={question.notation.flat} />}
+          {question.notation && <PositionNotation position={question.notation} flat={question.notation.flat} signature={question.notation.signature} />}
         </div>
       )}
     </>
@@ -242,6 +249,7 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
           case 'text': return visual.asked ? visual.text : undefined;
           case 'tab': return where(visual.position);
           case 'staff': return describeStaffNote(visual.vexKey, language, visual);
+          case 'signature': return describeSignatureStaff(visual.signature, language);
           // A single marked note is located by the prompt itself.
           case 'board': return marked(visual.board.markers, 2);
           default: return undefined;

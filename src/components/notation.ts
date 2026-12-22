@@ -1,7 +1,7 @@
 import { Accidental, Formatter, Renderer, Stave, StaveNote, TabStave, Voice } from 'vexflow/bravura';
-import { writtenVexKey } from '../music/guitar';
+import { drawnSigns, KEY_SIGNATURES, type KeyId } from '../music/keys';
 import { staffStep } from '../music/staff-place';
-import { countMarks, eventTicks, isRest, TICKS_PER_QUARTER, type Measure, type RhythmLine } from '../music/timing';
+import { countMarks, eventTicks, isRest, TICKS_PER_QUARTER, writtenKey, type Measure, type RhythmLine } from '../music/timing';
 
 // Notation is drawn in the app's own colours instead of on a paper card
 // (docs/design/REDESIGN.md, section 10): lines a step quieter than the
@@ -74,11 +74,15 @@ export function fitDrawing(el: HTMLDivElement, width: number, height: number) {
   svg.style.height = 'auto';
 }
 
-/** A note in the glyph colour, or the accent when highlighted. */
-export function inkNote(clef: string, vexKey: string, highlighted = false, duration = 'w'): StaveNote {
+/** A note in the glyph colour, or the accent when highlighted; `courtesy` puts its accidental in parentheses. */
+export function inkNote(clef: string, vexKey: string, highlighted = false, duration = 'w', courtesy = false): StaveNote {
   const note = new StaveNote({ clef, keys: [vexKey], duration, auto_stem: true });
   const accidental = vexKey.split('/')[0].slice(1);
-  if (accidental) note.addModifier(new Accidental(accidental), 0);
+  if (accidental) {
+    const sign = new Accidental(accidental);
+    if (courtesy) sign.setAsCautionary();
+    note.addModifier(sign, 0);
+  }
   const color = highlighted ? INK.highlight : INK.glyph;
   note.setStyle({ fillStyle: color, strokeStyle: color });
   note.setLedgerLineStyle({ fillStyle: color, strokeStyle: color });
@@ -204,6 +208,13 @@ export const COUNT_ROOM = 30;
 /** Room for the clef, and for the time signature on the first line, at the start of a line. */
 export const CLEF_ROOM = 45;
 export const SIGNATURE_ROOM = 30;
+/** Room for a key signature, on every line of a drawing: its signs, and air after them. */
+export const keyRoom = (key?: KeyId) => {
+  const count = key ? KEY_SIGNATURES[key].letters.length : 0;
+  return count ? count * 11 + 8 : 0;
+};
+/** Room a sign takes before its note, where a line writes its signs one by one. */
+const SIGN_ROOM = 12;
 /** Room after the clef for a tie coming from the line before. */
 export const TIED_IN_ROOM = 26;
 /** A line of measures may be drawn down to this share of its natural width before it wraps. */
@@ -222,7 +233,18 @@ const STEM = 35;
 
 const hasTab = (line: RhythmLine, tab: boolean) => tab && line.measures.flat().every(e => isRest(e) || !!e.position);
 
-/** How wide each measure's notes are drawn when the measures share a line. */
+/** How wide each measure of a line is drawn when the measures share a line: a line with a key makes room for its signs. */
+export function measureWidths(line: RhythmLine): number[] {
+  const signs = line.key ? drawnSigns(line) : [];
+  let at = 0;
+  return line.measures.map((measure, m) => {
+    const written = signs.slice(at, at + measure.length).reduce((sum, s) => sum + (s.sign ? (s.courtesy ? 2 : 1) : 0), 0);
+    at += measure.length;
+    return contentWidth(measure, !!line.pickup && m === 0) + SIGN_ROOM * written;
+  });
+}
+
+/** How wide a measure's notes are drawn when the measures share a line. */
 export function contentWidth(measure: Measure, pickup: boolean) {
   if (pickup) return 50 + 45 * measure.length;
   return Math.min(420, 260 + 30 * Math.max(0, measure.length - 4));
@@ -289,7 +311,7 @@ function reach(line: RhythmLine, measures: number[]) {
   for (const m of measures) {
     for (const event of line.measures[m]) {
       if (isRest(event)) continue;
-      const key = event.position ? writtenVexKey(event.position) : event.pitch!;
+      const key = writtenKey(event);
       const y = (8 - staffStep(key)) * 5; // from the top line down
       const stemUp = staffStep(key) < 4;
       const stem = event.duration === 'w' ? 0 : STEM + (event.duration === '8' || event.duration === '16' ? 4 : 0);
@@ -307,17 +329,17 @@ function reach(line: RhythmLine, measures: number[]) {
  * fit in `available` units (drawn down to 85 %); otherwise they wrap, as many
  * per line as fit, at least one. One line keeps the single measure's size
  * (500 units for one measure); wrapped lines are as tall as their content, so
- * the staves of one exercise stay close together. Counts add room under the
- * staff (between staff and tab when there is tab).
+ * the staves of one exercise stay close together. Counts (or the notes' names)
+ * add room under the staff (between staff and tab when there is tab).
  */
 export function lineLayout(line: RhythmLine, { available, tab = true, counts = false, width }: {
   available?: number; tab?: boolean; counts?: boolean; width?: number;
 } = {}): LineLayout {
   const withTab = hasTab(line, tab);
   const left = withTab ? STRING_NAMES_WIDTH : 10;
-  const header = (m: number) => CLEF_ROOM + (m === 0 ? SIGNATURE_ROOM : 0) + (m > 0 && tiedIn(line, m) ? TIED_IN_ROOM : 0);
-  const content = (m: number) => contentWidth(line.measures[m], !!line.pickup && m === 0);
-  const natural = (measures: number[]) => left + header(measures[0]) + measures.reduce((sum, m) => sum + content(m), 0) + 10;
+  const header = (m: number) => CLEF_ROOM + keyRoom(line.key) + (m === 0 ? SIGNATURE_ROOM : 0) + (m > 0 && tiedIn(line, m) ? TIED_IN_ROOM : 0);
+  const content = measureWidths(line);
+  const natural = (measures: number[]) => left + header(measures[0]) + measures.reduce((sum, m) => sum + content[m], 0) + 10;
   const all = line.measures.map((_, m) => m);
   const oneLine = width !== undefined || available === undefined || natural(all) <= available / MIN_SHRINK;
 
