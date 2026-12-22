@@ -41,7 +41,7 @@
   --neck-max: 260px; --notation-scale: 0.95;
   display: flex; align-items: center; justify-content: center; gap: var(--s4);
   /* The neck's height at its width here, so nothing below moves when the picture arrives. */
-  min-height: clamp(130px, 72vw - 171px, 174px);
+  min-height: clamp(130px, 72vw - 161px, 174px);
 }
 /* The staff sits low in its drawing, which leaves room for notes above it: level it with the neck. */
 .home-picture > .vex-staff { flex: none; transform: translateY(-16%); }
