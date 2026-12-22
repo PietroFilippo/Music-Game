@@ -42,6 +42,8 @@ export function saveSession(session: Session): boolean {
   return saved;
 }
 
+/** Whether the free-play clock is counting; left alone, it stops at its longest. */
+export const isRunning = (session: Session, now = Date.now()): boolean => session.since !== null && elapsed(session, now) < LONGEST;
 /** Stops the free-play clock, for a timed session that begins to count: one of them at a time. */
 export function pauseFreePlay(): void {
   const session = loadSession();

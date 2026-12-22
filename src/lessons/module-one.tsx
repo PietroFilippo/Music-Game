@@ -189,7 +189,7 @@ export function ModuleOneLesson({ id, onExit, onPractice }: LessonProps & { id: 
       step('As casas', 'The frets',
         'As barrinhas de metal do braço são os trastes, e o espaço entre dois deles é uma casa. A casa 1 fica na ponta do braço, perto das tarraxas, e os números crescem em direção ao corpo. Aperte a corda logo atrás do traste, não em cima dele. As marcas do braço costumam ficar nas casas 3, 5, 7, 9 e 12.',
         'The metal bars across the neck are the fret wires, and the space behind each one is a fret. Fret 1 is at the end of the neck, near the tuning pegs, and the numbers grow toward the body. Press the string just behind the wire, not on top of it. The marks on most necks are at frets 3, 5, 7, 9 and 12.',
-        <Fretboard frets={12} stringLabels="number" showFretNumbers />),
+        <Fretboard frets={12} whole stringLabels="number" showFretNumbers />),
       step('A 1ª corda fica em cima no diagrama', 'Diagrams put string 1 on top',
         'Nos diagramas deste app e na tablatura, a linha de cima é a 1ª corda e a de baixo é a 6ª. É o contrário do que você vê olhando para a guitarra, com a 6ª corda em cima. Na tablatura, cada número é uma casa: aqui, 3 na linha de baixo é a casa 3 da 6ª corda. O 0 é a corda solta.',
         'In this app’s diagrams and in tablature, the top line is string 1 and the bottom line is string 6. That is the opposite of what you see looking down at your guitar, where string 6 is on top. In tab, each number is a fret: here, 3 on the bottom line is fret 3 of string 6. A 0 means the open string.',

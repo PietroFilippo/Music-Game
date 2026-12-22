@@ -140,8 +140,10 @@ export function melodyQuestions(c: Copy): FretboardQuestion[][] {
     const tick = (beat - 1) * TICKS_PER_QUARTER;
     const target = inMeasure.find(p => p.onsetTicks <= tick && tick < p.onsetTicks + p.lengthTicks)!;
     const letter = letterOf(melody.pitches[target.flat]);
-    // The note that counting notes instead of beats leads to is among the choices.
-    const miscounted = inMeasure[beat - 1] && letterOf(melody.pitches[inMeasure[beat - 1].flat]);
+    // Among the choices is the note that counting notes instead of beats leads to, or else the one before: without
+    // another note of the melody there, reading the names would be enough.
+    const counted = inMeasure[beat - 1] && letterOf(melody.pitches[inMeasure[beat - 1].flat]);
+    const miscounted = counted && counted !== letter ? counted : letterOf(melody.pitches[target.flat - 1]);
     const start = target.onsetTicks / TICKS_PER_QUARTER + 1;
     const last = start + target.lengthTicks / TICKS_PER_QUARTER - 1;
     return {
@@ -167,7 +169,10 @@ export function melodyQuestions(c: Copy): FretboardQuestion[][] {
 
   const inWords = (melody: Melody) => {
     // A name that comes in two octaves says which is the high one.
-    const name = (key: string) => `${c.short(letterOf(key))}${melody.pitches.some(p => p[0] === key[0] && p < key) ? text(' agudo', ' high') : ''}`;
+    const name = (key: string) => {
+      const short = c.short(letterOf(key));
+      return melody.pitches.some(p => p[0] === key[0] && p < key) ? text(`${short} agudo`, `high ${short}`) : short;
+    };
     return capital(placeEvents(melodyLine(melody)).map((p, i) => `${name(melody.pitches[i])} (${valueName(p.event, language)})`).join(', '));
   };
   const heard = HEARD_MELODIES.map((melodies): FretboardQuestion => {

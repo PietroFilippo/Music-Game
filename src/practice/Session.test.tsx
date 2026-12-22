@@ -216,8 +216,9 @@ describe('a session under way', () => {
     await settle();
     click('Session');
     click('End session');
-    expect(practicedSince(new Date('2026-12-22T00:00:00Z'))).toBeCloseTo(60 + 20, -1);
-    expect(practicedSince(new Date('2026-12-22T00:00:00Z'))).toBeLessThan(85);
+    const seconds = practicedSince(new Date('2026-12-22T00:00:00Z'));
+    expect(seconds).toBeGreaterThanOrEqual(80);
+    expect(seconds).toBeLessThan(85);
   });
 
   it('gives a seldom ticking page the time of the next block, not more of this one', async () => {
@@ -242,19 +243,117 @@ describe('a session under way', () => {
     expect(screen.getByRole('button', { name: 'Resume' })).toBeDefined();
   });
 
-  it('stops when another tab goes on with it, and leaves when that one ends it', async () => {
+  it('stops when another tab goes on with it, takes it back when asked, and leaves when it is ended there', async () => {
     await start();
     wait(40);
-    otherTab(JSON.stringify({ ...loadTimed()!, index: 1, spent: [120_000, 30_000, 0] }));
+    const mine = loadTimed()!;
+    expect(mine.owner).not.toBe('');
+    otherTab(JSON.stringify({ ...mine, spent: [60_000, 0, 0], owner: 'other' }));
+    // The clock shows where the other one is, though the block is the same.
+    expect(clock()).toBe('1:00');
+    wait(30);
+    expect(clock()).toBe('1:00');
+    expect(loadTimed()!.owner).toBe('other');
+    otherTab(JSON.stringify({ ...mine, index: 1, spent: [120_000, 30_000, 0], owner: 'other' }));
     expect(within(bar()).getByText('Focus')).toBeDefined();
     expect(clock()).toBe('4:30');
-    expect(screen.getByRole('button', { name: 'Resume' })).toBeDefined();
+    // Going on writes at once, under another name, for the other tab to stop.
+    click('Resume');
+    expect(loadTimed()).toMatchObject({ index: 1, spent: [120_000, 30_000, 0] });
+    expect(['other', mine.owner]).not.toContain(loadTimed()!.owner);
+    wait(10);
+    expect(clock()).toBe('4:20');
     otherTab(null);
     await settle();
     expect(screen.getByRole('button', { name: 'Start session' })).toBeDefined();
     // Nothing is written back.
     expect(localStorage.getItem(TIMED_KEY)).toBeNull();
     expect(allPractice().sessions).toEqual([]);
+  });
+
+  it('writes nothing over a tab that has just taken it, even before hearing of it', async () => {
+    await start();
+    wait(41);
+    // No event yet: it is found out at the next save.
+    localStorage.setItem(TIMED_KEY, JSON.stringify({ ...loadTimed()!, spent: [70_000, 0, 0], owner: 'other' }));
+    wait(6);
+    expect(loadTimed()).toMatchObject({ owner: 'other', spent: [70_000, 0, 0] });
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeDefined();
+  });
+
+  it('leaves another session alone when its closing screen is still open', async () => {
+    await start();
+    wait(65);
+    click('Pause');
+    click('End session');
+    const other = JSON.stringify({ length: 10, index: 0, spent: [5000, 0], from: '2026-12-22T11:00:00.000Z', last: '2026-12-22T11:00:05.000Z', owner: 'other',
+      blocks: [{ kind: 'warmup', minutes: 2, id: 'pressure' }, { kind: 'music', minutes: 3 }] });
+    otherTab(other);
+    fireEvent.change(screen.getByLabelText('A note for next time'), { target: { value: 'slower' } });
+    click('Done');
+    await settle();
+    expect(localStorage.getItem(TIMED_KEY)).toBe(other);
+    expect(allPractice().sessions).toMatchObject([{ note: 'slower' }]);
+  });
+
+  it('says that a note could not be kept before it lets it go', async () => {
+    await start();
+    wait(65);
+    click('Pause');
+    click('End session');
+    const { setItem } = Storage.prototype;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === 'musicgame.practice') throw new Error('full');
+      setItem.call(this, key, value);
+    });
+    const field = () => screen.getByLabelText('A note for next time') as HTMLTextAreaElement;
+    fireEvent.change(field(), { target: { value: 'slower' } });
+    click('Done');
+    expect(field().value).toBe('slower');
+    expect(screen.getByText(/^Could not save/)).toBeDefined();
+    full.mockRestore();
+    click('Done');
+    await settle();
+    expect(allPractice().sessions).toMatchObject([{ note: 'slower' }]);
+  });
+
+  it('waits for an answer for its full time, whenever the page ticks', async () => {
+    await start();
+    wait(60);
+    click('Play along');
+    act(() => { loop!.options.onEnd!({ finished: true, laps: 3, seconds: 20, tempo: 60 }); });
+    // One long tick up to the end of the block: none of it was spent waiting.
+    vi.setSystemTime(Date.now() + 59_750);
+    act(() => { vi.advanceTimersByTime(250); });
+    expect(clock()).toBe('0:00');
+    wait(80);
+    expect(within(bar()).getByText('Warm-up')).toBeDefined();
+    wait(15);
+    expect(within(bar()).getByText('Focus')).toBeDefined();
+  });
+
+  it('does not hand a try to a free play that has stopped by itself', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime('2026-12-22T10:00:00Z');
+    localStorage.setItem('musicgame.practiceSession', JSON.stringify({ before: 0, since: Date.parse('2026-12-21T10:00:00Z'), note: '' }));
+    window.history.replaceState({ route: 'practice:swing' }, '');
+    render(<App />);
+    await settle();
+    click('Play along');
+    act(() => { loop!.options.onEnd!({ finished: true, laps: 3, seconds: 45, tempo: 60 }); });
+    expect(practicedSince(new Date('2026-12-22T00:00:00Z'))).toBe(45);
+  });
+
+  it('keeps the tries of a session too short to keep, counted by themselves', async () => {
+    await start();
+    click('Play along');
+    act(() => { loop!.options.onEnd!({ finished: true, laps: 3, seconds: 20, tempo: 60 }); });
+    wait(5);
+    click('Pause');
+    click('End session');
+    await settle();
+    expect(allPractice().sessions).toEqual([]);
+    expect(practicedSince(new Date('2026-12-22T00:00:00Z'))).toBe(20);
   });
 
   it('is not lost when there is no room to keep it: it can be ended again', async () => {
@@ -272,6 +371,8 @@ describe('a session under way', () => {
     await settle();
     click('End session');
     expect(screen.getByText(/^Could not save/)).toBeDefined();
+    // Where nothing can ever be saved, there is a way to begin another.
+    expect(screen.getByRole('button', { name: 'Discard without saving' })).toBeDefined();
     full.mockRestore();
     click('End session');
     expect(allPractice().sessions).toMatchObject([{ seconds: 65 }]);

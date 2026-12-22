@@ -42,7 +42,7 @@ function atLevel(exercises: readonly Exercise[], level: Level): readonly Exercis
   for (let i = LEVELS.indexOf(level); i >= 0 && found.length < ENOUGH; i--) found = [...found, ...exercises.filter(e => e.level === LEVELS[i])];
   return found;
 }
-/** Leaves the warm-ups to their own block where there is something else to choose from. */
+/** Leaves the warm-ups to their own block, unless only one exercise would be left: the same one would come up in every session. */
 const pastWarmups = (exercises: readonly Exercise[]) => { const rest = exercises.filter(e => !e.warmup); return rest.length > 1 ? rest : exercises; };
 
 /** The skills a session turns to after its focus: the neck and time after the hands, and the hands after those. */
@@ -80,8 +80,9 @@ function planAround(length: SessionLength, choices: PlanChoices, focus: Practice
     used.push(id);
     return id;
   };
-  const second = splits(exerciseOf(focus), focusTime) ? pick('focus', focusTime / 2, section) : undefined;
+  // The warm-up first: the second exercise of the skill would take its gentle side away.
   const first = pick('warmup', warmup, section) ?? pick('warmup', warmup, null);
+  const second = splits(exerciseOf(focus), focusTime) ? pick('focus', focusTime / 2, section) : undefined;
   const contrast = other > 0 ? pick('other', other, section) : undefined;
   return [
     ...(first ? [{ kind: 'warmup' as const, minutes: warmup, id: first }] : []),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addFreePlay, allPractice, keepSession, lastPracticed, mergePractice, parsePractice, practicedSince, practiceRecord, recordRun, removeFreePlay, removeSession,
-  resetExercises, saveTempo, settleRun, type PracticeRun, type PracticeSession,
+  addFreePlay, allPractice, keepSession, lastPracticed, mergePractice, noteSession, parsePractice, practicedSince, practiceRecord, recordRun, releaseTries, removeFreePlay,
+  removeSession, resetExercises, saveTempo, settleRun, type PracticeRun, type PracticeSession,
 } from './practice';
 import { buildExport, checkImport } from './transfer';
 
@@ -57,7 +57,7 @@ describe('what was practiced', () => {
     addFreePlay({ at: '2026-12-01T10:00:00.000Z', seconds: 90, note: 'a riff' });
     resetExercises();
     expect(allPractice()).toEqual({ exercises: {}, freePlay: [{ at: '2026-12-01T10:00:00.000Z', seconds: 90, note: 'a riff' }], sessions: [session('01')] });
-    removeSession(session('01').at);
+    removeSession(session('01').from);
     expect(allPractice().sessions).toEqual([]);
     removeFreePlay('2026-12-01T10:00:00.000Z');
     expect(allPractice().freePlay).toEqual([]);
@@ -69,6 +69,28 @@ describe('what was practiced', () => {
     expect(practicedSince(new Date(now - 86_400_000))).toBe(230 * 20);
   });
 
+  it('lets the tries of a session that is not kept count by themselves', () => {
+    recordRun('swing', run('01', { within: session('01').from }));
+    recordRun('swing', run('02', { within: 'free' }));
+    expect(practicedSince(new Date('2026-11-01'))).toBe(0);
+    releaseTries(session('01').from);
+    expect(practicedSince(new Date('2026-11-01'))).toBe(20);
+    expect(practiceRecord('swing')!.runs[0]).toEqual(run('01'));
+  });
+
+  it('refuses a try whose measure or clock is damaged, since it would pass for another kind', () => {
+    const read = (extra: object) => parsePractice({ exercises: { swing: { parts: {}, runs: [{ ...run('01'), ...extra }] } } }).exercises.swing!.runs;
+    expect(read({ measure: 2, within: 'free' })).toEqual([run('01', { measure: 2, within: 'free' })]);
+    for (const extra of [{ measure: '2' }, { measure: 0 }, { measure: 1.5 }, { within: 'then' }, { within: 3 }]) expect(read(extra), JSON.stringify(extra)).toEqual([]);
+  });
+
+  it('removes one of two sessions that ended at the same moment', () => {
+    keepSession(session('01'));
+    keepSession(session('01', { from: '2026-12-01T09:00:00.000Z' }));
+    removeSession('2026-12-01T09:00:00.000Z');
+    expect(allPractice().sessions).toEqual([session('01')]);
+  });
+
   it('knows a session by its beginning, so ending it twice is one session', () => {
     keepSession(session('01', { seconds: 100 }));
     keepSession(session('01', { at: '2026-12-01T10:30:00.000Z', seconds: 180 }));
@@ -77,8 +99,12 @@ describe('what was practiced', () => {
 
   it('writes the note of a session over the one before', () => {
     keepSession(session('01'));
-    keepSession(session('01', { note: 'slower' }));
+    noteSession(session('01').from, 'slower');
     expect(allPractice().sessions).toEqual([session('01', { note: 'slower' })]);
+    // Deleted in the meantime, it does not come back.
+    removeSession(session('01').from);
+    expect(noteSession(session('01').from, 'faster')).toBe(true);
+    expect(allPractice().sessions).toEqual([]);
   });
 
   it('counts the time of a try once, inside its session or alone', () => {
@@ -126,6 +152,9 @@ describe('what was practiced', () => {
       expect(mergePractice(of(''), of('slower'))).toMatchObject({ changes: 2, merged: { sessions: [{ note: 'slower' }], freePlay: [{ note: 'slower' }] } });
       expect(mergePractice(of('mine'), of('theirs'))).toMatchObject({ changes: 0, merged: { sessions: [{ note: 'mine' }], freePlay: [{ note: 'mine' }] } });
       expect(mergePractice(of('mine'), of('')).changes).toBe(0);
+      // The rest of the entry is still this one's.
+      const longer = parsePractice({ sessions: [session('01', { seconds: 1500 })] });
+      expect(mergePractice(longer, of('slower')).merged.sessions).toEqual([session('01', { seconds: 1500, note: 'slower' })]);
     });
 
     it('counts nothing it has no room to keep', () => {

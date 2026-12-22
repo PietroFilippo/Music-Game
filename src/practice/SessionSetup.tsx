@@ -9,8 +9,7 @@ import { Past } from './Past';
 import { PLAYED_WITH } from './pick';
 import { canSwap, LENGTHS, planSession, swapBlock, type Block } from './plan';
 import { loadPrefs, savePrefs, type SessionPrefs } from './prefs';
-import { pauseFreePlay } from './session';
-import { closeTimed, loadTimed, minutesLeft, saveTimed, startTimed, TIMED_KEY } from './timed';
+import { closeTimed, dropTimed, heedStorage, loadTimed, minutesLeft, saveTimed, startTimed, TIMED_KEY } from './timed';
 
 const plan = (choices: SessionPrefs) => planSession(choices.length, choices, { last: lastPracticed });
 
@@ -37,29 +36,36 @@ export function SessionSetup({ onStart }: { onStart: () => void }) {
   };
   const swap = (index: number) => {
     const before = [...(skipped[index] ?? []), blocks[index].id!];
-    setSkipped({ ...skipped, [index]: before });
-    setBlocks(swapBlock(blocks, index, choices.length, choices, before, { last: lastPracticed }));
+    const to = swapBlock(blocks, index, choices.length, choices, before, { last: lastPracticed });
+    const alone = to.length === blocks.length && to.every((block, i) => i === index || block.id === blocks[i].id);
+    // With another skill the rest was planned again: nothing was offered there yet.
+    setSkipped(alone ? { ...skipped, [index]: before } : {});
+    setBlocks(to);
   };
   // Begun, left or ended in another tab.
   useEffect(() => {
-    const onStorage = (event: StorageEvent) => { if (event.key === null || event.key === TIMED_KEY) setPaused(loadTimed()); };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== TIMED_KEY) return;
+      heedStorage();
+      setPaused(loadTimed());
+    };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
-  const go = () => {
-    pauseFreePlay();
-    onStart();
-  };
   const start = () => {
     saveTimed(startTimed(choices.length, blocks));
-    go();
+    onStart();
   };
   const end = () => {
     const timed = loadTimed();
     const kept = !timed || closeTimed(timed);
     setFailed(!kept);
     if (!kept) return;
+    over();
+  };
+  const over = () => {
     setPaused(null);
+    setFailed(false);
     // The exercises just practiced give way to others.
     setBlocks(plan(choices));
   };
@@ -73,9 +79,11 @@ export function SessionSetup({ onStart }: { onStart: () => void }) {
             <p>{t('practice.session.pausedLeft', { block: t(`practice.block.${paused.blocks[paused.index].kind}`), n: minutesLeft(paused) })}</p>
           </div>
           <div className="practice-buttons">
-            <button type="button" className="btn btn-primary" onClick={go}><Icon name="play" size={18} /> {t('practice.free.resume')}</button>
+            <button type="button" className="btn btn-primary" onClick={onStart}><Icon name="play" size={18} /> {t('practice.free.resume')}</button>
             <button type="button" className="btn btn-secondary" onClick={end}>{t('practice.session.end')}</button>
           </div>
+          {/* The way on where nothing can be saved. */}
+          {failed && <button type="button" className="btn btn-ghost sm" onClick={() => { dropTimed(paused); over(); }}>{t('practice.session.drop')}</button>}
         </section>
       ) : (
         <section className="card practice-session" aria-label={t('practice.view.session')}>

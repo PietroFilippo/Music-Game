@@ -77,12 +77,16 @@ const dateOf = (at: string) => new Date(at).toISOString();
 
 function parseRun(value: unknown): PracticeRun[] {
   if (!isObject(value) || !isDate(value.at) || typeof value.part !== 'string' || !isAmount(value.tempo) || !isAmount(value.seconds)) return [];
+  const { measure, within } = value;
+  // Without them it would pass for a try of the whole part, or count twice.
+  if (measure !== undefined && !(Number.isInteger(measure) && (measure as number) > 0)) return [];
+  if (within !== undefined && within !== FREE_PLAY && !isDate(within)) return [];
   return [{
     at: dateOf(value.at), part: value.part, tempo: Math.min(value.tempo, clampTempo(value.tempo)), seconds: value.seconds,
     clean: typeof value.clean === 'boolean' ? value.clean : null,
     ...(isAmount(value.count) && { count: value.count }),
-    ...(Number.isInteger(value.measure) && value.measure as number > 0 && { measure: value.measure as number }),
-    ...(value.within === FREE_PLAY ? { within: FREE_PLAY } : isDate(value.within) && { within: dateOf(value.within) }),
+    ...(measure !== undefined && { measure: measure as number }),
+    ...(within !== undefined && { within: within === FREE_PLAY ? FREE_PLAY : dateOf(within as string) }),
   }];
 }
 
@@ -191,14 +195,28 @@ export function removeFreePlay(at: string): boolean {
   const log = allPractice();
   return save({ ...log, freePlay: log.freePlay.filter(entry => entry.at !== at) });
 }
-/** Adds a session, or replaces it: when its note changes, or when it was ended twice, in two tabs. */
+/** Adds a session, or replaces it when it was ended twice, in two tabs. */
 export function keepSession(entry: PracticeSession): boolean {
   const log = allPractice();
   return save({ ...log, sessions: inOrder([...log.sessions, { ...entry, note: entry.note.slice(0, MAX_NOTE) }], byStart) });
 }
-export function removeSession(at: string): boolean {
+/** Writes the note of a session, if it is still there. */
+export function noteSession(from: string, note: string): boolean {
   const log = allPractice();
-  return save({ ...log, sessions: log.sessions.filter(entry => entry.at !== at) });
+  if (!log.sessions.some(entry => entry.from === from)) return true;
+  return save({ ...log, sessions: log.sessions.map(entry => (entry.from === from ? { ...entry, note: note.slice(0, MAX_NOTE) } : entry)) });
+}
+export function removeSession(from: string): boolean {
+  const log = allPractice();
+  return save({ ...log, sessions: log.sessions.filter(entry => entry.from !== from) });
+}
+/** Lets the tries of a session that is not kept count by themselves. */
+export function releaseTries(from: string): boolean {
+  const log = allPractice();
+  const records = Object.entries(log.exercises) as [PracticeId, ExerciseRecord][];
+  if (!records.some(([, { runs }]) => runs.some(run => run.within === from))) return true;
+  const free = ({ within, ...run }: PracticeRun): PracticeRun => (within === from || within === undefined ? run : { ...run, within });
+  return save({ ...log, exercises: Object.fromEntries(records.map(([id, record]) => [id, { ...record, runs: record.runs.map(free) }])) });
 }
 
 /** Seconds practiced since a moment: the sessions, the free play, and the tries that neither of their clocks counted. */
@@ -247,10 +265,14 @@ export function mergePractice(current: PracticeLog, incoming: PracticeLog): { me
     }
     exercises[id] = { parts, runs };
   }
-  // Entries on both sides are the same ones; a note that only one side has is kept.
+  // An entry on both sides is one: this side's, with the other's note where it has none.
   const join = <T extends { at: string; note: string }>(own: T[], theirs: T[], key: (entry: T) => string): T[] => {
     const mine = new Map(own.map(entry => [key(entry), entry]));
-    const added = theirs.filter(entry => { const same = mine.get(key(entry)); return !same || (!same.note && !!entry.note); });
+    const added = theirs.flatMap((entry): T[] => {
+      const same = mine.get(key(entry));
+      if (!same) return [entry];
+      return !same.note && entry.note ? [{ ...same, note: entry.note }] : [];
+    });
     changes += added.length;
     return inOrder([...own, ...added], key);
   };

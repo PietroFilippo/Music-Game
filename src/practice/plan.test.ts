@@ -69,6 +69,11 @@ describe('the plan of a session', () => {
       planSession(10, { section: null, level, hands: null }, { ...never, random: () => i / 50 }).find(b => b.kind === 'focus')!.id!));
     expect(focuses('hard').size).toBeGreaterThan(10);
     expect([...focuses('easy')].some(id => exerciseOf(id).warmup)).toBe(false);
+    // In half an hour too, the warm-up stays with its skill where that has one.
+    for (let i = 0; i < 50; i++) {
+      const plan = planSession(30, { section: null, level: 'easy', hands: null }, { ...never, random: () => i / 50 });
+      expect(sectionIn(plan[0].id), String(i)).toBe(sectionIn(plan[1].id));
+    }
   });
 
   it('swaps a block for another of its kind, and stays a session whatever is swapped', () => {
@@ -78,14 +83,16 @@ describe('the plan of a session', () => {
         const plan = planSession(length, choices, { ...never, random: () => 0.4 });
         plan.forEach((block, i) => {
           if (!canSwap(plan, i, length, choices)) return;
-          const swapped = swapBlock(plan, i, length, choices, [block.id!], { ...never, random: () => 0.7 });
-          expect(swapped.some(b => b.id === block.id && b.kind === block.kind), what).toBe(false);
-          expect(swapped.reduce((sum, b) => sum + b.minutes, 0), what).toBe(length);
-          expect(new Set(swapped.flatMap(b => b.id ?? [])).size, what).toBe(swapped.length - 1);
-          if (choices.section) expect(sectionIn(swapped.find(b => b.kind === 'focus')!.id), what).toBe(choices.section);
-          checkShape(swapped, what);
-          // Only a new skill, or a new division of its time, changes the other blocks.
-          if (block.kind !== 'focus') expect(swapped.filter((_, k) => k !== i), what).toEqual(plan.filter((_, k) => k !== i));
+          for (const at of dice) {
+            const swapped = swapBlock(plan, i, length, choices, [block.id!], { ...never, random: () => at });
+            expect(swapped.some(b => b.id === block.id && b.kind === block.kind), what).toBe(false);
+            expect(swapped.reduce((sum, b) => sum + b.minutes, 0), what).toBe(length);
+            expect(new Set(swapped.flatMap(b => b.id ?? [])).size, what).toBe(swapped.length - 1);
+            if (choices.section) expect(sectionIn(swapped.find(b => b.kind === 'focus')!.id), what).toBe(choices.section);
+            checkShape(swapped, what);
+            // Only a new skill, or a new division of its time, changes the other blocks.
+            if (block.kind !== 'focus') expect(swapped.filter((_, k) => k !== i), what).toEqual(plan.filter((_, k) => k !== i));
+          }
         });
       }
     }
@@ -111,7 +118,7 @@ describe('the session under way', () => {
     saveTimed(timed);
     expect(loadTimed()).toEqual(timed);
     expect(minutesLeft(timed)).toBe(8);
-    for (const damage of [{ index: 9 }, { spent: [1] }, { from: 'then' }, { last: 3 }, { length: 11 }, { blocks: [...blocks, { kind: 'focus', minutes: 5, id: 'gone' }] }]) {
+    for (const damage of [{ index: 9 }, { spent: [1] }, { from: 'then' }, { last: 3 }, { last: '2026-12-22T09:00:00.000Z' }, { length: 11 }, { blocks: [...blocks, { kind: 'focus', minutes: 5, id: 'gone' }] }]) {
       localStorage.setItem('musicgame.practiceTimed', JSON.stringify({ ...timed, ...damage }));
       expect(loadTimed(), JSON.stringify(damage)).toBeNull();
     }
@@ -125,7 +132,10 @@ describe('the session under way', () => {
     expect(entryOf(at({ spent: [20_000, 0, 0] }))).toBeNull();
     expect(minutesLeft(at({ index: 2, spent: [120_000, 300_000, 180_000] }))).toBe(1);
     saveTimed(at({}));
-    clearTimed();
+    // Only the one meant: another may have begun since.
+    clearTimed('2026-12-22T11:00:00.000Z');
+    expect(loadTimed()).not.toBeNull();
+    clearTimed('2026-12-22T10:00:00.000Z');
     expect(loadTimed()).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { keepSession, type PracticeSession } from '../store/practice';
+import { keepSession, releaseTries, type PracticeSession } from '../store/practice';
 import { readStored, removeStored, writeStored } from '../store/storage';
 import { isPracticeId } from './ids';
 import { BLOCK_KINDS, LENGTHS, type Block, type SessionLength } from './plan';
@@ -16,6 +16,8 @@ export interface Timed {
   /** When it began, as an ISO date, by which it is known; and when it was last practiced. */
   from: string;
   last: string;
+  /** Which run of it writes here: whoever begins or goes on with it takes it, and any other one, in another tab, stops. */
+  owner: string;
 }
 
 /** The storage key, so another tab's changes can be noticed. */
@@ -24,7 +26,7 @@ export const TIMED_KEY = 'musicgame.practiceTimed';
 export const SHORTEST = 30_000;
 
 export const startTimed = (length: SessionLength, blocks: Block[], now = new Date()): Timed =>
-  ({ length, blocks, index: 0, spent: blocks.map(() => 0), from: now.toISOString(), last: now.toISOString() });
+  ({ length, blocks, index: 0, spent: blocks.map(() => 0), from: now.toISOString(), last: now.toISOString(), owner: '' });
 
 const isDate = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value));
 const isTime = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -44,14 +46,16 @@ export function loadTimed(): Timed | null {
   const saved = readStored(TIMED_KEY) as Partial<Record<keyof Timed, unknown>> | null | undefined;
   if (!saved || typeof saved !== 'object' || !Array.isArray(saved.blocks)) return null;
   const blocks = saved.blocks.flatMap(parseBlock);
-  const { index, spent, from, last } = saved;
+  const { index, spent, from, last, owner } = saved;
   const length = LENGTHS.find(n => n === saved.length);
   // A block this version does not know would shift the ones after it.
   if (!length || blocks.length !== saved.blocks.length || !blocks.length) return null;
   if (!isTime(index) || !Number.isInteger(index) || index >= blocks.length ) return null;
   if (!Array.isArray(spent) || spent.length !== blocks.length || !spent.every(isTime)) return null;
-  if (!isDate(from) || !isDate(last)) return null;
-  return { length, blocks, index, spent, from: new Date(from).toISOString(), last: new Date(last).toISOString() };
+  if (!isDate(from) || !isDate(last) || Date.parse(last) < Date.parse(from)) return null;
+  return {
+    length, blocks, index, spent, from: new Date(from).toISOString(), last: new Date(last).toISOString(), owner: typeof owner === 'string' ? owner : '',
+  };
 }
 
 /** False when it could not be saved. */
@@ -61,10 +65,14 @@ export function saveTimed(timed: Timed): boolean {
   return saved;
 }
 
-export function clearTimed(): void {
+/** Forgets a session, unless another one is under way by now. */
+export function clearTimed(from: string): void {
+  if (loadTimed()?.from !== from) return;
   unsaved = null;
   removeStored(TIMED_KEY);
 }
+/** Another tab has written here: what this one could not save gives way to it. */
+export const heedStorage = (): void => { unsaved = null; };
 
 export const total = ({ spent }: Timed): number => spent.reduce((sum, ms) => sum + ms, 0);
 /** Milliseconds left in the block under way. */
@@ -80,10 +88,16 @@ export function entryOf(timed: Timed): PracticeSession | null {
     exercises: timed.blocks.flatMap(({ id }, i) => (id && timed.spent[i] >= SHORTEST ? [id] : [])), note: '',
   };
 }
+/** Drops a session that is not kept. The tries made in it stay, and count by themselves. */
+export function dropTimed({ from }: Timed): void {
+  releaseTries(from);
+  clearTimed(from);
+}
 /** Ends a session. It stays under way when it could not be kept: false then, to try again. */
 export function closeTimed(timed: Timed): boolean {
   const entry = entryOf(timed);
-  const kept = !entry || keepSession(entry);
-  if (kept) clearTimed();
-  return kept;
+  if (entry && !keepSession(entry)) return false;
+  if (entry) clearTimed(timed.from);
+  else dropTimed(timed);
+  return true;
 }

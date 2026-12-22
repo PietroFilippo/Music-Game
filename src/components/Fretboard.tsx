@@ -24,6 +24,8 @@ interface Props {
   markers?: FretMarker[];
   /** Frets to draw. Defaults to 12, or more if a marker needs it. */
   frets?: number;
+  /** Shows all of them where there is little room too, in two halves, instead of the ones around the marks. */
+  whole?: boolean;
   stringLabels?: StringLabelMode;
   highlightStrings?: number[];
   showFretNumbers?: boolean;
@@ -98,6 +100,7 @@ export function Fretboard({
   highlightFirst = true,
   markers = [],
   frets,
+  whole = false,
   stringLabels = 'name',
   highlightStrings = [],
   showFretNumbers = false,
@@ -128,7 +131,7 @@ export function Fretboard({
   const [drawing, setDrawing] = useState<Element | null>(null);
   const drawnWidth = useElementWidth(drawing, 0);
   const compact = !interactive && drawnWidth > 0 && drawnWidth < COMPACT_BELOW;
-  const ranges = compactRanges([...allMarkers.map(m => m.fret), ...barres.map(b => b.fret), ...(zone ?? [])], numFrets);
+  const ranges: [number, number][] = whole && numFrets > SPLIT_AT + 1 ? [[0, SPLIT_AT], [SPLIT_AT + 1, numFrets]] : compactRanges([...allMarkers.map(m => m.fret), ...barres.map(b => b.fret), ...(zone ?? [])], numFrets);
   const numbered = showFretNumbers || compact;
   const marksId = useId();
   const labelW = stringLabels === 'none' ? 6 : stringLabels === 'both' ? 46 : 26;

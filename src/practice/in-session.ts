@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect } from 'react';
 import { FREE_PLAY } from '../store/practice';
-import { loadSession } from './session';
+import { isRunning, loadSession } from './session';
 
 /** What a timed session needs to know of the exercise inside it. */
 export interface InSession {
@@ -25,7 +25,7 @@ export function useInSession(busy: boolean, stop: () => void): void {
 export function useWithin(): () => { within?: string } {
   const session = useContext(InSessionContext);
   return () => {
-    const within = session?.within ?? (loadSession().since !== null ? FREE_PLAY : undefined);
+    const within = session?.within ?? (isRunning(loadSession()) ? FREE_PLAY : undefined);
     return within === undefined ? {} : { within };
   };
 }

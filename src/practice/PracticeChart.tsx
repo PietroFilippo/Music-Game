@@ -14,7 +14,7 @@ export function PracticeChart({ days, goal, counted }: { days: readonly Practice
   const [pointed, setPointed] = useState<number | null>(null);
   const dates = new Intl.DateTimeFormat(lang === 'pt' ? 'pt-BR' : 'en-GB', { day: 'numeric', month: 'short' });
   const date = (day: PracticeDay) => dates.format(new Date(day.at)).replace('.', '');
-  const value = (n: number) => (counted ? t('practice.history.changes', { n }) : t('practice.bpmValue', { n }));
+  const value = (n: number) => t(!counted ? 'practice.bpmValue' : n === 1 ? 'practice.history.change' : 'practice.history.changes', { n });
   const say = (day: PracticeDay) => `${date(day)}: ${value(day.value)}${day.clean === false ? `, ${t('practice.history.notClean')}` : ''}`;
 
   const [low, high] = chartRange([goal, ...days.map(day => day.value)]);
