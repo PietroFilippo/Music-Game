@@ -3,11 +3,12 @@ import { useLayoutEffect, useState, type RefObject } from 'react';
 // The content width of an element, updated as it resizes; `fallback` where
 // nothing is laid out (tests) or ResizeObserver is unavailable. The first
 // measurement is taken before the first paint, so what is drawn from the width
-// is never shown laid out from the fallback and then laid out again.
-export function useElementWidth(ref: RefObject<HTMLElement | null>, fallback: number): number {
+// is never shown laid out from the fallback and then laid out again. Pass the
+// element itself (kept in state by a ref callback) when it can be replaced.
+export function useElementWidth(target: RefObject<Element | null> | Element | null, fallback: number): number {
   const [width, setWidth] = useState(fallback);
   useLayoutEffect(() => {
-    const el = ref.current;
+    const el = target && 'current' in target ? target.current : target;
     if (!el) return;
     const style = getComputedStyle(el);
     const edges = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const;
@@ -25,6 +26,6 @@ export function useElementWidth(ref: RefObject<HTMLElement | null>, fallback: nu
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [ref]);
+  }, [target]);
   return width;
 }

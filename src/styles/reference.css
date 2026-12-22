@@ -7,6 +7,8 @@
 
 .ref-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3) var(--s5); }
 .ref-control { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+/* As wide as the longest choice needs, for every choice. */
+.ref-control .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .ref-control .segmented button { padding: 6px 16px; white-space: nowrap; }
 .ref-roots { display: flex; flex-wrap: wrap; gap: 6px; }
 .toggle-chip.ref-root { min-width: var(--tap-sm); padding: 6px 10px; font-size: 15px; }
@@ -65,5 +67,5 @@
    sheet scrolls, so picking a card in the last row still shows its detail.
    Keep in step with STICKY_DETAIL in ShapeSheet.tsx. */
 @media (min-width: 1000px) and (min-height: 820px) {
-  .ref-detail { position: sticky; top: calc(var(--topbar-h, 56px) + 4px); z-index: 3; box-shadow: 0 -16px 0 4px var(--bg); }
+  .ref-detail { position: sticky; top: calc(var(--topbar-h, 56px) + 4px); z-index: 3; box-shadow: 0 -6px 0 4px var(--bg); }
 }

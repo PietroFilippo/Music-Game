@@ -1,4 +1,5 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useElementWidth } from '../hooks/useElementWidth';
 import { useI18n } from '../hooks/useI18n';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { OPEN_STRING_LETTERS, STRING_COUNT, parsePositionKey, positionKey, type FretPosition } from '../music/guitar';
@@ -61,11 +62,35 @@ const WIDTH = 560;
 // actual size so every cell is a comfortable touch target.
 const SPLIT_WIDTH = 360;
 const SPLIT_AT = 6;
+// A board to look at, narrower than this (phones, cards side by side), shows
+// only the frets around its markers, with their numbers and at about actual
+// size: a whole neck would draw its labels at 6 px. Markers further apart than
+// SPAN frets take both halves.
+const COMPACT_BELOW = 500;
+const SPAN = 7;
+const LEAST_FRETS = 5;
+const LEAST_FRET_GAP = 38;
+// More marks than this (a map of the neck) are counted for screen readers, not listed.
+const MARKS_READ = 14;
 const OPEN_W = 34;
 const PAD_R = 12;
 const PAD_T = 18;
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+
+/** The frets a compact board shows, first to last: one range around the marked ones, or two halves of the neck. */
+export function compactRanges(marked: number[], frets: number): [number, number][] {
+  if (frets <= SPAN) return [[0, frets]];
+  if (!marked.length) return [[0, SPLIT_AT]];
+  const lowest = Math.min(...marked);
+  const highest = Math.max(...marked);
+  if (highest - lowest > SPAN) return [[0, SPLIT_AT], [SPLIT_AT + 1, frets]];
+  // Near the nut the board starts there, as chord diagrams do.
+  if (lowest <= 2 && highest <= SPAN) return [[0, Math.max(highest, LEAST_FRETS)]];
+  // One fret before the lowest mark, so shapes that start at the same fret line up side by side.
+  const last = Math.min(frets, Math.max(highest, lowest + LEAST_FRETS - 2));
+  return [[Math.min(lowest - 1, last - LEAST_FRETS + 1), last]];
+}
 
 export function Fretboard({
   positions = [],
@@ -98,6 +123,12 @@ export function Fretboard({
   const numFrets = frets ?? Math.max(12, ...allMarkers.map(m => m.fret));
   const interactive = onSelect !== undefined;
   const split = interactive && narrow && numFrets > SPLIT_AT + 1;
+  const [drawing, setDrawing] = useState<Element | null>(null);
+  const drawnWidth = useElementWidth(drawing, 0);
+  const compact = !interactive && drawnWidth > 0 && drawnWidth < COMPACT_BELOW;
+  const ranges = compactRanges([...allMarkers.map(m => m.fret), ...barres.map(b => b.fret), ...(zone ?? [])], numFrets);
+  const numbered = showFretNumbers || compact;
+  const marksId = useId();
   const labelW = stringLabels === 'none' ? 6 : stringLabels === 'both' ? 46 : 26;
   const stringGap = interactive ? (split ? 38 : 34) : 24;
   const boardH = stringGap * (STRING_COUNT - 1);
@@ -110,13 +141,24 @@ export function Fretboard({
     return name;
   };
 
+  const where = (p: FretPosition) => (p.fret === 0
+    ? t('fretboard.openCell', { string: p.string + 1 })
+    : t('fretboard.cell', { string: p.string + 1, fret: p.fret }));
+  // What a marker shows; the pick of an answered round is drawn as a check or a cross.
+  const shows = (m: FretMarker) => (m.label === '✓' || m.label === '✗' ? t('results.yourAnswer') : m.label);
   const cellLabel = (p: FretPosition) => {
-    const where = p.fret === 0
-      ? t('fretboard.openCell', { string: p.string + 1 })
-      : t('fretboard.cell', { string: p.string + 1, fret: p.fret });
-    const extra = describeCell?.(p);
-    return extra ? `${where}: ${extra}` : where;
+    const marks = allMarkers.filter(m => m.string === p.string && m.fret === p.fret).map(shows).filter(Boolean).join(', ');
+    const extra = describeCell?.(p) || marks;
+    return extra ? `${where(p)}: ${extra}` : where(p);
   };
+  // The marks in words, for screen readers: what the drawing shows, no more.
+  const marks = [
+    ...[...highlightStrings].sort().map(s => t('fretboard.lit', { n: s + 1 })),
+    allMarkers.length > MARKS_READ ? t('fretboard.markedCount', { n: allMarkers.length })
+      : allMarkers.length > 0 && t('fretboard.marked', {
+        list: allMarkers.map(m => (shows(m) ? `${where(m)} (${shows(m)})` : where(m))).join('; '),
+      }),
+  ].filter(Boolean).join('. ');
 
   const select = (p: FretPosition) => {
     if (disabled || !onSelect) return;
@@ -126,6 +168,8 @@ export function Fretboard({
 
   const handleKey = (e: KeyboardEvent<SVGRectElement>, p: FretPosition) => {
     if (e.key === 'Enter' || e.key === ' ') {
+      // An answered board leaves these keys to the quiz, where they continue.
+      if (disabled) return;
       e.preventDefault();
       select(p);
       return;
@@ -146,12 +190,12 @@ export function Fretboard({
   };
 
   // Draws frets first..last; a board starting at fret 0 has the open-string column and the nut.
-  const board = (first: number, last: number, width: number, boardLabel: string) => {
+  const board = (first: number, last: number, width: number, boardLabel: string, ref?: (el: Element | null) => void) => {
     const withOpen = first === 0;
     const startX = withOpen ? labelW + OPEN_W : labelW + 10;
     const offset = withOpen ? 0 : first - 1;
     const fretGap = (width - startX - PAD_R) / (last - offset);
-    const height = PAD_T * 2 + boardH + (showFretNumbers ? 18 : 0);
+    const height = PAD_T * 2 + boardH + (numbered ? 18 : 0);
     const y = (string: number) => PAD_T + string * stringGap;
     const x = (fret: number) => (fret === 0 ? labelW + OPEN_W / 2 : startX + (fret - offset - 0.5) * fretGap);
     const cellBox = (p: FretPosition) => ({
@@ -175,15 +219,16 @@ export function Fretboard({
 
     return (
       <svg
-        key={first}
+        ref={ref}
         viewBox={`0 0 ${width} ${height}`}
         className={interactive ? 'fretboard fretboard-interactive' : 'fretboard'}
         role={interactive ? 'group' : 'img'}
         aria-label={boardLabel}
+        aria-describedby={marks ? marksId : undefined}
         aria-disabled={interactive ? disabled : undefined}
         // The geometry is drawn at 560 units; CSS sets how wide it may grow
         // (--neck-max), except for the phone halves, which stay at actual size.
-        style={{ width: '100%', maxWidth: width === WIDTH ? 'var(--neck-max)' : width, height: 'auto' }}
+        style={{ width: '100%', maxWidth: split ? width : 'var(--neck-max)', height: 'auto' }}
       >
         {zoneBox && (
           // The tint is kept faint for the frets' contrast; the dashed accent edge, inset off
@@ -221,7 +266,7 @@ export function Fretboard({
             {stringLabel(s)}
           </text>
         ))}
-        {showFretNumbers && fretList.map(f => (
+        {numbered && fretList.map(f => (
           <text key={'n' + f} x={x(f)} y={height - 6} fontSize={11} fill="var(--muted)" textAnchor="middle">{f}</text>
         ))}
         {barres.filter(b => inRange(b.fret)).map(b => (
@@ -273,14 +318,23 @@ export function Fretboard({
   };
 
   const boardLabel = label ?? t('fretboard.label');
-  if (!split) return board(0, numFrets, WIDTH, boardLabel);
+  const words = marks && <span id={marksId} hidden>{marks}</span>;
+  // A board to look at is measured, whichever way it is drawn.
+  const ref = interactive ? undefined : setDrawing;
+  if (compact && ranges.length === 1) {
+    const [first, last] = ranges[0];
+    const least = labelW + (first === 0 ? OPEN_W + last * LEAST_FRET_GAP : 10 + (last - first + 1) * LEAST_FRET_GAP) + PAD_R;
+    return <>{board(first, last, Math.max(least, Math.min(SPLIT_WIDTH, drawnWidth)), boardLabel, ref)}{words}</>;
+  }
+  if (!split && !compact) return <>{board(0, numFrets, WIDTH, boardLabel, ref)}{words}</>;
   const range = (from: number, to: number) => t('fretboard.range', { from, to });
   return (
-    <div className="fretboard-split">
+    <div className="fretboard-split" ref={ref}>
       <span className="fretboard-range" aria-hidden="true">{range(0, SPLIT_AT)}</span>
       {board(0, SPLIT_AT, SPLIT_WIDTH, `${boardLabel} · ${range(0, SPLIT_AT)}`)}
       <span className="fretboard-range" aria-hidden="true">{range(SPLIT_AT + 1, numFrets)}</span>
       {board(SPLIT_AT + 1, numFrets, SPLIT_WIDTH, `${boardLabel} · ${range(SPLIT_AT + 1, numFrets)}`)}
+      {words}
     </div>
   );
 }

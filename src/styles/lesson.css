@@ -70,7 +70,8 @@
 .lesson-list .cur .lesson-num { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .lesson-list-title { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .lesson-nav {
-  position: sticky; bottom: 0; display: flex; gap: 10px; margin-top: auto; padding-top: var(--s5);
+  /* Down to the column's edge, over its padding, so no line of text shows under the buttons. */
+  position: sticky; bottom: -6px; display: flex; gap: 10px; margin: auto 0 -6px; padding: var(--s5) 0 6px;
   background: linear-gradient(180deg, transparent, var(--bg) var(--s5));
 }
 .lesson-nav .lesson-next { flex: 1; }
@@ -80,6 +81,14 @@
   padding: var(--s5); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); text-align: center;
   /* A board in the panel may grow to 980 px (7.2). */
   --neck-max: 980px;
+}
+/* Short windows (most laptops): the step list is one row of numbers, so the text has room.
+   The titles stay as the buttons' names and tooltips; the heading shows the current one. */
+@media (max-height: 800px) {
+  .lesson-list { flex-direction: row; gap: 4px; margin-bottom: var(--s4); }
+  .lesson-list li { flex: 1; }
+  .lesson-list button { justify-content: center; padding: 6px; }
+  .lesson-list-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 .lesson-text-only { grid-template-columns: minmax(320px, 62ch); }
 
