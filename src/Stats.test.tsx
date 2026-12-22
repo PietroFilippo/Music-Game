@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsProvider } from './SettingsContext';
 import { Stats } from './Stats';
+import { GAME_IDS } from './types';
 import { dueItems, getAttempts, recordAttempt, setAskedTest } from './store/attempts';
 
 // Stats on its own: every stored answer is to a question the course asks.
@@ -60,7 +61,7 @@ describe('stats tables', () => {
     expect(reading.getByText('1 due for review')).toBeDefined();
     expect(reading.getAllByRole('rowheader').map(h => h.textContent))
       .toEqual(['Low Notes — Ledger Lines Below', 'First Position', 'Rests', 'Counting Eighths', 'Dots and Ties', 'Time Signatures',
-        'High Notes, 8va and the Clef with an\u00a08']);
+        'Key Signatures', 'Accidentals in the Measure', 'High Notes, 8va and the Clef with an\u00a08', 'Fifth Position']);
     expect(within(row('First Position')).getAllByRole('cell').slice(0, 4).map(c => c.textContent)).toEqual(['1', '90%', '90%', '90%']);
     expect(within(row('High Notes, 8va and the Clef with an\u00a08')).getByRole('button', { name: /^Reset/ })).toBeDefined();
   });
@@ -73,7 +74,7 @@ describe('stats tables', () => {
     const tile = (label: string) => screen.getByText(label).parentElement!.querySelector('b')!.textContent;
     expect(tile('plays')).toBe('2');
     expect(tile('overall average')).toBe('70%');
-    expect(tile('topics played')).toBe('1/32');
+    expect(tile('topics played')).toBe(`1/${GAME_IDS.length}`);
     expect(tile('due for review')).toBe('1');
   });
 });

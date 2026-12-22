@@ -11,6 +11,7 @@ describe('module 4 registration', () => {
     render(<App />);
     const module = within(screen.getByRole('region', { name: t('course.sevenths.title', language) }));
     expect(COURSE_MODULES.find(m => m.id === 'sevenths')).toMatchObject({ games: MODULE_FOUR_IDS, topicKeys: [] });
+    fireEvent.click(module.getByRole('button', { name: t('home.showTopics', language, { n: MODULE_FOUR_IDS.length }) }));
     for (const id of MODULE_FOUR_IDS) {
       const title = t(`games.${id}`, language);
       expect(title).not.toBe(`games.${id}`);

@@ -198,11 +198,17 @@ Top bar: 56 px, icons 44 × 44 at y = 8, title `--t1`; the desktop build keeps `
 
 ### 7.1 Home (`Menu.tsx`)
 
+- **Changes of 2026-12-22**, which win over the bullets below where they differ:
+  - *First visit* (no finished quiz): the hero is a welcome. h2 "Learn to read music on the guitar", one line on the lessons and quizzes, a muted line (every topic open, no account, progress stays on this device), "Start the first lesson" (primary) and "Go straight to the quiz" (secondary), and a picture of one note on the staff and on the neck, both in the accent. The picture loads after Home, holds its place while it does, sits beside the text from 1000 px and under the buttons below, and is left out under 360 px.
+  - *Hero buttons*: Lesson is the primary one, and comes first, for a topic never played; Practice for one already played.
+  - *Topic rows*: Practice is secondary, so the hero holds the page's one filled button; a topic not played yet shows its title alone.
+  - *Below L*, only the suggested topic's module starts open; the learner's own choices still win.
+  - *Top bar at L and XL*: each icon has its name beside it.
 - **Hero band** (L, XL): one row, `--surface` with the existing green gradient from the left, `--r-card`, padding 18/22. Left: label "Continue" or "Up next", h2 `--t3` topic title, caption line "Module 2 · 10 rounds │ Best 70%, last 30%" (the separator is a 1 × 12 px rule, `--line-strong`, not a middle dot). Right: Practice (primary, play icon) and Lesson (secondary, book icon), `--tap` high, not stretched. Below L: the current hero card.
 - **Module grid**: `grid-template-columns: repeat(4, minmax(0, 1fr))` at XL, 2 at L, 1 below; gap `--s4`; `align-items: start`.
 - **Module card**: label "Module n"; h3 `--t1`; a 44 px ring (4 px stroke, `--line-strong` track, `--accent` fill) with "2/10" in the readout face; a 4 px bar under the header; then one of: Review weak spots · n (secondary `sm`, retry icon) when due > 0, "Nothing to review today" (`--muted`) when the module has history and nothing due, or the module description when it has no history yet.
 - **Topic row**: min-height 56 px, `border-top: 1px solid var(--line)`; name `--t0` 600, clamped to two lines (the 45-character Portuguese title wraps once at every width ≥ 390); score line `--t-1` muted ("Best 90%, last 80%" or "Not played yet"); Learn as a ghost `sm` button with the book icon and its text at L and XL, icon-only 44 × 44 with `aria-label` below L; Practice primary `sm` (44 px). The current `article[aria-label]` stays so the tests keep working.
-- **Collapsing**: at L and XL all modules are open (the grid absorbs the length). Below L the existing rule applies (modules with unplayed topics open, others collapsed) with "Show n topics" as the secondary `sm` button.
+- **Collapsing**: at L and XL all modules are open (the grid absorbs the length). Below L only the suggested topic's module starts open and Home remembers the modules the learner opens or closes, with "Show n topics" as the secondary `sm` button.
 - **Keyboard**: unchanged; the Learn/Practice tab order is row by row.
 
 ### 7.2 Lesson (`LessonShell.tsx`)

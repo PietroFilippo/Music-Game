@@ -31,6 +31,47 @@
   .home-hero-actions .btn-primary { flex: none; }
 }
 
+/* A first visit: what the app is, the first lesson, and a note in its two places. */
+.home-welcome { gap: var(--s4); }
+.home-welcome .home-hero-text { display: flex; flex-direction: column; gap: 6px; }
+.home-welcome h2 { font-size: var(--t3); margin: 0; }
+.home-welcome .home-hero-actions { flex-wrap: wrap; }
+.home-welcome .home-hero-actions .btn { flex: 1 1 auto; }
+.home-picture {
+  --neck-max: 260px; --notation-scale: 0.95;
+  display: flex; align-items: center; justify-content: center; gap: var(--s4);
+  /* The neck's height at its width here, so nothing below moves when the picture arrives. */
+  min-height: clamp(130px, 72vw - 161px, 174px);
+}
+/* The staff sits low in its drawing, which leaves room for notes above it: level it with the neck. */
+.home-picture > .vex-staff { flex: none; transform: translateY(-16%); }
+.home-picture > .fretboard { flex: 0 1 260px; min-width: 0; }
+.home-picture > .fretboard text { display: none; }
+@media (max-width: 359px) {
+  .home-picture { display: none; }
+}
+@media (min-width: 1000px) {
+  .home-welcome {
+    display: grid; grid-template-columns: minmax(0, 62ch) minmax(380px, 1fr); column-gap: var(--s5); row-gap: var(--s4);
+    padding: var(--s5) var(--s6);
+  }
+  .home-welcome .home-hero-text { align-self: end; }
+  .home-welcome .home-hero-actions { align-self: start; }
+  .home-welcome .home-hero-actions .btn { flex: none; }
+  .home-picture { grid-column: 2; grid-row: 1 / span 2; min-height: 160px; --notation-scale: 1.15; }
+}
+@media (min-width: 1200px) {
+  .home-welcome { grid-template-columns: minmax(0, 62ch) minmax(440px, 1fr); }
+  .home-picture { min-height: 182px; gap: var(--s5); --notation-scale: 1.4; }
+}
+
+/* Names beside the top bar's icons where there is room. */
+.home-nav-text { display: none; }
+@media (min-width: 1000px) {
+  .home-nav { width: auto; padding: 0 12px; gap: 8px; font-size: 15px; font-weight: 500; color: var(--fg-2); }
+  .home-nav-text { display: inline; }
+}
+
 .home-modules { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-items: start; }
 @media (min-width: 1000px) and (max-width: 1599px) {
   .home-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); }

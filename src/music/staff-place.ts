@@ -1,5 +1,6 @@
 import type { Language } from '../types';
-import { beamGroups, isRest, METERS, placeEvents, type Duration, type RhythmEvent, type RhythmLine } from './timing';
+import { drawnSigns, KEY_SIGNATURES, signaturePlaces, splitKey, type KeyId } from './keys';
+import { beamGroups, isRest, METERS, placeEvents, writtenKey, type Duration, type RhythmEvent, type RhythmLine } from './timing';
 
 // Where a written note sits on the treble staff, in words, without naming the
 // note: for explanations ("on the 2nd ledger line below the staff") and for
@@ -79,19 +80,48 @@ export interface StaffSigns {
   ottava?: boolean;
   /** The treble clef with an 8 below it. */
   clef?: 'treble' | 'treble8';
+  /** A key signature after the clef. */
+  signature?: KeyId;
+}
+
+const SIGN_COUNTS = { pt: ['', 'um', 'dois', 'três', 'quatro'], en: ['', 'one', 'two', 'three', 'four'] };
+
+/**
+ * A key signature by its look: "a key signature of two sharps", and with
+ * `places` where each sits, "…: on the 5th line, in the 3rd space". Neither
+ * the letters nor the key are named; C is said to have none.
+ */
+export function describeSignature(key: KeyId, language: Language, { places = false } = {}): string {
+  const pt = language === 'pt';
+  const { sign, letters } = KEY_SIGNATURES[key];
+  const count = letters.length;
+  if (!count) return pt ? 'sem armadura de clave' : 'no key signature';
+  const flat = sign === 'b';
+  const name = pt ? `${flat ? 'bemol' : 'sustenido'}` : `${flat ? 'flat' : 'sharp'}`;
+  const plural = count === 1 ? name : pt ? (flat ? 'bemóis' : 'sustenidos') : `${name}s`;
+  const signs = `${SIGN_COUNTS[language][count]} ${plural}`;
+  const where = places ? `: ${signaturePlaces(key).map(p => staffPlace(p, language)).join(', ')}` : '';
+  return `${pt ? 'armadura de clave com' : 'a key signature of'} ${signs}${where}`;
 }
 
 /**
- * A screen-reader name for a staff with one note: the clef, where the note sits
- * and its accidental, and any octave sign, without naming the note.
+ * A screen-reader name for a staff with one note: the clef, any key signature,
+ * where the note sits and its accidental, and any octave sign, without naming
+ * the note.
  */
-export function describeStaffNote(vexKey: string, language: Language, { ottava = false, clef = 'treble' }: StaffSigns = {}): string {
+export function describeStaffNote(vexKey: string, language: Language, { ottava = false, clef = 'treble', signature }: StaffSigns = {}): string {
   const pt = language === 'pt';
   const staff = clef === 'treble8'
     ? (pt ? 'Pauta na clave de sol oitavada, com um 8 embaixo' : 'Staff with a treble clef that has an 8 below it')
     : (pt ? 'Pauta na clave de sol' : 'Treble staff');
   const sign = ottava ? (pt ? ', sob um colchete de 8va' : ', under an 8va bracket') : '';
-  return `${staff}: ${pt ? 'uma nota' : 'one note'} ${placeWithAccidental(vexKey, language, { fromBottom: true })}${sign}.`;
+  const key = signature ? `, ${describeSignature(signature, language)}` : '';
+  return `${staff}${key}: ${pt ? 'uma nota' : 'one note'} ${placeWithAccidental(vexKey, language, { fromBottom: true })}${sign}.`;
+}
+
+/** A screen-reader name for a staff with a key signature and no notes, sign by sign. */
+export function describeSignatureStaff(signature: KeyId, language: Language): string {
+  return `${language === 'pt' ? 'Pauta na clave de sol' : 'Treble staff'}, ${describeSignature(signature, language, { places: true })}.`;
 }
 
 /**
@@ -207,6 +237,32 @@ export function describeLine(line: RhythmLine, language: Language, options: Line
   if (!bars) return `${head}: ${placed.map(p => item(p.flat)).join('; ')}.`;
   const measures = line.measures.map((_, m) => placed.filter(p => p.measure === m).map(p => item(p.flat)).join('; '));
   if (count === 1) return `${head}: ${measures[0]}.`;
+  return `${head}. ${measures.map((text, m) => `${pt ? 'Compasso' : 'Measure'} ${m + 1}: ${text}.`).join(' ')}`;
+}
+
+/**
+ * A screen-reader name for a line with a key, on the staff alone unless `tab`,
+ * for reading its pitches: the meter, the key signature, then where each note sits and the
+ * sign drawn on it, measure by measure, with the ringed one marked. No note is
+ * named, and nothing says what a sign does to the notes after it.
+ */
+export function describeKeyedLine(line: RhythmLine, language: Language, { highlight, tab = false }: { highlight?: number; tab?: boolean } = {}): string {
+  const pt = language === 'pt';
+  const placed = placeEvents(line);
+  const signs = drawnSigns(line);
+  const item = (i: number) => {
+    const { event } = placed[i];
+    if (isRest(event)) return `${i + 1}) ${describeRest(event.duration, language)}`;
+    const { place } = splitKey(writtenKey(event));
+    const { sign, courtesy } = signs[i];
+    const words = sign ? `, ${accidentalWords(place.replace('/', `${sign}/`), language)}${courtesy ? (pt ? ' entre parênteses' : ' in parentheses') : ''}` : '';
+    const tie = event.tie ? (pt ? ', ligada à nota seguinte' : ', tied to the next note') : '';
+    return `${i + 1}) ${staffPlace(place, language)}${words}${tie}${i === highlight ? (pt ? ', circulada' : ', ringed') : ''}`;
+  };
+  const measures = line.measures.map((_, m) => placed.filter(p => p.measure === m).map(p => item(p.flat)).join('; '));
+  const staff = tab ? (pt ? 'Pauta com tablatura embaixo' : 'Staff with tab below') : pt ? 'Pauta sem tablatura' : 'Staff alone';
+  const head = `${staff}, ${meterWords(line, pt)}, ${describeSignature(line.key ?? 'C', language)}, ${pt ? 'linhas e espaços contados de baixo' : 'lines and spaces counted from the bottom'}`;
+  if (measures.length === 1) return `${head}: ${measures[0]}.`;
   return `${head}. ${measures.map((text, m) => `${pt ? 'Compasso' : 'Measure'} ${m + 1}: ${text}.`).join(' ')}`;
 }
 

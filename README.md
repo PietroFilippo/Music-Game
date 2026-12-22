@@ -2,15 +2,15 @@
 
 Sight-reading practice for electric guitar, built with React, TypeScript, Vite and VexFlow. The exercise structure is inspired by [jogosdemusica.com.br](https://jogosdemusica.com.br); lessons and questions in this repository are written for this app.
 
-The course has five module sections. Each can be expanded independently, and the menu remembers the selection. A module starts expanded while it has topics not yet played; finished modules start collapsed. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4, and plans Module 5, reading on the guitar, whose topics 1–6 and 9 are built.
+The course has five module sections. On phones and narrow windows each can be expanded independently, and the menu remembers the selection; until then only the suggested topic's module is open. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4, and records Module 5, reading on the guitar, whose ten topics were built in three phases.
 
 ## Interface
 
 The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000 px wide, quizzes, lessons and results use two panes; narrower windows and phones get one column.
 
-- **Home** is a course board. A Continue band on top recommends the most recent topic if its last score was under 80%, otherwise the next unplayed topic, otherwise the weakest one. Unplayed topics come in order (`nextUnplayed` in `src/curriculum.ts`): Modules 1 and 2 first; then Module 5's reading topics alongside those of Modules 3 and 4, taking the next one from whichever side was not played most recently (reading first). Below it, every module has a progress ring, a due-for-review badge and its topics, each with Learn and Practice; Module 5 also lists its topics still to come. On wide windows the modules sit side by side (two columns from 1000 px, three from 1600 px; a last card alone in its row spans two columns and lists its topics in two) with every topic listed; in one column, modules whose topics have all been played start collapsed.
+- **Home** is a course board. On a first visit, before any quiz is finished, the band on top says what the app is and leads to the first lesson. After that it recommends the most recent topic if its last score was under 80%, otherwise the next unplayed topic, otherwise the weakest one: a topic not played yet offers its lesson first, one already played its quiz. Unplayed topics come in order (`nextUnplayed` in `src/curriculum.ts`): Modules 1 and 2 first; then Module 5's reading topics alongside those of Modules 3 and 4, taking the next one from whichever side was not played most recently (reading first). Below it, every module has a progress ring, a due-for-review badge and its topics, each with Learn and Practice; topics still to come, when a module has any, are listed after them. On wide windows the modules sit side by side (two columns from 1000 px, three from 1600 px; a last card alone in its row spans two columns and lists its topics in two) with every topic listed; in one column, only the recommended topic's module starts open.
 - **Review weak spots:** once a module has answer history, its card offers Review weak spots with the number of questions due, or says "Nothing to review today" and when the next review comes. A session takes up to ten due questions across the module's topics, missed ones first, and does not change scores. When a topic stops asking a question (Module 4 changed its voicings on 2026-12-07), review counts, due dates and Stats leave that question's answers out; they appear a moment after start, once the question banks have loaded. The answers stay stored and exported, and count again if the question returns.
-- **Header icons** open the Reference, Stats, the Tuner and Settings.
+- **The header** opens the Reference, Stats, the Tuner and Settings: icons with their names from 1000 px, icons alone below.
 - **Reference** is for looking things up rather than practicing, in three views:
   - **Notes** labels every position from the open strings to fret 12, sharps and flats in a quieter style, with a switch to naturals only and to flat names. Pick a note name, or tap a position, to light up every place that note is played; a tapped position also shows its tab, its written note and a Listen button.
   - **Triads** and **Seventh chords** redraw the teacher's two handouts (*Arpejos de Tríades* and *Tétrades*) from any of twelve roots: rows of small diagrams as on the printed page, labeled with degrees, note names or plain dots (the root hollow, as printed). The selected shape is shown on the whole neck (a large diagram on phones), with its barre if the handout draws one, the chord formula, the notes it plays from the lowest up, and Listen buttons for the chord and the arpeggio. On tall wide windows it stays in view while the sheet scrolls; elsewhere, choosing a shape scrolls to it, and a button leads back to the shape on the sheet. Note names keep the letter of their degree, written with two signs when needed (B♭♭ is the ♭♭7 of C).
@@ -98,7 +98,7 @@ The voicings are the four rows of the teacher's handout (*Tétrades*, also drawn
 
 ## Module 5
 
-Module 5, reading on the guitar, is planned in ten topics and three phases ([roadmap](docs/ROADMAP.md#module-5-reading-on-the-guitar)). The first two phases are built: seven topics in Portuguese and English, each with a six-step lesson that ends with an exercise on a real guitar, and a ten-round quiz. The other three topics are listed on the module card as coming next. All pitches are written guitar pitch.
+Module 5, reading on the guitar, has ten topics in Portuguese and English ([roadmap](docs/ROADMAP.md#module-5-reading-on-the-guitar)), each with a six-step lesson that ends with an exercise on a real guitar, and a ten-round quiz. All pitches are written guitar pitch.
 
 | Topic | Practice |
 | --- | --- |
@@ -108,13 +108,16 @@ Module 5, reading on the guitar, is planned in ten topics and three phases ([roa
 | Counting Eighths | On which count a ringed note starts ("2", "2 e" / "2 &", among four neighboring counts); choose the count, every beat written and the offbeat only where something starts ("1 (e) 2 3 4"), against one or two misreadings; listen and pick the notation among four drawn measures that each sound different. Eighths beamed in pairs per beat, eighth rests on the beat and on the "e"; the lesson ties the count to alternate picking, down on the numbers and up on the "e" |
 | Dots and Ties | How many times you pick (a tie is one sound, picked once; up to three ties, over the barline too); on which count the ringed note starts after dotted values and ties; choose the count ("1 2 e 3 4" for a dotted quarter and eighth); listen and pick a dotted, tied or plain writing, never a dotted value beside the same tie. Dotted halves and quarters only; every tie lands on a beat; the lesson shows the tie in tab, syncopation written with a tie, and a tie beside a slur |
 | Time Signatures | Where the bar lines go: a line in 2/4, 3/4, 4/4, C or ¢ drawn on one staff without bar lines, against four drawn barrings of the same values (the line ends with a full measure, so a pickup is what is left at the start when counting back); which time signature goes in the box: measures with bar lines and a "?" in place of the signature, 2/4, 3/4, 4/4 or 6/8, 3/4 told from 6/8 by the beaming (pairs or threes) and by where values and rests fall, not by dotted quarters or lone eighths, which appear in both; on which count of 6/8 a ringed note starts, among all six counts, pickups counted from where they fall. Wrong barrings are real misreadings (a pickup counted from 1, ¢ read as 2/4, the bottom number taken as the beats, a dot read as nothing…, some counted back from the end, so the last measure alone does not decide), drawn only where no beam is cut, and a wrong pick is told what it misread; the lesson covers the two numbers, C and ¢, 6/8 in two, 3/4 or 6/8, pickups, and the same six eighths accented in 3/4 and in 6/8 |
+| Key Signatures | Under up to four sharps or two flats: which note a line or space really is, and tap it in first position, often in another octave than the one the sign is written in; which of four major and minor keys has a signature; how many notes of a line the signature changes |
+| Accidentals in the Measure | Name or tap a ringed note after signs earlier in its measure: a sign lasts to the barline, on its own line or space only, a natural cancels it, a tie carries it over the barline; which sign, if any, a note needs to sound as named. In keys of up to four sharps or two flats, with some courtesy signs in parentheses |
 | High Notes, 8va and the Clef with an 8 | Name G5–E6 (ledger lines A, C, E going up); tap a high note on frets 0–12; under an 8va, play an octave higher (written C5–E5, tapped as C6–E6 on string 1, frets 8–12); on the treble clef with an 8 below, play as written. All three are asked in the same words, so the sign on the staff decides |
+| Fifth Position | Find any note from A3 to C6 on frets 5–8, stretching to fret 4 or 9 for the four notes they do not have (C♯4, F♯4, B4, G♯5); which finger plays it, stretches included; which position holds a whole phrase without moving the hand (only first, only fifth, both or neither); tap a ringed note of a phrase |
 
 Notes between the naturals are spelled as common keys spell them (F♯, C♯, G♯, B♭, E♭). The quiz draws an 8va bracket and the treble clef with an 8, a measure on the staff without its tab (which would give the answer away), and tints first position on the neck. The 8va and clef-8 questions are answered by tapping the neck: a list holding both the written note and its octave would show which pair to pick. In Low Notes' octave questions every choice plays a different pitch. A First Position deck asks about each note and each phrase once. Screen readers hear where a staff question's note sits ("on the 2nd ledger line below the staff, with a sharp"), its octave sign, or which note of a phrase is ringed, without its name; the same description names Module 2's staff questions.
 
 ## Tuner
 
-The tuner (wave icon on the home screen) checks standard tuning (E A D G B E, A = 440 Hz) through the microphone:
+The tuner (in the header of the home screen) checks standard tuning (E A D G B E, A = 440 Hz) through the microphone:
 - It names the nearest open string on a large readout and whether to tighten or loosen it.
 - It shows a cents meter with ticks; within ±5 cents counts as in tune. The readout keeps its size while idle, so nothing moves when listening starts.
 - Each open string can be played as a plucked reference tone, synthesized within 1 cent of the target. On wide screens the six strings are a list beside the readout, and the string being heard is outlined.
@@ -143,9 +146,9 @@ The installer is about 1.4 MB. It installs per user, without administrator right
 
 ## Settings and progress
 
-All settings live in one sheet, opened from the gear icon on the home screen or during a quiz.
+All settings live in one sheet, opened from the header of the home screen or during a quiz.
 
-- English (the default) or Portuguese; letter names, solfege, or both. The lessons of Modules 1 and 2 are written with letters in English and solfège in Portuguese, and switch to the other names when only those are chosen (Alphabetical Notation, which teaches both, always shows both).
+- English or Portuguese, starting with whichever the browser or Windows prefers (English when neither is); letter names, solfege, or both. The lessons of Modules 1 and 2 are written with letters in English and solfège in Portuguese, and switch to the other names when only those are chosen (Alphabetical Notation, which teaches both, always shows both).
 - Fixed note-name mapping: C = Dó/Do and B = Si (PT) / Ti (EN). Alphabetical Notation uses the question's requested format so the answer is not revealed by the notation preference.
 - Automatic advance after a right answer, with a configurable 0.5–2 second delay, or manual Continue. A miss or a timeout always waits for Continue, so its explanation can be read.
 - Untimed practice, or 15-second Easy, 8-second Medium, and 4-second Hard rounds. Difficulty changes the time limit, not the question bank. A timeout counts as incorrect and the next round receives a fresh timer. Rounds count down to a deadline, so a busy or throttled page cannot stretch them.
@@ -250,16 +253,16 @@ src/
 
 To add a topic, register its ID in `src/types.ts`, its title in both i18n dictionaries, its game and lesson in their registries, and its question pool in `src/review/registry.ts` (one line), so its questions can be reviewed and redrawn when the language changes. Assign it to exactly one module in `src/curriculum.ts`; the menu uses that membership, while Stats lists all registered game IDs. Fretboard topics only need a question bank: `FretboardQuiz` shows any `FretboardQuestion` deck. Quizzes run on `DeckQuiz` and `useQuizRound`, which handle answers, timeouts, pausing, advancing, score recording and Review these N. Keep question generation independent from presentation, give every question a stable, language-independent ID, and add gameplay tests for new behavior.
 
-Games and lessons load on demand. VexFlow is imported with only its Bravura music font. It is the largest chunk, about 570 kB (160 kB gzipped), and is not part of the initial menu download. Starting any quiz loads every question bank (about 40 kB, 14 kB gzipped), because review and mid-quiz language changes rebuild questions from their IDs.
+Games and lessons load on demand. VexFlow is imported with only its Bravura music font. It is the largest chunk, about 570 kB (160 kB gzipped), and is not part of the initial menu download; on a first visit it loads after Home is on screen, for the picture in the welcome band. Starting any quiz loads every question bank (about 150 kB, 46 kB gzipped), because review and mid-quiz language changes rebuild questions from their IDs.
 
 ## Current status
 
-All five modules are playable: 32 lesson/quiz pairs in Portuguese and English.
+All five modules are playable: 35 lesson/quiz pairs in Portuguese and English.
 - Module 1: ten reading-foundation topics.
 - Module 2: seven fretboard topics, from strings and tuning to staff, tab and rhythm.
 - Module 3: four triad topics.
 - Module 4: four seventh-chord topics.
-- Module 5: seven of ten reading topics (low notes, first position, rests, counting eighths, dots and ties, time signatures, high notes with 8va and the clef with an 8); the other three come in phase 3.
+- Module 5: ten reading topics (low notes, first position, rests, counting eighths, dots and ties, time signatures, key signatures, accidentals in the measure, high notes with 8va and the clef with an 8, fifth position).
 
 Review weak spots (Leitner-scheduled, per module) and Review these N are implemented, and fretboard feedback can play its answer. Answering by playing into the microphone waits for the tuner to be tested on real guitars, and an accuracy map grouped by note is still open; see the [roadmap](docs/ROADMAP.md#practice-features-across-modules). A visible play-history view and syncing progress between devices are other possible extensions.
 

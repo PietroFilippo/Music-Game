@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Icon } from './components/Icon';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
+import { Icon, type IconName } from './components/Icon';
 import { SettingsSheet } from './components/SettingsSheet';
 import { COURSE_MODULES, nextUnplayed } from './curriculum';
 import { useI18n } from './hooks/useI18n';
@@ -10,6 +10,10 @@ import { calendarDaysUntil, historyChecked, nextDueAt, weakItems } from './store
 import { getScore } from './store/scores';
 import { readStored, writeStored } from './store/storage';
 import type { GameId, ScoreRecord } from './types';
+
+// The notation it draws with is large, so Home shows before it, and does without it if it cannot load.
+const WelcomePicture = lazy<ComponentType>(() =>
+  import('./components/WelcomePicture').then(m => ({ default: m.WelcomePicture }), () => ({ default: () => null })));
 
 const EXPANSION_KEY = 'musicgame.modules';
 const GOOD_ENOUGH = 80;
@@ -44,11 +48,10 @@ export function recommendTopic(): { id: GameId; kind: 'continue' | 'next' } {
   return { id: weakest?.id ?? ids[0], kind: 'continue' };
 }
 
-// Below the two-pane width, modules with unplayed topics start open and the
-// others collapsed; the learner's own choices are remembered.
-function loadExpanded(): Record<string, boolean> {
-  const defaults = Object.fromEntries(COURSE_MODULES.map(module =>
-    [module.id, module.games.length > 0 && module.games.some(id => !getScore(id))]));
+// Below the two-pane width, the module of the suggested topic starts open and
+// the others collapsed; the learner's own choices are remembered.
+function loadExpanded(suggested: GameId): Record<string, boolean> {
+  const defaults = Object.fromEntries(COURSE_MODULES.map(module => [module.id, module.games.includes(suggested)]));
   const saved = readStored(EXPANSION_KEY);
   if (saved && typeof saved === 'object') {
     for (const [id, value] of Object.entries(saved)) {
@@ -79,6 +82,15 @@ function ProgressRing({ done, total, label }: { done: number; total: number; lab
   );
 }
 
+/** A destination in Home's top bar: its icon, with its name beside it when the window is wide. */
+function TopbarButton({ icon, text, label = text, onClick }: { icon: IconName; text: string; label?: string; onClick: () => void }) {
+  return (
+    <button type="button" className="ibtn home-nav" aria-label={label} onClick={onClick}>
+      <Icon name={icon} /><span className="home-nav-text">{text}</span>
+    </button>
+  );
+}
+
 export function Menu({ from = null, onPlay, onLearn, onReview, onNavigate }: Props) {
   const { t } = useI18n();
   // Back from a topic, the keyboard goes on from that topic's button; otherwise from the top.
@@ -92,20 +104,23 @@ export function Menu({ from = null, onPlay, onLearn, onReview, onNavigate }: Pro
   }, []);
   // At two-pane widths every module is open: the grid absorbs the length.
   const wide = useMediaQuery(TWO_PANE);
-  const [expanded, setExpanded] = useState(loadExpanded);
+  const [expanded, setExpanded] = useState(() => loadExpanded(recommendTopic().id));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const toggle = (id: string) => {
-    const next = { ...expanded, [id]: !expanded[id] };
-    setExpanded(next);
-    writeStored(EXPANSION_KEY, next);
+    const open = !expanded[id];
+    setExpanded({ ...expanded, [id]: open });
+    // Only this module's: the others go on following the suggested topic.
+    const saved = readStored(EXPANSION_KEY);
+    writeStored(EXPANSION_KEY, { ...(saved && typeof saved === 'object' ? saved : {}), [id]: open });
   };
 
   const now = Date.now();
   const pick = recommendTopic();
   const pickModule = COURSE_MODULES.find(m => m.games.includes(pick.id))!;
   const pickScore = getScore(pick.id);
-  const scoreLine = (rec: ScoreRecord | undefined) =>
-    rec ? t('home.scoreLine', { best: rec.best, last: rec.last }) : t('home.notPlayed');
+  // Before the first finished quiz, Home says what the app is and leads to the first lesson.
+  const firstVisit = COURSE_MODULES.every(m => m.games.every(id => !getScore(id)));
+  const scoreLine = (rec: ScoreRecord) => t('home.scoreLine', { best: rec.best, last: rec.last });
   const nextReview = (gameIds: readonly GameId[]) => {
     const at = nextDueAt(gameIds);
     const days = at === null ? 0 : calendarDaysUntil(at, now);
@@ -117,30 +132,42 @@ export function Menu({ from = null, onPlay, onLearn, onReview, onNavigate }: Pro
     <div className="page home">
       <header className="topbar" data-tauri-drag-region="deep">
         <h1 ref={title} className="wordmark" tabIndex={-1}>{t('menu.title')}</h1>
-        <button type="button" className="ibtn" aria-label={t('menu.tab.reference')} onClick={() => onNavigate('reference')}><Icon name="neck" /></button>
-        <button type="button" className="ibtn" aria-label={t('menu.tab.stats')} onClick={() => onNavigate('stats')}><Icon name="stats" /></button>
-        <button type="button" className="ibtn" aria-label={t('menu.tab.tuner')} onClick={() => onNavigate('tuner')}><Icon name="tuner" /></button>
-        <button type="button" className="ibtn" aria-label={t('settings.title')} onClick={() => setSettingsOpen(true)}><Icon name="settings" /></button>
+        <TopbarButton icon="neck" text={t('reference.title')} label={t('menu.tab.reference')} onClick={() => onNavigate('reference')} />
+        <TopbarButton icon="stats" text={t('menu.tab.stats')} onClick={() => onNavigate('stats')} />
+        <TopbarButton icon="tuner" text={t('menu.tab.tuner')} onClick={() => onNavigate('tuner')} />
+        <TopbarButton icon="settings" text={t('settings.title')} onClick={() => setSettingsOpen(true)} />
       </header>
       <main className="page-main home-main">
-        <section className="home-hero" aria-labelledby="home-pick">
+        <section className={`home-hero${firstVisit ? ' home-welcome' : ''}`} aria-labelledby="home-pick">
           <div className="home-hero-text">
-            <p className="label">{t(pick.kind === 'continue' ? 'home.continue' : 'home.upNext')}</p>
-            <h2 id="home-pick">{t(`games.${pick.id}`)}</h2>
-            <p className="home-meta">
-              <span>{t('home.moduleRounds', { n: pickModule.number })}</span>
-              <span className="home-sep" aria-hidden="true" />
-              <span>{scoreLine(pickScore)}</span>
-            </p>
+            {firstVisit ? (
+              <>
+                <h2 id="home-pick">{t('home.welcome.title')}</h2>
+                <p>{t('home.welcome.text')}</p>
+                <p className="home-meta">{t('home.welcome.note')}</p>
+              </>
+            ) : (
+              <>
+                <p className="label">{t(pick.kind === 'continue' ? 'home.continue' : 'home.upNext')}</p>
+                <h2 id="home-pick">{t(`games.${pick.id}`)}</h2>
+                <p className="home-meta">
+                  <span>{t('home.moduleRounds', { n: pickModule.number })}</span>
+                  {pickScore && <><span className="home-sep" aria-hidden="true" /><span>{scoreLine(pickScore)}</span></>}
+                </p>
+              </>
+            )}
           </div>
+          {/* A topic not played yet starts with its lesson; one already played goes back to its quiz. */}
           <div className="home-hero-actions">
-            <button type="button" className="btn btn-primary" onClick={() => onPlay(pick.id)}>
-              <Icon name="play" size={18} /> {t('common.practice')}
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={() => onLearn(pick.id)}>
-              <Icon name="book" size={18} /> {t('home.lesson')}
-            </button>
+            {(pickScore ? ['quiz', 'lesson'] as const : ['lesson', 'quiz'] as const).map((to, i) => (
+              <button key={to} type="button" className={`btn ${i === 0 ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => (to === 'lesson' ? onLearn : onPlay)(pick.id)}>
+                <Icon name={to === 'lesson' ? 'book' : 'play'} size={18} />{' '}
+                {to === 'lesson' ? t(firstVisit ? 'home.welcome.start' : 'home.lesson') : t(firstVisit ? 'home.welcome.quiz' : 'common.practice')}
+              </button>
+            ))}
           </div>
+          {firstVisit && <Suspense fallback={<div className="home-picture" />}><WelcomePicture /></Suspense>}
         </section>
         <div className="home-modules">
           {COURSE_MODULES.map(module => {
@@ -198,12 +225,12 @@ export function Menu({ from = null, onPlay, onLearn, onReview, onNavigate }: Pro
                     <article key={id} id={`topic-${id}`} className="home-topic" aria-label={t(`games.${id}`)}>
                       <div className="home-topic-text">
                         <div className="home-topic-name">{t(`games.${id}`)}</div>
-                        <div className="home-topic-score">{scoreLine(rec)}</div>
+                        {rec && <div className="home-topic-score">{scoreLine(rec)}</div>}
                       </div>
                       <button type="button" className="btn btn-ghost sm home-learn" onClick={() => onLearn(id)}>
                         <Icon name="book" size={18} /> <span className="home-learn-text">{t('menu.learn')}</span>
                       </button>
-                      <button type="button" className="btn btn-primary sm home-practice" onClick={() => onPlay(id)}>
+                      <button type="button" className="btn btn-secondary sm home-practice" onClick={() => onPlay(id)}>
                         {t('common.practice')}
                       </button>
                     </article>

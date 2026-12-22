@@ -1,10 +1,14 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COURSE_MODULES } from './curriculum';
 import { TWO_PANE } from './hooks/useMediaQuery';
 import { Menu, recommendTopic } from './Menu';
 import { SettingsProvider } from './SettingsContext';
 import { recordAttempt, setAskedTest } from './store/attempts';
 import type { GameId, ScoreRecord } from './types';
+
+// Notation rendering is exercised in the browser.
+vi.mock('./components/Staff', () => ({ Staff: () => null }));
 
 const save = (records: Partial<Record<GameId, Pick<ScoreRecord, 'best' | 'last'> & { date: string }>>) => {
   const all = Object.fromEntries(Object.entries(records).map(([id, r]) => [id, {
@@ -17,11 +21,12 @@ const showMenu = (language: 'en' | 'pt' = 'en') => {
   localStorage.setItem('musicgame.settings', JSON.stringify({ language }));
   const onReview = vi.fn();
   const onLearn = vi.fn();
-  render(<SettingsProvider><Menu onPlay={() => {}} onLearn={onLearn} onReview={onReview} onNavigate={() => {}} /></SettingsProvider>);
+  const onPlay = vi.fn();
+  render(<SettingsProvider><Menu onPlay={onPlay} onLearn={onLearn} onReview={onReview} onNavigate={() => {}} /></SettingsProvider>);
   const card = (name: string) => within(screen.getByRole('region', { name }));
   const pt = language === 'pt';
   return {
-    onReview, onLearn, card,
+    onReview, onLearn, onPlay, card,
     module1: card(pt ? 'Fundamentos de leitura musical' : 'Music-reading foundations'),
     module2: card(pt ? 'Braço da guitarra e intervalos' : 'Guitar fretboard and intervals'),
   };
@@ -68,7 +73,7 @@ describe('continue recommendation', () => {
   it('suggests the first reading topic once Module 2 is played, then alternates with Modules 3 and 4', () => {
     const played: string[] = [...modulesOneAndTwo];
     const suggested: string[] = [];
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 18; i++) {
       save(done(played));
       const pick = recommendTopic();
       expect(pick.kind).toBe('next');
@@ -76,8 +81,8 @@ describe('continue recommendation', () => {
       played.push(pick.id);
     }
     expect(suggested).toEqual(['notas-graves', 'triades', 'primeira-posicao', 'inversoes-triades', 'pausas', 'arpejos-triades',
-      'colcheias', 'triades-progressoes', 'ponto-ligadura', 'tetrades', 'formulas-compasso', 'tetrades-formacoes', 'notas-agudas',
-      'arpejos-tetrades', 'tetrades-aplicacao']);
+      'colcheias', 'triades-progressoes', 'ponto-ligadura', 'tetrades', 'formulas-compasso', 'tetrades-formacoes',
+      'armaduras', 'arpejos-tetrades', 'acidentes-compasso', 'tetrades-aplicacao', 'notas-agudas', 'quinta-posicao']);
     // Everything played: the weakest topic comes back.
     save({ ...done(played), 'primeira-posicao': { best: 50, last: 90, date: '2026-09-01T10:00:00Z' } });
     expect(recommendTopic()).toEqual({ id: 'primeira-posicao', kind: 'continue' });
@@ -97,6 +102,55 @@ describe('continue recommendation', () => {
   });
 });
 
+describe('the band on top', () => {
+  const band = (name: string) => screen.getByRole('region', { name });
+
+  it.each([
+    ['en', 'Learn to read music on the guitar', 'Start the first lesson', 'Go straight to the quiz', 'A note on the staff and its place on the guitar neck'],
+    ['pt', 'Aprenda a ler música na guitarra', 'Começar a primeira lição', 'Ir direto ao quiz', 'Uma nota na pauta e o lugar dela no braço da guitarra'],
+  ] as const)('says what the app is on a first visit and leads to the first lesson [%s]', async (language, title, start, quiz, picture) => {
+    const { onLearn, onPlay } = showMenu(language);
+    const welcome = band(title);
+    expect(within(welcome).getAllByRole('button').map(b => b.textContent!.trim())).toEqual([start, quiz]);
+    expect(within(welcome).getByRole('button', { name: start }).className).toContain('btn-primary');
+    fireEvent.click(within(welcome).getByRole('button', { name: start }));
+    expect(onLearn).toHaveBeenCalledWith('pauta-i');
+    fireEvent.click(within(welcome).getByRole('button', { name: quiz }));
+    expect(onPlay).toHaveBeenCalledWith('pauta-i');
+    expect(await within(welcome).findByRole('img', { name: picture })).toBeDefined();
+  });
+
+  it('does without the picture when it cannot load', async () => {
+    vi.resetModules();
+    vi.doMock('./components/WelcomePicture', () => { throw new Error('offline'); });
+    const fresh = { ...await import('./Menu'), ...await import('./SettingsContext') };
+    const { container } = render(<fresh.SettingsProvider>
+      <fresh.Menu onPlay={() => {}} onLearn={() => {}} onReview={() => {}} onNavigate={() => {}} />
+    </fresh.SettingsProvider>);
+    expect(container.querySelector('.home-picture')).not.toBeNull();
+    await waitFor(() => expect(container.querySelector('.home-picture')).toBeNull());
+    expect(band('Learn to read music on the guitar')).toBeDefined();
+    vi.doUnmock('./components/WelcomePicture');
+    vi.resetModules();
+  });
+
+  it('puts the lesson first for a topic not played yet', () => {
+    save({ 'pauta-i': { best: 90, last: 90, date: '2026-10-01T10:00:00Z' } });
+    showMenu();
+    const next = band('Staff II — Notes on the Staff');
+    expect(within(next).getAllByRole('button').map(b => b.textContent!.trim())).toEqual(['Lesson', 'Practice']);
+    expect(within(next).getByRole('button', { name: 'Lesson' }).className).toContain('btn-primary');
+  });
+
+  it('puts the quiz first for a topic to go back to', () => {
+    save({ 'pauta-i': { best: 60, last: 60, date: '2026-10-01T10:00:00Z' } });
+    showMenu();
+    const again = band('Staff I — Lines & Spaces');
+    expect(within(again).getAllByRole('button').map(b => b.textContent!.trim())).toEqual(['Practice', 'Lesson']);
+    expect(within(again).getByText('Best 60%, last 60%')).toBeDefined();
+  });
+});
+
 describe('module cards', () => {
   it('shows progress as a ring and the scores on each topic', () => {
     save({ 'pauta-i': { best: 90, last: 80, date: '2026-10-01T10:00:00Z' } });
@@ -105,43 +159,50 @@ describe('module cards', () => {
     expect(module2.getByRole('img', { name: '0 of 7 topics' })).toBeDefined();
     const topic = within(module1.getByRole('article', { name: 'Staff I — Lines & Spaces' }));
     expect(topic.getByText('Best 90%, last 80%')).toBeDefined();
-    expect(module1.getByRole('article', { name: 'Clefs' }).textContent).toContain('Not played yet');
+    // A topic not played yet shows its title alone.
+    expect(module1.getByRole('article', { name: 'Clefs' }).textContent).not.toMatch(/Best|last/);
   });
 
-  it('shows Module 5 with its seven topics and the three topics still to come', () => {
+  it('shows Module 5 with its ten topics and nothing still to come', () => {
+    twoPane();
     const { card } = showMenu();
     const module5 = card('Reading on the guitar');
-    expect(module5.getByText('Module 5 · in progress')).toBeDefined();
-    expect(module5.getByRole('img', { name: '0 of 7 topics' })).toBeDefined();
+    expect(module5.getByText('Module 5')).toBeDefined();
+    expect(module5.getByRole('img', { name: '0 of 10 topics' })).toBeDefined();
     expect(module5.getByText(/Read melodies on the guitar/)).toBeDefined();
-    for (const title of ['Low Notes — Ledger Lines Below', 'First Position', 'Rests', 'Counting Eighths', 'Dots and Ties', 'Time Signatures', 'High Notes, 8va and the Clef with an\u00a08']) {
+    for (const title of ['Low Notes — Ledger Lines Below', 'First Position', 'Rests', 'Counting Eighths', 'Dots and Ties', 'Time Signatures',
+      'Key Signatures', 'Accidentals in the Measure', 'High Notes, 8va and the Clef with an\u00a08', 'Fifth Position']) {
       const topic = within(module5.getByRole('article', { name: title }));
       expect(topic.getByRole('button', { name: 'Learn' })).toBeDefined();
       expect(topic.getByRole('button', { name: 'Practice' })).toBeDefined();
     }
-    expect(module5.getByRole('heading', { name: 'Coming next' })).toBeDefined();
-    expect(module5.getAllByRole('listitem').map(li => li.textContent)).toEqual([
-      'Key signatures', 'Accidentals in the measure', 'Fifth position: one phrase in two positions']);
+    expect(module5.queryByRole('heading', { name: 'Coming next' })).toBeNull();
+    expect(module5.queryByRole('listitem')).toBeNull();
     // In course order: Rests after First Position, then Counting Eighths.
     const topics = module5.getAllByRole('article').map(a => a.getAttribute('aria-label'));
     expect(topics.indexOf('Rests')).toBe(topics.indexOf('First Position') + 1);
     expect(topics.indexOf('Counting Eighths')).toBe(topics.indexOf('Rests') + 1);
     expect(topics.indexOf('Dots and Ties')).toBe(topics.indexOf('Counting Eighths') + 1);
     expect(topics.indexOf('Time Signatures')).toBe(topics.indexOf('Dots and Ties') + 1);
+    expect(topics.indexOf('Key Signatures')).toBe(topics.indexOf('Time Signatures') + 1);
+    expect(topics.indexOf('Accidentals in the Measure')).toBe(topics.indexOf('Key Signatures') + 1);
   });
 
-  it('names Module 5 and its upcoming topics in Portuguese', () => {
+  it('names Module 5 and its topics in Portuguese', () => {
+    twoPane();
     const { card } = showMenu('pt');
     const module5 = card('Leitura na guitarra');
-    expect(module5.getByText('Módulo 5 · em andamento')).toBeDefined();
+    expect(module5.getByText('Módulo 5')).toBeDefined();
     expect(module5.getByRole('article', { name: 'Notas Graves — Linhas Suplementares' })).toBeDefined();
-    expect(module5.getByRole('heading', { name: 'Próximos tópicos' })).toBeDefined();
+    expect(module5.queryByRole('heading', { name: 'Próximos tópicos' })).toBeNull();
     expect(module5.getByRole('article', { name: 'Pausas' })).toBeDefined();
     expect(module5.getByRole('article', { name: 'Contando Colcheias' })).toBeDefined();
     expect(module5.getByRole('article', { name: 'Ponto de Aumento e Ligadura' })).toBeDefined();
     expect(module5.getByRole('article', { name: 'Fórmulas de Compasso' })).toBeDefined();
-    expect(module5.getAllByRole('listitem')).toHaveLength(3);
-    expect(module5.getByText('Armaduras de clave')).toBeDefined();
+    expect(module5.getByRole('article', { name: 'Armaduras de Clave' })).toBeDefined();
+    expect(module5.getByRole('article', { name: 'Acidentes no Compasso' })).toBeDefined();
+    expect(module5.getByRole('article', { name: 'Quinta Posição' })).toBeDefined();
+    expect(module5.queryByRole('listitem')).toBeNull();
   });
 
   it('describes a module until it has answer history', () => {
@@ -155,6 +216,14 @@ describe('module cards', () => {
     expect(onLearn).toHaveBeenCalledWith('claves');
   });
 
+  it('opens only the suggested topic’s module on narrow screens', () => {
+    save({ 'pauta-i': { best: 90, last: 90, date: '2026-10-01T10:00:00Z' } });
+    showMenu();
+    const open = ['foundations', 'fretboard', 'triads', 'sevenths', 'reading']
+      .filter(id => !document.getElementById(`module-content-${id}`)!.hidden);
+    expect(open).toEqual(['foundations']);
+  });
+
   it('collapses finished modules on narrow screens and remembers the choice', () => {
     save(Object.fromEntries(['pauta-i', 'pauta-ii', 'claves', 'clave-sol', 'nome-notas', 'notacao-alfabetica', 'nome-figuras',
       'notas-descendentes', 'propriedades-som', 'notas-teclado'].map(id => [id, { best: 90, last: 90, date: '2026-10-01T10:00:00Z' }])));
@@ -165,6 +234,18 @@ describe('module cards', () => {
     fireEvent.click(toggle);
     expect(document.getElementById('module-content-foundations')!.hidden).toBe(false);
     expect(JSON.parse(localStorage.getItem('musicgame.modules')!).foundations).toBe(true);
+  });
+
+  it('remembers only the modules opened or closed, so the next suggested one still opens', () => {
+    localStorage.setItem('musicgame.modules', JSON.stringify({ triads: true }));
+    fireEvent.click(showMenu().module2.getByRole('button', { name: /Show \d+ topics/ }));
+    expect(JSON.parse(localStorage.getItem('musicgame.modules')!)).toEqual({ triads: true, fretboard: true });
+    cleanup();
+    // With Modules 1 and 2 played, the suggestion is a reading topic: its module opens, though the learner never touched it.
+    save(Object.fromEntries(COURSE_MODULES.slice(0, 2).flatMap(m => m.games).map(id => [id, { best: 90, last: 90, date: '2026-10-01T10:00:00Z' }])));
+    showMenu();
+    expect(document.getElementById('module-content-reading')!.hidden).toBe(false);
+    expect(document.getElementById('module-content-sevenths')!.hidden).toBe(true);
   });
 
   it('opens every module without toggles at two-pane widths', () => {
@@ -180,6 +261,7 @@ describe('module cards', () => {
   });
 
   it('names Learn and Practice in Portuguese, next to the longest topic title', () => {
+    twoPane();
     const { card } = showMenu('pt');
     const module4 = card('Tétrades e aplicação harmônica');
     const topic = within(module4.getByRole('article', { name: 'Tétrades com Fundamental nas Cordas 6, 5 e 4' }));

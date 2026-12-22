@@ -15,15 +15,15 @@ import { createQuestionDeck, MODULE_FIVE_IDS, type ModuleFiveId } from './questi
 
 // Notation rendering is exercised in the browser; these tests cover gameplay and what each drawing is asked for.
 vi.mock('../../components/Staff', () => ({
-  Staff: ({ noteVexKey, ottava, clef, label }: { noteVexKey?: string; ottava?: boolean; clef?: string; label?: string }) =>
-    <div role="img" aria-label={label ?? 'Staff'}>{`Staff ${noteVexKey}${ottava ? ' 8va' : ''}${clef === 'treble8' ? ' clef 8' : ''}`}</div>,
+  Staff: ({ noteVexKey, ottava, clef, signature, label }: { noteVexKey?: string; ottava?: boolean; clef?: string; signature?: string; label?: string }) =>
+    <div role="img" aria-label={label ?? 'Staff'}>{`Staff ${noteVexKey}${ottava ? ' 8va' : ''}${clef === 'treble8' ? ' clef 8' : ''}${signature ? ` key ${signature}` : ''}`}</div>,
 }));
 vi.mock('../../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
 vi.mock('../../components/MeasureNotation', () => ({
-  MeasureNotation: ({ label, tab = true, highlightIndex, counts, placeholder }: {
-    label: string; tab?: boolean; highlightIndex?: number; counts?: boolean; placeholder?: number;
+  MeasureNotation: ({ label, tab = true, highlightIndex, counts, placeholder, line, names }: {
+    label: string; tab?: boolean; highlightIndex?: number; counts?: boolean; placeholder?: number; line?: { key?: string }; names?: readonly string[];
   }) => <div role="img" aria-label={label}>
-    {`Measure ${tab ? 'with tab' : 'staff only'}, ringed ${highlightIndex}${counts ? ', with counts' : ''}${placeholder === undefined ? '' : `, box ${placeholder}`}`}
+    {`Measure ${tab ? 'with tab' : 'staff only'}, ringed ${highlightIndex}${counts ? ', with counts' : ''}${placeholder === undefined ? '' : `, box ${placeholder}`}${line?.key ? `, key ${line.key}` : ''}${names ? `, named ${names.join(' ')}` : ''}`}
   </div>,
   RhythmChoice: ({ line }: { line: { measures: { duration: string; rest?: boolean }[][] } }) =>
     <div className="choice-drawing">{`Drawn ${line.measures.flat().map(e => `${e.duration}${e.rest ? 'r' : ''}`).join(' ')}`}</div>,
@@ -372,6 +372,43 @@ describe('module 5 games', () => {
       Element.prototype.getBoundingClientRect = original;
       delete (window as { matchMedia?: unknown }).matchMedia;
     }
+  });
+
+  it('draws the key signature with every note asked under one, and again with its answer', () => {
+    const deck = startGame('armaduras');
+    let kinds = 0;
+    for (const question of deck) {
+      const { answer } = question;
+      const visual = answer.kind === 'choice' || answer.visual ? answer.visual! : undefined;
+      const key = visual?.kind === 'staff' || visual?.kind === 'signature' ? visual.signature : visual?.kind === 'rhythm' ? visual.line.key : undefined;
+      expect(key, question.id).toBe(question.id.split('-')[1]);
+      const drawings = () => screen.getAllByRole('img').map(el => el.textContent ?? '').filter(d => /^(Staff|Measure) /.test(d));
+      expect(drawings(), question.id).toHaveLength(1);
+      expect(drawings()[0]).toMatch(new RegExp(`key ${key}$`));
+      answerCorrectly(question);
+      // The tab and staff of a tapped note have the signature too, or its F would read as a natural.
+      for (const drawing of drawings()) expect(drawing, question.id).toMatch(new RegExp(`key ${key}(, named .*)?$`));
+      if (question.id.startsWith('tap-')) { kinds++; expect(drawings().length, question.id).toBeGreaterThan(1); }
+      continueQuiz();
+    }
+    expect(kinds).toBeGreaterThan(0);
+  });
+
+  it.each(['acidentes-compasso', 'quinta-posicao'] as const)('names every note under the line once a %s question is answered', id => {
+    const deck = startGame(id);
+    let named = 0;
+    for (const question of deck) {
+      const asked = question.answer.visual;
+      const feedback = question.feedbackVisual;
+      if (asked?.kind === 'rhythm') expect(screen.getByRole('img', { name: asked.label }).textContent).not.toContain('named');
+      answerCorrectly(question);
+      if (feedback?.kind === 'rhythm' && feedback.names) {
+        named++;
+        expect(screen.getByRole('img', { name: feedback.label }).textContent, question.id).toMatch(new RegExp(`named ${feedback.names.join(' ')}$`));
+      }
+      continueQuiz();
+    }
+    expect(named).toBeGreaterThan(0);
   });
 
   it('keeps the extra reading time when missed rounds are reviewed again', () => {

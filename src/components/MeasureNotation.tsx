@@ -5,15 +5,16 @@ import {
 import { useI18n } from '../hooks/useI18n';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { writtenVexKey } from '../music/guitar';
+import { drawnSigns, splitKey, type DrawnSign } from '../music/keys';
 import type { MeasureNote } from '../music/measure';
 import {
-  beamGroups, countMarks, eventTicks, isMeasureRest, isRest, lineTicks, markText, METERS, placeEvents, TICKS_PER_QUARTER, type NoteEvent,
-  type PlacedEvent, type RhythmEvent, type RhythmLine,
+  beamGroups, countMarks, eventTicks, isMeasureRest, isRest, lineTicks, markText, METERS, placeEvents, TICKS_PER_QUARTER, writtenKey,
+  type NoteEvent, type PlacedEvent, type RhythmEvent, type RhythmLine,
 } from '../music/timing';
 import {
-  CLEF_ROOM, contentWidth, drawHalo, drawLoco, drawOttava, drawStrings, fitDrawing, hideTabLines, INK, inkNote, lineLayout,
+  CLEF_ROOM, drawHalo, drawLoco, drawOttava, drawStrings, fitDrawing, hideTabLines, INK, inkNote, keyRoom, lineLayout,
   openLineWidth, READOUT_FONT, SIGNATURE_ROOM, STAFF_AND_TAB_HEIGHT, STAFF_ONLY_HEIGHT, startDrawing, STRING_NAMES_WIDTH, styleStave, TAB_FONT,
-  TIED_IN_ROOM, measureRooms, type DrawingContext, type LineLayout,
+  TIED_IN_ROOM, measureRooms, measureWidths, type DrawingContext, type LineLayout,
 } from './notation';
 import { useStringNames } from './useStringNames';
 import { usePaletteVersion } from '../theme/useTheme';
@@ -42,7 +43,9 @@ interface LineProps {
   placeholder?: number;
   /** The counts written under the staff: silent ones in parentheses. */
   counts?: boolean;
-  /** Keep the room the counts take without drawing them, so a drawing with counts can replace this one in place. */
+  /** What each event is called, by its place in the line, written under the staff where the counts would be ('' for none). */
+  names?: readonly string[];
+  /** Keep the room the counts or names take without drawing them, so a drawing with them can replace this one in place. */
   countRoom?: boolean;
   /**
    * The drawing units to lay the line out in. The two-pane quiz passes its pane's room, since the box
@@ -164,7 +167,11 @@ const SIGNATURE_BOX = 26;
 const durationCode = (event: RhythmEvent) => `${event.duration}${event.dot ? 'd' : ''}`;
 // A whole rest hangs from the 4th line; the others sit on or around the middle line.
 const restKey = (event: RhythmEvent) => (event.duration === 'w' ? 'd/5' : 'b/4');
-const noteKey = (event: NoteEvent) => (event.position ? writtenVexKey(event.position) : event.pitch!);
+/** What is drawn for a note: its own sharp or flat, or, in a line with a key, the sign it needs there (see drawnSigns). */
+function noteKey(event: NoteEvent, drawn?: DrawnSign) {
+  if (!drawn) return writtenKey(event);
+  return splitKey(writtenKey(event)).place.replace('/', `${drawn.sign}/`);
+}
 
 /**
  * A value hidden behind the "?" box is drawn as an invisible quarter rest, so
@@ -174,12 +181,14 @@ const noteKey = (event: NoteEvent) => (event.position ? writtenVexKey(event.posi
 const PLACEHOLDER: RhythmEvent = { duration: 'q', rest: true };
 const hiddenAs = (event: RhythmEvent, wholeMeasure: boolean) => (wholeMeasure ? event : PLACEHOLDER);
 
-function staffTickable(event: RhythmEvent, { highlighted, hidden, wholeMeasure }: { highlighted: boolean; hidden: boolean; wholeMeasure: boolean }): StaveNote {
+function staffTickable(event: RhythmEvent, { highlighted, hidden, wholeMeasure, drawn }: {
+  highlighted: boolean; hidden: boolean; wholeMeasure: boolean; drawn?: DrawnSign;
+}): StaveNote {
   const shown = hidden ? hiddenAs(event, wholeMeasure) : event;
   const color = hidden ? 'transparent' : highlighted ? INK.highlight : INK.glyph;
   const note = isRest(shown)
     ? new StaveNote({ clef: 'treble', keys: [restKey(shown)], duration: `${durationCode(shown)}r` })
-    : inkNote('treble', noteKey(shown), highlighted, durationCode(shown));
+    : inkNote('treble', noteKey(shown, drawn), highlighted, durationCode(shown), drawn?.courtesy);
   if (hidden || isRest(shown)) note.setStyle({ fillStyle: color, strokeStyle: color });
   if (shown.dot) {
     Dot.buildAndAttach([note], { all: true });
@@ -361,8 +370,8 @@ function useAvailableUnits(ref: RefObject<HTMLDivElement | null>, enabled: boole
 }
 
 function LineNotation({
-  line, label, highlightIndex, tab = true, placeholder, counts = false, countRoom = false, width: requested, available: given, slurs,
-  signature = true, spacing = 'measures',
+  line, label, highlightIndex, tab = true, placeholder, counts = false, countRoom = false, names: called, width: requested, available: given,
+  slurs, signature = true, spacing = 'measures',
 }: LineProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { lang } = useI18n();
@@ -370,12 +379,13 @@ function LineNotation({
   // Before the container is measured (and in tests), a phone gets its 320-unit lines.
   const phone = useMediaQuery('(max-width: 480px)');
   const available = given ?? measured ?? (phone ? 320 : undefined);
-  const layout = lineLayout(line, { available, tab, counts: counts || countRoom, width: requested });
+  const layout = lineLayout(line, { available, tab, counts: counts || countRoom || !!called, width: requested });
   const { width, height } = layout;
   const names = useStringNames().join('|');
   const content = JSON.stringify(line);
   const shape = JSON.stringify(layout);
   const slurred = JSON.stringify(slurs ?? []);
+  const naming = JSON.stringify(called ?? []);
   const palette = usePaletteVersion();
 
   useEffect(() => {
@@ -385,6 +395,9 @@ function LineNotation({
     const { systems, tab: withTab }: LineLayout = JSON.parse(shape);
     const info = METERS[data.meter];
     const placed = placeEvents(data);
+    // With a key, the signature is drawn on every line and each note only with the sign it needs.
+    const signs = data.key ? drawnSigns(data) : undefined;
+    const widths = measureWidths(data);
     const ctx = startDrawing(el, width, height);
     const left = withTab ? STRING_NAMES_WIDTH : 10;
     const staffNotes: StaveNote[] = [];
@@ -399,9 +412,9 @@ function LineNotation({
     systems.forEach(({ measures, staffY, tabY }) => {
       // Share the line's width among its measures in proportion to their natural widths, or to their values.
       const rooms = spacing === 'values' ? measureRooms(data) : [];
-      const natural = measures.map(m => (spacing === 'values' ? rooms[m] : contentWidth(data.measures[m], !!data.pickup && m === 0)));
+      const natural = measures.map(m => (spacing === 'values' ? rooms[m] : widths[m]));
       const opensTied = measures[0] > 0 && tiedFromBefore(placed.find(p => p.measure === measures[0])!.flat);
-      const header = CLEF_ROOM + (measures[0] === 0 ? SIGNATURE_ROOM : 0);
+      const header = CLEF_ROOM + keyRoom(data.key) + (measures[0] === 0 ? SIGNATURE_ROOM : 0);
       const room = width - left - 10 - header;
       const total = natural.reduce((a, b) => a + b, 0);
       if (withTab) {
@@ -416,6 +429,7 @@ function LineNotation({
         const tabStave = withTab ? new TabStave(x, tabY, w) : null;
         if (i === 0) {
           staff.addClef('treble');
+          if (data.key && keyRoom(data.key)) staff.addKeySignature(data.key);
           tabStave?.addClef('tab');
         } else {
           staff.setBegBarType(Barline.type.NONE);
@@ -443,7 +457,7 @@ function LineNotation({
         const events = placed.filter(p => p.measure === m);
         const wholeMeasure = isMeasureRest(data.measures[m]);
         const notes = events.map(p => staffTickable(p.event, {
-          highlighted: p.flat === highlightIndex, hidden: p.flat === placeholder, wholeMeasure,
+          highlighted: p.flat === highlightIndex, hidden: p.flat === placeholder, wholeMeasure, drawn: signs?.[p.flat],
         }));
         const tabs = tabStave ? events.map(p => tabTickable(p.event, {
           highlighted: p.flat === highlightIndex, tiedOver: tiedFromBefore(p.flat), hidden: p.flat === placeholder, wholeMeasure,
@@ -538,11 +552,20 @@ function LineNotation({
         ctx.restore();
       }
     }
+    (JSON.parse(naming) as string[]).forEach((name, i) => {
+      if (!name || !staffNotes[i]) return;
+      ctx.save();
+      ctx.setFont(READOUT_FONT, 14, i === highlightIndex ? 700 : 500);
+      ctx.setFillStyle(i === highlightIndex ? INK.highlight : INK.label);
+      ctx.fillText(name, centerX(staffNotes[i]) - ctx.measureText(name).width / 2, systems[systemOf(placed[i].measure)].countsY);
+      ctx.restore();
+    });
     fitDrawing(el, width, height);
-  }, [content, shape, width, height, highlightIndex, placeholder, counts, names, palette, lang, slurred, signature, spacing]);
+  }, [content, shape, width, height, highlightIndex, placeholder, counts, naming, names, palette, lang, slurred, signature, spacing]);
 
-  // Lines of several measures take a smaller scale where layouts give notation a large one (the lesson panel).
-  const multi = line.measures.length > 1 ? ' vex-line-multi' : '';
+  // Lines of several measures take a smaller scale where layouts give notation a large one (the lesson panel),
+  // and those with a key a little smaller still: their signs take room.
+  const multi = line.measures.length > 1 ? ` vex-line-multi${line.key ? ' vex-line-keyed' : ''}` : '';
   return <div className={`vex-stave vex-measure${multi}`} role="img" aria-label={label} ref={ref} />;
 }
 

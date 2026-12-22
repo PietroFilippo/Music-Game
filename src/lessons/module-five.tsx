@@ -25,6 +25,8 @@ import { countLine, proseCounts, spokenCounts, type Duration, type RhythmLine } 
 import { useSettings } from '../SettingsContext';
 import type { LessonProps } from './index';
 import { CountingLesson, type CountingLessonId } from './module-five-counting';
+import { FifthPositionLesson } from './module-five-fifth';
+import { KeyLesson, type KeyLessonId } from './module-five-keys';
 import { MeterLesson } from './module-five-meters';
 
 // Two staves side by side, even on phones.
@@ -34,12 +36,14 @@ const PAIR = { width: 160, height: 140 };
 const sounding = (keys: string[]) => keys.map(key => vexKeyToMidi(key) - GUITAR_WRITTEN_OFFSET);
 
 /** Module 5's topics whose lessons are in this file. */
-type ReadingLessonId = Exclude<ModuleFiveId, CountingLessonId | 'formulas-compasso'>;
+type ReadingLessonId = Exclude<ModuleFiveId, CountingLessonId | KeyLessonId | 'formulas-compasso' | 'quinta-posicao'>;
 
 export function ModuleFiveLesson(props: LessonProps & { id: ModuleFiveId }) {
   const { id } = props;
-  // The counting topics (eighths, dots and ties) and time signatures have files of their own.
+  // The counting topics (eighths, dots and ties), time signatures, the key topics and fifth position have files of their own.
   if (id === 'formulas-compasso') return <MeterLesson {...props} />;
+  if (id === 'armaduras' || id === 'acidentes-compasso') return <KeyLesson {...props} id={id} />;
+  if (id === 'quinta-posicao') return <FifthPositionLesson {...props} />;
   return isCounting(id) ? <CountingLesson {...props} id={id} /> : <ReadingLesson {...props} id={id as ReadingLessonId} />;
 }
 

@@ -22,6 +22,30 @@ describe('settings and storage', () => {
     expect(loadSettings().language).toBe('en');
   });
 
+  it.each([
+    [['pt-BR', 'en-US'], 'pt'],
+    [['pt'], 'pt'],
+    [['es-ES', 'pt-PT', 'en'], 'pt'],
+    [['en-GB', 'pt-BR'], 'en'],
+    [['fr-FR'], 'en'],
+    [[], 'en'],
+  ])('starts in the browser’s language when the app speaks it: %j is %s', (languages, expected) => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
+    expect(loadSettings().language).toBe(expected);
+  });
+
+  it('asks for the browser’s one language where it lists none', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue([]);
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('pt-BR');
+    expect(loadSettings().language).toBe('pt');
+  });
+
+  it('keeps the saved language whatever the browser’s', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['pt-BR']);
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));
+    expect(loadSettings().language).toBe('en');
+  });
+
   it('keeps working when browser storage is blocked', () => {
     const blocked = () => { throw new DOMException('Storage is disabled', 'SecurityError'); };
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
@@ -29,11 +53,11 @@ describe('settings and storage', () => {
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(blocked);
 
     render(<App />);
-    // English is the default; switching languages works without storage.
+    // The browser's language is English here; switching languages works without storage.
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Português' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
-    expect(screen.getByText('Próximo passo')).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Aprenda a ler música na guitarra' })).toBeDefined();
     const module1 = within(screen.getByRole('region', { name: 'Fundamentos de leitura musical' }));
     const toggle = module1.getByRole('button', { name: /Ocultar tópicos/ });
     fireEvent.click(toggle);
@@ -89,11 +113,12 @@ describe('moving between screens', () => {
 });
 
 describe('menu', () => {
-  it('lists all seven playable module 2 topics and keeps module 3 planned', () => {
+  it('lists every topic of Modules 2 and 3 once opened', () => {
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));
     render(<App />);
     const module2 = within(screen.getByRole('region', { name: 'Guitar fretboard and intervals' }));
     expect(module2.getByText('Module 2')).toBeDefined();
+    fireEvent.click(module2.getByRole('button', { name: 'Show 7 topics' }));
     expect(module2.getByRole('button', { name: /Hide topics/ }).getAttribute('aria-expanded')).toBe('true');
     const section = within(document.getElementById('module-content-fretboard')!);
     expect(section.getByRole('article', { name: 'Strings and Tuning' })).toBeDefined();
@@ -108,6 +133,7 @@ describe('menu', () => {
     expect(section.queryByRole('heading', { name: 'Coming next' })).toBeNull();
     const module3 = within(screen.getByRole('region', { name: 'Triads, chords and arpeggios' }));
     expect(module3.getByText('Module 3')).toBeDefined();
+    fireEvent.click(module3.getByRole('button', { name: 'Show 4 topics' }));
     expect(module3.getByRole('button', { name: /Hide topics/ }).getAttribute('aria-expanded')).toBe('true');
     for (const title of ['Building Triads', 'Inversions and String Sets', 'Triad Arpeggios', 'Triads in Progressions']) {
       const topic = within(module3.getByRole('article', { name: title }));

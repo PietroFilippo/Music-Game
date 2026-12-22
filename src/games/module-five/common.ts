@@ -61,6 +61,9 @@ export const notated = (p: FretPosition, vexKey: string): NotatedPosition =>
 /** Whether the written note sits below the staff (D4 and lower). */
 export const isBelowStaff = (vexKey: string) => staffStep(vexKey) < 0;
 
+/** A sentence's first letter in capitals. */
+export const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
+
 /** Module 5's wording helpers, on top of the shared ones. */
 export function readingCopy(c: Copy) {
   const { text } = c;
@@ -92,10 +95,12 @@ export function readingCopy(c: Copy) {
     ? positions.map(p => `na ${c.where(p)}`).join(' ou ')
     : `at ${positions.map(c.where).join(' or ')}`);
   /** Position choices: each value a position key, each label "String 2, fret 1". */
-  const positionChoices = (positions: FretPosition[]): Choice[] => positions.map(p => {
-    const label = c.where(p);
-    return { value: positionKey(p), label: label[0].toUpperCase() + label.slice(1) };
-  });
+  const positionChoices = (positions: FretPosition[]): Choice[] => positions.map(p => ({ value: positionKey(p), label: capital(c.where(p)) }));
+  /** Where a written note is played in first position, with the finger: "In first position: string 2, fret 1 (finger 1)." */
+  const inFirstPosition = (vexKey: string) => {
+    const at = firstPositionOf(vexKey).map(p => (p.fret === 0 ? c.where(p) : `${c.where(p)} (${text('dedo', 'finger')} ${p.fret})`));
+    return text(`Na primeira posição: ${or(at)}.`, `In first position: ${or(at)}.`);
+  };
   const lowRule = text(
     `Abaixo da pauta, desça a partir do ${c.name('E')} da 1ª linha: as linhas suplementares são ${list(['C', 'A', 'F'].map(l => c.name(l as LetterNote)))}, e os espaços, ${list(['D', 'B', 'G', 'E'].map(l => c.name(l as LetterNote)))}.`,
     `Below the staff, count down from ${c.name('E')} on the bottom line: the ledger lines read ${list(['C', 'A', 'F'].map(l => c.name(l as LetterNote)))}, and the spaces ${list(['D', 'B', 'G', 'E'].map(l => c.name(l as LetterNote)))}.`,
@@ -104,7 +109,7 @@ export function readingCopy(c: Copy) {
     `Acima da pauta, suba a partir do ${c.name('F')} da 5ª linha: ${c.name('G')} fica no espaço logo acima; as linhas suplementares são ${list(['A', 'C', 'E'].map(l => c.name(l as LetterNote)))}, e os espaços entre elas, ${list(['B', 'D'].map(l => c.name(l as LetterNote)))}.`,
     `Above the staff, count up from ${c.name('F')} on the top line: ${c.name('G')} sits in the space just above; the ledger lines read ${list(['A', 'C', 'E'].map(l => c.name(l as LetterNote)))}, and the spaces between them ${list(['B', 'D'].map(l => c.name(l as LetterNote)))}.`,
   );
-  return { place, placeAndSign, named, marker, placesBoard, list, or, places, atPlaces, positionChoices, lowRule, highRule };
+  return { place, placeAndSign, named, marker, placesBoard, list, or, places, atPlaces, positionChoices, inFirstPosition, lowRule, highRule };
 }
 
 export type ReadingCopy = ReturnType<typeof readingCopy>;

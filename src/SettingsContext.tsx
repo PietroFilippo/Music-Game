@@ -42,6 +42,13 @@ interface Ctx {
 
 const SettingsContext = createContext<Ctx | null>(null);
 
+/** The first of the browser's languages the app speaks: what a first visit starts in. It is saved with the other settings. */
+function browserLanguage(): Language {
+  const tags = navigator.languages?.length ? navigator.languages : [navigator.language ?? ''];
+  const wanted = tags.map(tag => tag.toLowerCase().split('-')[0]);
+  return wanted.find((l): l is Language => (LANGUAGES as readonly string[]).includes(l)) ?? DEFAULTS.language;
+}
+
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return allowed.includes(value as T) ? value as T : fallback;
 }
@@ -56,7 +63,7 @@ export function loadSettings(): Settings {
   const delay = s.autoAdvanceDelayMs;
   const custom = (s.customTheme && typeof s.customTheme === 'object' ? s.customTheme : {}) as Record<string, unknown>;
   return {
-    language: oneOf(s.language, LANGUAGES, DEFAULTS.language),
+    language: oneOf(s.language, LANGUAGES, browserLanguage()),
     notation: oneOf(s.notation, NOTATIONS, DEFAULTS.notation),
     advanceMode: oneOf(s.advanceMode, ADVANCE_MODES, DEFAULTS.advanceMode),
     autoAdvanceDelayMs: typeof delay === 'number' && delay >= AUTO_DELAY_MIN_MS && delay <= AUTO_DELAY_MAX_MS

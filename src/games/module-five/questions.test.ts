@@ -114,7 +114,10 @@ describe('module 5 question banks', () => {
       colcheias: [21, 16, 14],
       'ponto-ligadura': [19, 19, 15, 13],
       'formulas-compasso': [16, 21, 15],
+      armaduras: [30, 31, 12, 20],
+      'acidentes-compasso': [28, 18, 22],
       'notas-agudas': [6, 8, 5, 6],
+      'quinta-posicao': [28, 32, 24, 68],
     });
   });
 });
