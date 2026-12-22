@@ -125,7 +125,7 @@ export const PatternView = memo(function PatternView({ bars, label, staff = fals
       const mark = cursorRefs.current[i];
       if (!mark) return;
       mark.style.opacity = x === null ? '0' : '1';
-      if (x !== null) mark.style.left = `${(x / width) * 100}%`;
+      if (x !== null) mark.style.transform = `translateX(${(x / width) * 100}%)`;
     });
     // The page follows the line being played, clear of the top bar and the controls: its scroll margins.
     if (on !== shownLine.current && on >= 0) {

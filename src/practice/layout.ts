@@ -52,12 +52,18 @@ interface Options {
   available?: number;
   /** Leaves room for a sign before a bar's first note. */
   signs?: boolean;
+  /** The notes of the pattern's fullest beat, when they are already known. */
+  fullest?: number;
 }
 
-export function layoutPattern(events: readonly PatternEvent[], bars: number, { available = DEFAULT_WIDTH, signs = false }: Options = {}): PatternLayout {
+const fullestBeat = (events: readonly PatternEvent[], bars: number) =>
+  Math.max(1, ...Array.from({ length: bars }, (_, b) => notesPerBeat(events, b)).flat());
+
+export function layoutPattern(
+  events: readonly PatternEvent[], bars: number, { available = DEFAULT_WIDTH, signs = false, fullest = fullestBeat(events, bars) }: Options = {},
+): PatternLayout {
   const pad = BAR_PAD + (signs ? SIGN_ROOM : 0);
-  const most = Math.max(1, ...Array.from({ length: bars }, (_, b) => notesPerBeat(events, b)).flat());
-  const natural = Math.max(MIN_BEAT, most * NOTE_ROOM);
+  const natural = Math.max(MIN_BEAT, fullest * NOTE_ROOM);
   const room = (beats: number, chunks: number, first: boolean) =>
     NAMES_ROOM + (first ? HEAD_FIRST : HEAD) + chunks * pad + beats * natural + END_PAD;
   const limit = available / MIN_SHRINK;
@@ -106,7 +112,8 @@ export function layoutPattern(events: readonly PatternEvent[], bars: number, { a
 export function fitScale(events: readonly PatternEvent[], bars: number, { pixels, least, most, signs }: {
   pixels: number; least: number; most: number; signs?: boolean;
 }): number {
-  const linesAt = (scale: number) => layoutPattern(events, bars, { available: pixels / scale, signs }).lines.length;
+  const fullest = fullestBeat(events, bars);
+  const linesAt = (scale: number) => layoutPattern(events, bars, { available: pixels / scale, signs, fullest }).lines.length;
   const lines = linesAt(least);
   if (lines > 2) return least;
   let scale = least;

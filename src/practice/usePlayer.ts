@@ -23,7 +23,7 @@ export function usePlayer(follow?: (tick: number | null) => void) {
   useWakeLock(playing !== null);
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || !following.current) return;
     let frame = requestAnimationFrame(function step() {
       const at = handle.current?.position();
       if (!at) return;

@@ -44,6 +44,14 @@ export function ExerciseList({ from, onOpen }: { from: PracticeId | null; onOpen
     row.focus({ preventScroll: true });
   }, []);
 
+  // An exercise brings the code that draws staves, which is large: it is loaded while the list is being read.
+  useEffect(() => {
+    const load = () => { void import('./ExercisePage'); void import('./PatternStaff'); };
+    if (!('requestIdleCallback' in window)) return;
+    const idle = window.requestIdleCallback(load, { timeout: 4000 });
+    return () => window.cancelIdleCallback(idle);
+  }, []);
+
   const change = (patch: Partial<Filters>) => {
     const to = { ...filters, ...patch };
     setFilters(to);
