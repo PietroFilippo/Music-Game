@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { COURSE_MODULES } from '../curriculum';
 import { GAME_IDS, type GameId } from '../types';
+import { pageScroll, scrollPage } from './screen';
 
 export type Route = 'menu' | 'stats' | 'tuner' | 'reference' | GameId | `learn:${GameId}` | `review:${string}`;
 
@@ -46,16 +47,28 @@ export function closeOnBack(close: () => void): () => void {
  * entry and any other screen a second one on top: going from a quiz to its
  * lesson replaces that entry, so Back always means Home, as the app's own back
  * arrow does. A reload, or a phone bringing back a tab it had dropped, opens
- * the same screen from its start.
+ * the same screen from its start. A screen opens at its top, and Home where it
+ * was left. Returns the screen, the one before it, and a way to open another.
  */
-export function useRoute(): [Route, (to: Route) => void] {
-  const [route, setRoute] = useState<Route>(() => routeOf(window.history.state));
+export function useRoute(): [Route, Route | null, (to: Route) => void] {
+  const [{ route, from }, setScreen] = useState<{ route: Route; from: Route | null }>(() => ({ route: routeOf(window.history.state), from: null }));
   const shown = useRef(route);
+  const homeScroll = useRef(0);
+  const show = useCallback((to: Route) => {
+    if (shown.current === 'menu') homeScroll.current = pageScroll();
+    shown.current = to;
+    setScreen(screen => ({ route: to, from: screen.route }));
+  }, []);
+  useLayoutEffect(() => {
+    if (from !== null) scrollPage(route === 'menu' ? homeScroll.current : 0);
+  }, [route]);
   // Set while the browser is on its way back to Home's entry, with the entry
   // to add once it gets there, if a screen or a dialog was opened meanwhile.
   const leaving = useRef<{ then: object | null } | null>(null);
 
   useEffect(() => {
+    // The browser would scroll a screen to where the one before it was.
+    window.history.scrollRestoration = 'manual';
     const onPop = (event: PopStateEvent) => {
       const left = leaving.current;
       leaving.current = null;
@@ -71,8 +84,8 @@ export function useRoute(): [Route, (to: Route) => void] {
         dialog();
         return;
       }
-      shown.current = routeOf(event.state);
-      setRoute(shown.current);
+      const to = routeOf(event.state);
+      if (to !== shown.current) show(to);
     };
     home = {
       dialogOpened: () => {
@@ -97,21 +110,20 @@ export function useRoute(): [Route, (to: Route) => void] {
   }, []);
 
   const go = useCallback((to: Route) => {
-    const from = shown.current;
-    if (to === from) return;
-    shown.current = to;
-    setRoute(to);
+    const left = shown.current;
+    if (to === left) return;
+    show(to);
     if (leaving.current) {
       leaving.current.then = to === 'menu' ? null : { route: to };
     } else if (to === 'menu') {
       leaving.current = { then: null };
       window.history.back();
-    } else if (from === 'menu' && !onDialogEntry()) {
+    } else if (left === 'menu' && !onDialogEntry()) {
       window.history.pushState({ route: to }, '');
     } else {
       window.history.replaceState({ route: to }, '');
     }
   }, []);
 
-  return [route, go];
+  return [route, from, go];
 }

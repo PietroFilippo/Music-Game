@@ -49,7 +49,7 @@ export function StageNotation({ children, width, height, max, share = 0.7, board
   );
 }
 
-/** Holds the place of a fretboard that appears under the visual once the round is answered, so nothing moves then. */
-export function BoardSlot() {
-  return <div className="board-slot" aria-hidden="true" />;
+/** Holds the place of a fretboard, with or without fret numbers, that appears under the visual once the round is answered, so nothing moves then. */
+export function BoardSlot({ fretNumbers = false }: { fretNumbers?: boolean }) {
+  return <div className="board-slot" aria-hidden="true" style={{ aspectRatio: `560 / ${fretNumbers ? 174 : 156}` }} />;
 }

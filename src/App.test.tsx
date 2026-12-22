@@ -64,7 +64,28 @@ describe('review weak spots', () => {
     expect(getAttempts('notas-teclado').D).toMatchObject({ seen: 2, box: 2 });
     expect(getScore('notas-teclado')).toBeUndefined();
     // A cold start loads the question banks before Home offers review, and the session loads them too.
-  }, 20000);
+  });
+});
+
+describe('moving between screens', () => {
+  it('opens a screen at its top with the focus on its title, and Home where it was left', async () => {
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter', advanceMode: 'manual' }));
+    const scrollTo = vi.mocked(window.scrollTo);
+    scrollTo.mockClear();
+    vi.stubGlobal('scrollY', 640);
+    render(<App />);
+    const topic = () => within(screen.getByRole('article', { name: 'Keyboard Notes' }));
+    fireEvent.click(topic().getByRole('button', { name: /Learn/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Keyboard Notes' }, { timeout: 10000 })).toBeDefined();
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    vi.stubGlobal('scrollY', 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 640);
+    // The keyboard goes on from the button that opened the lesson.
+    expect(document.activeElement).toBe(topic().getByRole('button', { name: /Learn/ }));
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('menu', () => {
@@ -107,7 +128,7 @@ describe('answer history after a new build', () => {
     const module4 = () => within(screen.getByRole('region', { name: 'Seventh chords and harmonic application' }));
     expect(module4().queryByRole('button', { name: /Review weak spots/ })).toBeNull();
     expect(await module4().findByRole('button', { name: 'Review weak spots · 1' }, { timeout: 10000 })).toBeDefined();
-  }, 20000);
+  });
 });
 
 describe('answer history changed in another tab', () => {
@@ -121,5 +142,5 @@ describe('answer history changed in another tab', () => {
     recordAttempt('tetrades-formacoes', 'order-C-maj7-4:3_2:4_1:5_0:3', 'wrong', 900);
     window.dispatchEvent(new StorageEvent('storage', { key: 'musicgame.attempts' }));
     expect(await module4().findByRole('button', { name: 'Review weak spots · 1' }, { timeout: 10000 })).toBeDefined();
-  }, 20000);
+  });
 });

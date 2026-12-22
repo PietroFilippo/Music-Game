@@ -1,6 +1,6 @@
 import { AnswerBank } from '../../components/AnswerBank';
 import { Fretboard } from '../../components/Fretboard';
-import { Keyboard } from '../../components/Keyboard';
+import { describeKey, Keyboard } from '../../components/Keyboard';
 import { PositionNotation } from '../../components/PositionNotation';
 import { describeRhythmFigure, RhythmFigure } from '../../components/RhythmFigure';
 import { BoardSlot, StageNotation, useStage } from '../../components/Stage';
@@ -11,6 +11,7 @@ import { fretsForVexKey } from '../../music/guitar';
 import { describeStaffNote } from '../../music/staff-place';
 import type { QuizItem } from '../../review/registry';
 import { useSettings } from '../../SettingsContext';
+import type { Language } from '../../types';
 import { DeckQuiz, type DeckRound } from '../DeckQuiz';
 import { createQuestionDeck, type ModuleOneId, type ModuleQuestion, type QuestionVisual } from './questions';
 import { createStaffDeck, isStaffGame, type StaffGameId } from './staff';
@@ -74,6 +75,18 @@ function ReadingFeedback({ question }: { question: ModuleQuestion }) {
   );
 }
 
+// What a question was about, for the results: its picture in words, unless the prompt or its summary says it.
+function askedAbout({ visual, summary }: ModuleQuestion, language: Language): string | undefined {
+  if (summary) return undefined;
+  switch (visual.kind) {
+    case 'staff': return describeStaffNote(visual.vexKey, language);
+    case 'rhythm': return describeRhythmFigure(visual.value, language);
+    case 'keyboard': return describeKey(visual.note, language);
+    case 'text': case 'sound': return visual.text;
+    default: return undefined;
+  }
+}
+
 /** Shows a Module 1 multiple-choice question; staff notes also appear on the fretboard after answering. */
 export function readingRound({ question }: { question: ModuleQuestion }): DeckRound {
   const label = (value: string) => question.choices.find(c => c.value === value)?.label ?? value;
@@ -87,8 +100,9 @@ export function readingRound({ question }: { question: ModuleQuestion }): DeckRo
       choices: question.choices.length,
     }),
     feedback: () => <ReadingFeedback question={question} />,
-    describe: picked => ({
+    describe: (picked, _, language) => ({
       prompt: question.summary ?? question.prompt,
+      asked: askedAbout(question, language),
       correct: label(question.correct),
       given: picked === undefined ? undefined : label(picked),
     }),

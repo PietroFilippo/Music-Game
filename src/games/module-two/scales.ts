@@ -139,7 +139,7 @@ export function scaleQuestions(c: Copy): ModuleTwoQuestion[][] {
       prompt: text('Que escala é esta?', 'Which scale is this?'),
       answer: {
         kind: 'choice',
-        visual: { kind: 'text', text: notesText(notes) },
+        visual: { kind: 'text', text: notesText(notes), asked: true },
         choices: shuffle(options).map(o => ({ value: value(o), label: keyName(o) })),
         correct: value(key),
       },

@@ -3,8 +3,10 @@ import { useElementWidth } from '../hooks/useElementWidth';
 import { useI18n } from '../hooks/useI18n';
 import { TWO_PANE, useMediaQuery } from '../hooks/useMediaQuery';
 import { usePageHidden } from '../hooks/usePageHidden';
+import { focusIfLost, scrollPage } from '../hooks/screen';
 import type { QuizRound } from '../hooks/useQuizRound';
 import { useSettings } from '../SettingsContext';
+import { saveFailed } from '../store/storage';
 import { keyIsTaken } from './AnswerBank';
 import { Icon } from './Icon';
 import { Said } from './Said';
@@ -44,8 +46,8 @@ interface Props {
   review?: boolean;
   /** Offered with the missed rounds on the results screen: replays the `count` distinct questions missed. */
   reviewMisses?: { count: number; start: () => void };
-  /** Replaces restarting the same quiz from the results screen. */
-  onPlayAgain?: () => void;
+  /** Replaces restarting the same quiz from the results screen; null when there is nothing to play again. */
+  onPlayAgain?: (() => void) | null;
 }
 
 function TimerRing({ fraction, seconds }: { fraction: number; seconds: number }) {
@@ -139,6 +141,8 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
   useEffect(() => {
     if (!answered || progress.done) return;
     const onKey = (event: KeyboardEvent) => {
+      // The press that answered on the neck reaches this listener too, as React adds it before the event gets here.
+      if (event.defaultPrevented) return;
       if ((event.key !== 'Enter' && event.key !== ' ') || keyIsTaken(event) || ownsKey(event.target)) return;
       event.preventDefault();
       next();
@@ -179,19 +183,29 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
     scroller.scrollBy?.({ top: by, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [answered]);
   // A new round, or the results, start at the top of the page (this also stops
-  // a smooth scroll to the last feedback that is still running).
+  // a smooth scroll to the last feedback that is still running), with the focus
+  // on the question: screen readers read it, and Tab goes on to the answers.
+  // The top bar and an open dialog keep a focus they have.
   const pageRef = useRef<HTMLDivElement>(null);
   const shownRound = useRef(progress.round);
   useEffect(() => {
-    if (shownRound.current === progress.round && !progress.done) return;
+    const heading = pageRef.current?.querySelector<HTMLElement>(progress.done ? '.result-title' : '.question-prompt');
+    if (shownRound.current === progress.round && !progress.done) {
+      focusIfLost(heading);
+      return;
+    }
     shownRound.current = progress.round;
-    pageRef.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+    scrollPage(0);
+    if (!document.activeElement?.closest('.topbar, [aria-modal="true"]')) heading?.focus({ preventScroll: true });
+    // Chrome still adds the last step of a smooth scroll it was drawing.
+    const frame = requestAnimationFrame(() => scrollPage(0));
+    return () => cancelAnimationFrame(frame);
   }, [progress.round, progress.done]);
 
   const topbar = (
     <header className="topbar" data-tauri-drag-region="deep">
       <button type="button" className="ibtn" aria-label={t('common.back')} onClick={onExit}><Icon name="back" /></button>
-      <h1 className="topbar-title">{title}</h1>
+      <h1 className="topbar-title" tabIndex={-1}>{title}</h1>
       <button type="button" className="ibtn" aria-label={t(settings.sound ? 'quiz.soundOff' : 'quiz.soundOn')}
         onClick={() => setSound(!settings.sound)}>
         <Icon name={settings.sound ? 'sound' : 'mute'} />
@@ -213,7 +227,9 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
     );
   }
 
-  const answeredCount = progress.history.length;
+  // The round just answered counts at once, not when the next one starts.
+  const results = answered ? [...progress.history, quiz.correct] : progress.history;
+  const correctCount = results.filter(Boolean).length;
   const last = quiz.reviews[quiz.reviews.length - 1];
   const verdict = quiz.expired ? 'timeout' : quiz.correct ? 'correct' : 'wrong';
   const waitSeconds = new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en', { maximumFractionDigits: 1 })
@@ -239,6 +255,8 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
         <button ref={continueRef} type="button" aria-keyshortcuts="Enter"
           className={`btn btn-primary btn-block continue${autoAdvance ? ' auto-fill' : ''}`}
           style={autoAdvance ? { '--advance-ms': `${settings.autoAdvanceDelayMs}ms` } as CSSProperties : undefined}
+          // Holding down the Enter that answered must not press this too.
+          onKeyDown={e => { if (e.repeat) e.preventDefault(); }}
           onClick={next}>
           <span>{t('common.continue')}</span>
           {autoAdvance
@@ -257,22 +275,22 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
       <div className="quiz-progress" data-tauri-drag-region="deep">
         <div className="segs" aria-hidden="true">
           {Array.from({ length: progress.totalRounds }, (_, i) => (
-            <span key={i} className={i < answeredCount ? (progress.history[i] ? 'ok' : 'bad') : i === progress.round ? 'cur' : ''} />
+            <span key={i} className={i < results.length ? (results[i] ? 'ok' : 'bad') : i === progress.round ? 'cur' : ''} />
           ))}
         </div>
         <span className="quiz-round">{t('quiz.round', { n: progress.round + 1, total: progress.totalRounds })}</span>
-        <span className="pill pill-ok readout" aria-label={t('quiz.correctCount', { n: progress.correctCount })}>
-          <Icon name="check" size={16} />{progress.correctCount}
+        <span className="pill pill-ok readout" role="img" aria-label={t('quiz.correctCount', { n: correctCount })}>
+          <Icon name="check" size={16} />{correctCount}
         </span>
-        <span className="pill pill-bad readout" aria-label={t('quiz.wrongCount', { n: answeredCount - progress.correctCount })}>
-          <Icon name="cross" size={16} />{answeredCount - progress.correctCount}
+        <span className="pill pill-bad readout" role="img" aria-label={t('quiz.wrongCount', { n: results.length - correctCount })}>
+          <Icon name="cross" size={16} />{results.length - correctCount}
         </span>
         {quiz.seconds !== null && <TimerRing fraction={quiz.timerFraction} seconds={quiz.seconds} />}
       </div>
       {wide ? (
         <StageLayout visual={question.visual}>
           {topicLabel}
-          <p className="question-prompt">{question.prompt}</p>
+          <p className="question-prompt" tabIndex={-1}>{question.prompt}</p>
           {note}
           {boardHint && <p className="quiz-hint">{t('quiz.boardHint')}</p>}
           {question.answers}
@@ -286,7 +304,7 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
           <main className="page-main quiz-main">
             {topicLabel}
             <div className="question">
-              <p className="question-prompt">{question.prompt}</p>
+              <p className="question-prompt" tabIndex={-1}>{question.prompt}</p>
               {question.visual && <div className="question-visual">{question.visual}</div>}
               {note}
               {boardHint && <p className="quiz-hint key-hint">{t('quiz.boardHint')}</p>}
@@ -326,23 +344,26 @@ function Results({ quiz, review = false, reviewMisses, onPlayAgain, onExit }: Re
   return (
     <main className="page-main results">
       <section className="card result-card">
-        <h2 className="result-title">{t(review ? 'results.reviewComplete' : 'common.complete')}</h2>
+        <h2 className="result-title" tabIndex={-1}>{t(review ? 'results.reviewComplete' : 'common.complete')}</h2>
         <div className="result-score">
           <span className="bignum readout">{pct}%</span>
           <span className="muted">{t('results.correctOf', { n: progress.correctCount, total: progress.totalRounds })}</span>
         </div>
         {review && <p className="muted small">{t('results.reviewNote')}</p>}
+        {saveFailed() && <p role="alert" className="result-unsaved">{t('results.notSaved')}</p>}
         {chips.length > 0 && <div className="chips">{chips}</div>}
         <div className="actions result-actions">
-          <button type="button" className="btn btn-primary" onClick={onPlayAgain ?? progress.restart}>
-            <Icon name="retry" /> {t('common.again')}
-          </button>
+          {onPlayAgain !== null && (
+            <button type="button" className="btn btn-primary" onClick={onPlayAgain ?? progress.restart}>
+              <Icon name="retry" /> {t('common.again')}
+            </button>
+          )}
           {nav.learn && (
             <button type="button" className="btn btn-secondary" onClick={nav.learn}>
               <Icon name="book" /> {t('results.lesson')}
             </button>
           )}
-          <button type="button" className="btn btn-ghost" onClick={onExit}>{t('results.backToCourse')}</button>
+          <button type="button" className={`btn ${onPlayAgain === null ? 'btn-primary' : 'btn-ghost'}`} onClick={onExit}>{t('results.backToCourse')}</button>
         </div>
       </section>
       {quiz.reviews.length > 0 && (
@@ -355,6 +376,7 @@ function Results({ quiz, review = false, reviewMisses, onPlayAgain, onExit }: Re
                   <span className="missed-round readout">{t('results.round', { n: r.round })}</span>
                   <span className="missed-body">
                     <b className="missed-prompt">{r.prompt}</b>
+                    {r.asked && <span className="missed-asked">{r.asked}</span>}
                     <span className="missed-answers">
                       <span className="was">
                         <Icon name={r.given === undefined ? 'clock' : 'cross'} size={14} />

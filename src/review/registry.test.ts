@@ -24,7 +24,7 @@ describe('review registry', () => {
       expect(ids('en', 'letter'), gameId).toEqual(english);
       expect(ids('pt', 'solfege'), gameId).toEqual(english);
     }
-  }, 30000);
+  });
 
   it('reviews Module 5 topics as fretboard questions, rebuilt in another language', () => {
     for (const id of MODULE_FIVE_IDS) expect(REVIEW_TOPICS[id]?.family, id).toBe('fretboard');

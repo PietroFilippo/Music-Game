@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Icon } from './components/Icon';
+import { ScreenTitle } from './components/ScreenTitle';
 import { COURSE_MODULES } from './curriculum';
 import { useI18n } from './hooks/useI18n';
 import { dueItems, hasAnyHistory, hasAttempts, historyChecked, resetAttempts } from './store/attempts';
@@ -64,7 +65,7 @@ export function Stats({ onBack, onStart }: Props) {
     <div className="page stats">
       <header className="topbar" data-tauri-drag-region="deep">
         <button type="button" className="ibtn" aria-label={t('common.back')} onClick={onBack}><Icon name="back" /></button>
-        <h1 className="topbar-title">{t('menu.tab.stats')}</h1>
+        <ScreenTitle>{t('menu.tab.stats')}</ScreenTitle>
       </header>
       <main className="page-main stats-main">
         {!anyHistory ? (

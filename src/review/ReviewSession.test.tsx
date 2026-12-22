@@ -8,10 +8,10 @@ import { readingRound } from '../games/module-one/ModuleOneGame';
 import { createQuestionPool } from '../games/module-two/questions';
 import { createQuestionPool as createModuleFivePool } from '../games/module-five/questions';
 import { t } from '../i18n';
-import type { FretPosition } from '../music/guitar';
 import { SettingsProvider } from '../SettingsContext';
 import { getAttempts, recordAttempt } from '../store/attempts';
 import { getScore, recordScore } from '../store/scores';
+import { cellName } from '../test/neck';
 import type { QuizItem } from './registry';
 import { ReviewSession } from './ReviewSession';
 import { buildReviewDeck } from './session';
@@ -21,8 +21,7 @@ vi.mock('../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</di
 vi.mock('../components/MeasureNotation', () => ({ MeasureNotation: ({ label }: { label: string }) => <div role="img" aria-label={label}>Measure</div> }));
 vi.mock('../audio/sound', () => ({ playNotes: () => {}, playEffect: () => {}, stopPlayback: () => {} }));
 
-const cellName = (p: FretPosition) => (p.fret === 0 ? `String ${p.string + 1}, open` : `String ${p.string + 1}, fret ${p.fret}`);
-const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 function answer(item: QuizItem, correct: boolean) {
   if (item.family === 'reading') {
@@ -109,6 +108,9 @@ describe('Review weak spots', () => {
     expect(screen.getByRole('heading', { name: 'Review complete' })).toBeDefined();
     expect(getScore('notas-braco')).toBeUndefined();
     expect(getAttempts('notas-braco')[board.id]).toMatchObject({ seen: 2, box: 2 });
+    // Nothing is due any more, so there is no other review to play.
+    expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to course' }).className).toContain('btn-primary');
   });
 
   it('says when nothing is due', () => {

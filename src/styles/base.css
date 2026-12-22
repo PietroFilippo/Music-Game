@@ -142,6 +142,8 @@ html, body, #root {
   user-select: none;
 }
 
+/* A title or a question takes the focus when its screen or round opens (hooks/screen.ts), to be read out; it is not a control. */
+h1[tabindex]:focus, .question-prompt:focus, .result-title:focus { outline: none; }
 /* Explanations can be selected, to copy them or look a word up; controls and drawings cannot. */
 .lesson-heading, .lesson-text, .question-prompt, .feedback-body p { -webkit-user-select: text; user-select: text; }
 

@@ -9,6 +9,8 @@ import { createQuestionPool } from '../games/module-two/questions';
 import type { FretPosition } from '../music/guitar';
 import type { QuizItem } from '../review/registry';
 import { SettingsProvider } from '../SettingsContext';
+import { writeStored } from '../store/storage';
+import { cellName } from '../test/neck';
 import { QuizNavContext } from './QuizNav';
 
 // Notation rendering is exercised in the browser; these tests cover the quiz shell.
@@ -37,8 +39,6 @@ function matchMedia(...matching: string[]) {
   }));
 }
 
-const cellName = (p: FretPosition) => (p.fret === 0 ? `String ${p.string + 1}, open` : `String ${p.string + 1}, fret ${p.fret}`);
-
 // Two "find the note on a string" rounds, answered by tapping the neck.
 function neckRounds() {
   return createQuestionPool('notas-braco', 'en', 'letter').filter(q => q.answer.kind === 'board').slice(0, 2)
@@ -58,18 +58,22 @@ const accepted = (item: QuizItem) => {
 describe('quiz keys', () => {
   it('skips the automatic wait with Enter or Space, once', () => {
     vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0.37);
     useSettings({ advanceMode: 'auto', autoAdvanceDelayMs: 2000 });
+    const deck = createQuestionDeck('notacao-alfabetica', 'en', 'letter');
+    const pressRightKey = (round: number) =>
+      fireEvent.keyDown(window, { key: String(deck[round].choices.findIndex(c => c.value === deck[round].correct) + 1) });
     render(<SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>);
-    fireEvent.keyDown(window, { key: '1' });
+    pressRightKey(0);
     expect(screen.getByRole('status')).toBeDefined();
     fireEvent.keyDown(document.body, { key: 'Enter' });
     expect(screen.getByText('Round 2 of 10')).toBeDefined();
     expect(screen.queryByRole('status')).toBeNull();
-    fireEvent.keyDown(window, { key: '2' });
+    pressRightKey(1);
     fireEvent.keyDown(document.body, { key: ' ' });
     expect(screen.getByText('Round 3 of 10')).toBeDefined();
     // A held key does not skip: the next round waits.
-    fireEvent.keyDown(window, { key: '1' });
+    pressRightKey(2);
     fireEvent.keyDown(document.body, { key: 'Enter', repeat: true });
     expect(screen.getByText('Round 3 of 10')).toBeDefined();
     // The skipped waits are cancelled, not run later.
@@ -87,7 +91,10 @@ describe('quiz keys', () => {
     const cell = screen.getByRole('button', { name: cellName(accepted(items[0])) });
     cell.focus();
     fireEvent.keyDown(cell, { key: 'Enter' });
+    // The press that answers does not also skip the feedback, nor does holding it down.
     expect(screen.getByRole('status').textContent).toContain('Correct!');
+    fireEvent.keyDown(cell, { key: 'Enter', repeat: true });
+    expect(screen.getByText('Round 1 of 2')).toBeDefined();
     const listen = screen.getByRole('button', { name: 'Listen' });
     listen.focus();
     fireEvent.keyDown(listen, { key: 'Enter' });
@@ -182,6 +189,43 @@ describe('the two-pane stage from 1000 px', () => {
   });
 });
 
+describe('keyboard and screen readers', () => {
+  it('moves the focus to the question, to Continue, to the next question and to the results', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.37);
+    useSettings({ advanceMode: 'manual' });
+    const deck = createQuestionDeck('notas-teclado', 'en', 'letter');
+    render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
+    deck.forEach((question, i) => {
+      expect(document.activeElement?.className).toBe('question-prompt');
+      expect(document.activeElement?.textContent).toBe(question.prompt);
+      fireEvent.click(screen.getByRole('button', { name: question.choices.find(c => c.value === question.correct)!.label }));
+      const next = screen.getByRole('button', { name: 'Continue' });
+      expect(document.activeElement).toBe(next);
+      // The round just answered counts at once.
+      expect(screen.getByRole('img', { name: `Correct: ${i + 1}` })).toBeDefined();
+      // Holding down the Enter that answered does not press Continue; a new press does.
+      expect(fireEvent.keyDown(next, { key: 'Enter', repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(next, { key: 'Enter' })).toBe(true);
+      fireEvent.click(next);
+    });
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Game complete!' }));
+  });
+
+  it('leaves the focus on a control of the top bar when a round starts', () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0.37);
+    useSettings({ advanceMode: 'auto', autoAdvanceDelayMs: 1000 });
+    const [question] = createQuestionDeck('notas-teclado', 'en', 'letter');
+    render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
+    fireEvent.click(screen.getByRole('button', { name: question.choices.find(c => c.value === question.correct)!.label }));
+    const settings = screen.getByRole('button', { name: 'Settings' });
+    settings.focus();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByText('Round 2 of 10')).toBeDefined();
+    expect(document.activeElement).toBe(settings);
+  });
+});
+
 describe('results', () => {
   function playKeyboardNotes(wrongRound?: number) {
     vi.spyOn(Math, 'random').mockReturnValue(0.37);
@@ -227,6 +271,34 @@ describe('results', () => {
     expect(upNext).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Lesson' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Review this one' })).toBeDefined();
+  });
+
+  it('says which key a missed question was about, and any place that was right on a string', () => {
+    const { deck, play } = playKeyboardNotes(4);
+    const view = render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
+    play();
+    const { visual } = deck[4];
+    expect(visual.kind).toBe('keyboard');
+    expect(document.querySelector('.missed-asked')!.textContent).toMatch(/black key/);
+    view.unmount();
+
+    const whole = createQuestionPool('cordas-afinacao', 'en', 'letter').find(q => q.answer.kind === 'board' && q.answer.accepts.length === 13)!;
+    renderNeckRounds([{ family: 'fretboard', gameId: 'cordas-afinacao', question: whole }]);
+    const string = (whole.answer as { accepts: FretPosition[] }).accepts[0].string;
+    fireEvent.click(screen.getByRole('button', { name: cellName({ string: (string + 1) % 6, fret: 0 }) }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByRole('listitem').textContent).toContain(`Any position on string ${string + 1}`);
+  });
+
+  it('says when the score or the answers could not be saved', () => {
+    const { play } = playKeyboardNotes();
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    render(<SettingsProvider><ModuleOneGame id="notas-teclado" onExit={() => {}} /></SettingsProvider>);
+    play();
+    expect(screen.getByRole('alert').textContent).toContain('Not everything could be saved');
+    full.mockRestore();
+    writeStored('musicgame.scores', {});
+    writeStored('musicgame.attempts', {});
   });
 
   it('opens the topic’s lesson, or the next topic, from the app', async () => {

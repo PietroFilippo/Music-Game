@@ -65,7 +65,7 @@ describe('tuner', () => {
     expect(screen.getByText('Turn on the microphone and play an open string.')).toBeDefined();
     expect(screen.queryByRole('meter')).toBeNull();
     expect(screen.getByRole('button', { name: 'Turn on microphone' }).className).toContain('btn-primary');
-    expect(screen.queryAllByRole('button', { pressed: true })).toHaveLength(0);
+    expect(document.querySelector('.tuner-string-button.heard')).toBeNull();
   });
 
   it('shows the string, the direction to turn and the distance in cents', () => {
@@ -78,7 +78,10 @@ describe('tuner', () => {
     expect(meter.getAttribute('aria-valuenow')).toBe('-12');
     expect(meter.getAttribute('aria-valuetext')).toBe('−12 cents');
     expect(screen.getByText('Hearing A2 · 109.2 Hz')).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Hear string 5 (A)' }).getAttribute('aria-pressed')).toBe('true');
+    // The button of the string being heard is lit; it is not a switch that is on.
+    const heardButton = screen.getByRole('button', { name: 'Hear string 5 (A)' });
+    expect(heardButton.className).toContain('heard');
+    expect(heardButton.hasAttribute('aria-pressed')).toBe(false);
     expect(screen.getByRole('button', { name: 'Turn off microphone' }).className).toContain('btn-secondary');
     expect(screen.queryByText('Listening… play an open string.')).toBeNull();
   });

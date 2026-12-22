@@ -1,7 +1,9 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { closeOnBack } from './useRoute';
 
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+// What Tab stops at; a hidden control, such as the file input behind Import, is skipped.
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]'
+  .split(', ').map(control => `${control}:not([hidden], [tabindex="-1"])`).join(', ');
 
 // Behavior shared by modal dialogs: focus moves inside on open (to `initial` if
 // given), Tab stays inside, Escape, the browser's Back and a press on the
@@ -12,7 +14,11 @@ export function useModalFocus(onClose: () => void, initial?: RefObject<HTMLEleme
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     (initial?.current ?? panel.current)?.focus();
-    return () => opener?.focus?.();
+    // Back to the control that opened it, or to the screen's title when the dialog removed that control.
+    return () => {
+      if (opener?.isConnected) opener.focus?.();
+      else document.querySelector<HTMLElement>('h1[tabindex]')?.focus();
+    };
   }, []);
 
   const close = useRef(onClose);

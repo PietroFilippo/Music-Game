@@ -15,7 +15,7 @@ export function formulaQuestions(c: Copy): SeventhQuestion[][] {
   const quality = SEVENTH_EXAMPLES.map((e): SeventhQuestion => ({
     ...baseQuestion(c, e), id: `quality-${chordKey(e)}`,
     prompt: text(`Qual é a qualidade desta tétrade com fundamental ${c.spelled(e.root)}?`, `What is the quality of this seventh chord with root ${c.spelled(e.root)}?`),
-    answer: { kind: 'choice', visual: { kind: 'text', text: notesOf(e).map(c.spelled).join(' – ') }, choices: qualityChoices(c, e.quality), correct: e.quality },
+    answer: { kind: 'choice', visual: { kind: 'text', text: notesOf(e).map(c.spelled).join(' – '), asked: true }, choices: qualityChoices(c, e.quality), correct: e.quality },
   }));
   // Suffixes in the learner's language only: 7+ is a major seventh in Brazil and an augmented fifth in American charts.
   const suffixes = (quality: keyof typeof SEVENTHS) => {
@@ -28,7 +28,7 @@ export function formulaQuestions(c: Copy): SeventhQuestion[][] {
   const symbols = SEVENTH_EXAMPLES.map((e): SeventhQuestion => ({
     ...baseQuestion(c, e), id: `symbol-${chordKey(e)}`,
     prompt: text(`Qual cifra representa ${c.spelled(e.root)} com os graus abaixo?`, `Which symbol represents ${c.spelled(e.root)} with the degrees below?`),
-    answer: { kind: 'choice', visual: { kind: 'text', text: SEVENTHS[e.quality].tones.map(t => t.degree).join(' – ') }, choices: qualityChoices(c, e.quality, true, e.root), correct: e.quality },
+    answer: { kind: 'choice', visual: { kind: 'text', text: SEVENTHS[e.quality].tones.map(t => t.degree).join(' – '), asked: true }, choices: qualityChoices(c, e.quality, true, e.root), correct: e.quality },
     explanation: `${describeChord(c, e)} PT ${chordSymbol(e.root, SEVENTHS[e.quality], 'pt')} = EN ${chordSymbol(e.root, SEVENTHS[e.quality], 'en')}.${suffixes(e.quality)}`,
   }));
   const changed = SEVENTH_EXAMPLES.flatMap(e => {

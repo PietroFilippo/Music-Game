@@ -146,6 +146,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         hint={t('settings.notationHint', { example: ['C', 'D', 'E'].map(l => noteLabel(l as 'C', settings.notation, lang)).join(' · ') })}
         options={NOTATIONS.map(value => ({ value, label: t(`settings.notation.${value}`) }))} />
       <Segmented label={t('settings.advance')} value={settings.advanceMode} onChange={setAdvanceMode}
+        hint={settings.advanceMode === 'auto' ? t('settings.advanceHint') : undefined}
         options={ADVANCE_MODES.map(value => ({ value, label: t(`settings.advance.${value}`) }))} />
       {settings.advanceMode === 'auto' && (
         <div className="setting">

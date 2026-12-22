@@ -25,7 +25,7 @@ export function formulaQuestions(c: Copy): TriadQuestion[][] {
     ...baseQuestion(c, e),
     id: `quality-${chordKey(e)}`,
     prompt: text(`Qual é a qualidade da tríade com fundamental ${c.spelled(e.root)}?`, `What is the quality of this triad with root ${c.spelled(e.root)}?`),
-    answer: { kind: 'choice', visual: { kind: 'text', text: notesOf(e).map(c.spelled).join(' – ') }, choices: qualityChoices(c), correct: e.quality },
+    answer: { kind: 'choice', visual: { kind: 'text', text: notesOf(e).map(c.spelled).join(' – '), asked: true }, choices: qualityChoices(c), correct: e.quality },
     explanation: `${baseQuestion(c, e).explanation} ${text('Distâncias da fundamental', 'Distances from the root')}: ${TRIADS[e.quality].tones.map(t => t.semitones).join(', ')} ${text('semitons', 'semitones')}.`,
   }));
   const symbols = TRIAD_EXAMPLES.map((e): TriadQuestion => ({

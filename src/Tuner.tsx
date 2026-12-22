@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { playNotes } from './audio/sound';
 import { readTuning } from './audio/tuning';
 import { Icon } from './components/Icon';
+import { ScreenTitle } from './components/ScreenTitle';
 import { useI18n } from './hooks/useI18n';
 import { useMicrophonePitch } from './hooks/useMicrophonePitch';
 import { usePageHidden } from './hooks/usePageHidden';
@@ -47,7 +48,7 @@ export function Tuner({ onBack }: { onBack: () => void }) {
     <div className="page">
       <header className="topbar" data-tauri-drag-region="deep">
         <button type="button" className="ibtn" aria-label={t('common.back')} onClick={onBack}><Icon name="back" /></button>
-        <h1 className="topbar-title" id="tuner-title">{t('tuner.title')}</h1>
+        <ScreenTitle id="tuner-title">{t('tuner.title')}</ScreenTitle>
       </header>
       <main className="page-main tuner-main">
         <section className="tuner" aria-labelledby="tuner-title">
@@ -99,7 +100,7 @@ export function Tuner({ onBack }: { onBack: () => void }) {
             <h2 className="tuner-strings-title">{t('tuner.reference')}</h2>
             <div className="tuner-strings">
               {LOW_TO_HIGH.map(s => (
-                <button key={s} type="button" className="tuner-string-button" aria-pressed={reading?.string === s}
+                <button key={s} type="button" className={`tuner-string-button${reading?.string === s ? ' heard' : ''}`}
                   aria-label={t('tuner.referenceString', { n: s + 1, note: stringName(s) })}
                   onClick={() => playNotes([OPEN_STRING_MIDI[s]], { exclusive: false })}>
                   <span className="tuner-string-n">{s + 1}</span>

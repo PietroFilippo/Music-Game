@@ -1,5 +1,5 @@
 import { StrictMode } from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SettingsProvider } from '../../SettingsContext';
 import { getAttempts } from '../../store/attempts';
@@ -36,16 +36,19 @@ describe('module 1 games', () => {
     fireEvent.click(screen.getByRole('button', { name: wrong.label }));
     expect(screen.getByRole('status').textContent).toContain('Let’s review');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByLabelText('0 correct')).toBeDefined();
-    expect(screen.getByLabelText('1 wrong')).toBeDefined();
+    expect(screen.getByLabelText('Correct: 0')).toBeDefined();
+    expect(screen.getByLabelText('Wrong: 1')).toBeDefined();
     expect(getScore(id)!.plays).toBe(1);
   });
+
+  // The question's drawing; the counts in the header are images to screen readers too.
+  const drawing = () => within(screen.getByRole('main')).getAllByRole('img')[0].getAttribute('aria-label')!;
 
   it('describes each drawing without giving the answer away', () => {
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', notation: 'letter', advanceMode: 'manual' }));
     const described = (id: Parameters<typeof ModuleOneGame>[0]['id']) => {
       const view = render(<SettingsProvider><ModuleOneGame id={id} onExit={() => {}} /></SettingsProvider>);
-      const before = screen.getByRole('img').getAttribute('aria-label')!;
+      const before = drawing();
       view.unmount();
       return before;
     };
@@ -55,18 +58,20 @@ describe('module 1 games', () => {
     expect(described('notas-teclado')).toMatch(/The highlighted white key is (just|between)/);
     // Staff I asks for the line or space, so it is said only once answered.
     render(<SettingsProvider><ModuleOneGame id="pauta-i" onExit={() => {}} /></SettingsProvider>);
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Treble staff with one note; its line or space is what the question asks');
+    expect(drawing()).toBe('Treble staff with one note; its line or space is what the question asks');
     fireEvent.click(screen.getAllByRole('button', { name: /^(line|space) \d$/ })[0]);
-    expect(screen.getAllByRole('img')[0].getAttribute('aria-label')).toMatch(/one note (on|in) the/);
+    expect(drawing()).toMatch(/one note (on|in) the/);
   });
 
-  it('auto-advances a timeout once, gives the next round full time, and cancels pending work on exit', () => {
+  it('holds a timeout until Continue, gives the next round full time, and cancels pending work on exit', () => {
     vi.useFakeTimers();
     localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en', advanceMode: 'auto', difficulty: 'hard' }));
     const { unmount } = render(<SettingsProvider><ModuleOneGame id="notacao-alfabetica" onExit={() => {}} /></SettingsProvider>);
     act(() => vi.advanceTimersByTime(4000));
     expect(screen.getByRole('status').textContent).toContain('Time is up');
-    act(() => vi.advanceTimersByTime(900));
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.getByText('Round 1 of 10')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByText('Round 2 of 10')).toBeDefined();
     expect(screen.queryByRole('status')).toBeNull();
     act(() => vi.advanceTimersByTime(3900));

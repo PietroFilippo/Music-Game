@@ -43,7 +43,7 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
 }
 .tuner-string-button:hover { background: var(--surface-hover); }
-.tuner-string-button[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tuner-string-button.heard { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .tuner-string-n { font-size: 11px; color: var(--muted); }
 .tuner-string-button strong { font-size: 20px; font-weight: 600; }
 .tuner-string-play { display: none; }

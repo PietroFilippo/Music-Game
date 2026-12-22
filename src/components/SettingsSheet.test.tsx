@@ -24,4 +24,17 @@ describe('settings sheet', () => {
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps Tab inside, past the hidden file input behind Import', () => {
+    localStorage.setItem('musicgame.settings', JSON.stringify({ language: 'en' }));
+    render(<SettingsProvider><SettingsSheet onClose={() => {}} /></SettingsProvider>);
+    const dialog = screen.getByRole('dialog', { name: 'Settings' });
+    expect(dialog.querySelector('input[type="file"]')!.hasAttribute('hidden')).toBe(true);
+    const stops = [...dialog.querySelectorAll<HTMLElement>('button, input:not([hidden])')];
+    stops[stops.length - 1].focus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+    expect(document.activeElement).toBe(stops[0]);
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(stops[stops.length - 1]);
+  });
 });

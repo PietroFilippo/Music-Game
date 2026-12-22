@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getAttempts, recordAttempt, resetAttempts } from './attempts';
 import { allScores, getScore, mergeScores, parseScores, recordScore, resetScore } from './scores';
-import { readStored } from './storage';
+import { readStored, saveFailed, writeStored } from './storage';
 
 describe('reading saved data', () => {
   it('parses a value once and again only after it changes, in this tab or another', () => {
@@ -24,6 +24,20 @@ describe('reading saved data', () => {
     expect(getScore('pauta-i')).toBeUndefined();
     localStorage.removeItem('musicgame.scores');
     expect(getScore('claves')).toBeUndefined();
+  });
+
+  it('knows what is not saved until that value is saved', () => {
+    expect(saveFailed()).toBe(false);
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(key => {
+      if (key === 'big') throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect(writeStored('big', 1)).toBe(false);
+    // A smaller value that still fits does not make up for the one that was lost.
+    expect(writeStored('small', 1)).toBe(true);
+    expect(saveFailed()).toBe(true);
+    full.mockRestore();
+    expect(writeStored('big', 1)).toBe(true);
+    expect(saveFailed()).toBe(false);
   });
 
   it('never changes what it read when a write fails', () => {

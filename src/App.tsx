@@ -25,7 +25,7 @@ function Loading() {
 }
 
 export default function App() {
-  const [route, setRoute] = useRoute();
+  const [route, from, setRoute] = useRoute();
   const back = () => setRoute('menu');
   // Screens read progress when they render; an import asks them to read it again.
   const [, progressChanged] = useReducer((n: number) => n + 1, 0);
@@ -107,6 +107,7 @@ export default function App() {
         <Suspense fallback={<Loading />}>
           {route === 'menu' && (
             <Menu
+              from={from}
               onPlay={setRoute}
               onLearn={id => setRoute(`learn:${id}`)}
               onReview={moduleId => setRoute(`review:${moduleId}`)}

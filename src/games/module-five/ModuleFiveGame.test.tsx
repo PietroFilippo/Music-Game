@@ -1,10 +1,10 @@
 import { StrictMode } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { FretPosition } from '../../music/guitar';
 import { SettingsProvider } from '../../SettingsContext';
 import { getAttempts } from '../../store/attempts';
 import { getScore } from '../../store/scores';
+import { cellName } from '../../test/neck';
 import type { FretboardQuestion } from '../fretboard/model';
 import { describeStaffNote } from '../../music/staff-place';
 import { spokenCounts } from '../../music/timing';
@@ -35,9 +35,6 @@ vi.mock('../../audio/sound', () => ({
   playNotes: (...args: unknown[]) => playNotes(...args), playTimed: (...args: unknown[]) => playTimed(...args), playEffect: () => {},
   stopPlayback: () => stopPlayback(),
 }));
-
-const cellName = (p: FretPosition) =>
-  p.fret === 0 ? `String ${p.string + 1}, open` : `String ${p.string + 1}, fret ${p.fret}`;
 
 function answerCorrectly(question: FretboardQuestion) {
   const { answer } = question;
@@ -218,7 +215,7 @@ describe('module 5 games', () => {
       .toBe(`Measure staff only, ringed ${box}, with counts`);
   });
 
-  it('waits for Continue after a missed rhythm question even when rounds advance by themselves', () => {
+  it('waits for Continue after a miss even when rounds advance by themselves', () => {
     vi.useFakeTimers();
     try {
       const deck = startGame('pausas', 0.37, { advanceMode: 'auto', autoAdvanceDelayMs: 900 });
@@ -240,27 +237,6 @@ describe('module 5 games', () => {
       expect(document.activeElement).toBe(next);
       fireEvent.click(next);
       expect(screen.getByText('Round 3 of 10')).toBeDefined();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('still moves on by itself after a miss in other quizzes', () => {
-    vi.useFakeTimers();
-    try {
-      const deck = startGame('notas-graves', 0.37, { advanceMode: 'auto', autoAdvanceDelayMs: 900 });
-      const question = deck[0];
-      if (question.answer.kind === 'choice') {
-        const { answer } = question;
-        fireEvent.click(screen.getByRole('button', { name: answer.choices.find(c => c.value !== answer.correct)!.label }));
-      } else {
-        const wrongCell = Array.from({ length: 78 }, (_, i) => ({ string: Math.floor(i / 13), fret: i % 13 }))
-          .find(p => !(question.answer as { accepts: FretPosition[] }).accepts.some(a => a.string === p.string && a.fret === p.fret))!;
-        fireEvent.click(screen.getByRole('button', { name: cellName(wrongCell) }));
-      }
-      expect(screen.getByRole('status').textContent).toContain('Let’s review');
-      act(() => vi.advanceTimersByTime(1000));
-      expect(screen.getByText('Round 2 of 10')).toBeDefined();
     } finally {
       vi.useRealTimers();
     }

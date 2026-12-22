@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { stopPlayback } from '../audio/sound';
 import { GameShell, type QuestionView } from '../components/GameShell';
 import { Icon } from '../components/Icon';
+import { ScreenTitle } from '../components/ScreenTitle';
 import { useI18n, type Translate } from '../hooks/useI18n';
 import { useQuizRound, type QuizRound, type RoundReview } from '../hooks/useQuizRound';
 import { relocalize, type QuizItem } from '../review/registry';
@@ -12,7 +13,7 @@ import type { GameId, Language, Notation } from '../types';
 export interface DeckRound {
   question: (quiz: QuizRound<string>) => QuestionView;
   feedback: (quiz: QuizRound<string>) => ReactNode;
-  describe: (picked: string | undefined, t: Translate) => RoundReview;
+  describe: (picked: string | undefined, t: Translate, language: Language) => RoundReview;
 }
 
 /** A renderer per question family. Each round uses its own, so one deck can mix families. */
@@ -24,8 +25,6 @@ export type RoundRenderers = {
 const timeScaleOf = (item: QuizItem | undefined) => (item?.family === 'fretboard' ? item.question.timeScale ?? 1 : 1);
 // Time to hear a rhythm before answering, the same at every difficulty.
 const extraSecondsOf = (item: QuizItem | undefined) => (item?.family === 'fretboard' ? item.question.extraSeconds ?? 0 : 0);
-// A question whose feedback redraws its music (a measure with its counts) keeps that feedback after a miss until Continue.
-const holdsFeedback = (item: QuizItem | undefined) => item?.family === 'fretboard' && !!item.question.feedbackVisual;
 
 function roundView(item: QuizItem, renderers: RoundRenderers): DeckRound {
   const view = item.family === 'reading' ? renderers.reading?.(item) : renderers.fretboard?.(item);
@@ -72,6 +71,7 @@ export function DeckQuiz({ title, scoreAs, createDeck, renderers, onExit, showTo
     <DeckSession key={session.key} title={title} items={items} scoreAs={session.review ? null : scoreAs}
       renderers={renderers} showTopic={showTopic} onExit={onExit}
       onPlayAgain={() => setSession(begin(session.key + 1, createDeck(), scoreAs === null))}
+      canPlayAgain={() => scoreAs !== null || createDeck().length > 0}
       onReviewMisses={missed => setSession(begin(session.key + 1, missed, true))} />
   );
 }
@@ -80,11 +80,13 @@ interface SessionProps extends Pick<Props, 'title' | 'renderers' | 'showTopic' |
   items: QuizItem[];
   scoreAs: GameId | null;
   onPlayAgain: () => void;
+  /** Whether another deck would hold any question: a module's review may have nothing left that is due. */
+  canPlayAgain: () => boolean;
   onReviewMisses: (missed: QuizItem[]) => void;
 }
 
-function DeckSession({ title, items, scoreAs, renderers, showTopic, onExit, onPlayAgain, onReviewMisses }: SessionProps) {
-  const { t } = useI18n();
+function DeckSession({ title, items, scoreAs, renderers, showTopic, onExit, onPlayAgain, canPlayAgain, onReviewMisses }: SessionProps) {
+  const { t, lang } = useI18n();
   // An answered round keeps the question it was answered on until Continue,
   // even if the language changes meanwhile and rebuilds it with new choices.
   const [answeredOn, setAnsweredOn] = useState<QuizItem | null>(null);
@@ -94,11 +96,10 @@ function DeckSession({ title, items, scoreAs, renderers, showTopic, onExit, onPl
     review: (picked): RoundReview => {
       const answering = items[quiz.progress.round];
       setAnsweredOn(answering);
-      return roundView(answering, renderers).describe(picked, t);
+      return roundView(answering, renderers).describe(picked, t, lang);
     },
     timeScale: round => timeScaleOf(items[round]),
     extraSeconds: round => extraSecondsOf(items[round]),
-    holdAfterMiss: round => holdsFeedback(items[round]),
   });
   // Whatever Listen is playing stops when the round changes or the quiz closes.
   useEffect(() => () => stopPlayback(), [quiz.progress.round]);
@@ -108,10 +109,12 @@ function DeckSession({ title, items, scoreAs, renderers, showTopic, onExit, onPl
   const missed = [...new Map(quiz.reviews.filter(r => r.result !== 'correct')
     .map(r => items[r.round - 1]).map(i => [`${i.gameId} ${i.question.id}`, i])).values()];
 
+  const again = useMemo(() => !quiz.progress.done || canPlayAgain(), [quiz.progress.done]);
+
   return (
     <GameShell title={title} onExit={onExit} quiz={quiz} review={scoreAs === null}
       question={round.question(quiz)} feedback={round.feedback(quiz)} topic={showTopic ? t(`games.${item.gameId}`) : undefined}
-      onPlayAgain={onPlayAgain} reviewMisses={{ count: missed.length, start: () => onReviewMisses(missed) }} />
+      onPlayAgain={again ? onPlayAgain : null} reviewMisses={{ count: missed.length, start: () => onReviewMisses(missed) }} />
   );
 }
 
@@ -121,7 +124,7 @@ function NothingToReview({ title, onExit }: { title: string; onExit: () => void 
     <div className="page">
       <header className="topbar" data-tauri-drag-region="deep">
         <button type="button" className="ibtn" aria-label={t('common.back')} onClick={onExit}><Icon name="back" /></button>
-        <h1 className="topbar-title">{title}</h1>
+        <ScreenTitle>{title}</ScreenTitle>
       </header>
       <main className="page-main">
         <section className="card">

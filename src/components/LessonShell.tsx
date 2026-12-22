@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../hooks/useI18n';
 import { TWO_PANE, useMediaQuery } from '../hooks/useMediaQuery';
+import { scrollPage } from '../hooks/screen';
 import { Icon } from './Icon';
+import { ScreenTitle } from './ScreenTitle';
 
 export interface LessonStep {
   title?: string;
@@ -40,9 +42,7 @@ export function LessonShell({ title, steps, onExit, onPractice }: Props) {
   useEffect(() => {
     setSeen(s => (s.has(step) ? s : new Set(s).add(step)));
     column.current?.scrollTo?.(0, 0);
-    // The desktop app scrolls #root instead of the window.
-    window.scrollTo(0, 0);
-    document.getElementById('root')?.scrollTo?.(0, 0);
+    scrollPage(0);
   }, [step]);
 
   useEffect(() => {
@@ -63,7 +63,7 @@ export function LessonShell({ title, steps, onExit, onPractice }: Props) {
   const topbar = (
     <header className="topbar" data-tauri-drag-region="deep">
       <button type="button" className="ibtn" aria-label={t('common.back')} onClick={onExit}><Icon name="back" /></button>
-      <h1 className="topbar-title">{title}</h1>
+      <ScreenTitle>{title}</ScreenTitle>
       <span className="chip readout">{step + 1} / {total}</span>
     </header>
   );
@@ -97,7 +97,7 @@ export function LessonShell({ title, steps, onExit, onPractice }: Props) {
                 {steps.map((_, i) => (
                   <li key={i}>
                     <button type="button" className={state(i)} aria-current={i === step ? 'step' : undefined}
-                      onClick={() => setStep(i)}>
+                      title={stepTitle(i)} onClick={() => setStep(i)}>
                       <span className="lesson-num readout" aria-hidden="true">
                         {state(i) === 'done' ? <Icon name="check" size={13} /> : i + 1}
                       </span>

@@ -9,7 +9,7 @@ beforeEach(() => { backs = 0; });
 const Confirm = () => <ConfirmDialog title="Sure?" note="" cancelLabel="No" confirmLabel="Yes" onCancel={() => { backs++; }} onConfirm={() => {}} />;
 
 function Screens({ dialog = false, nested = false }: { dialog?: boolean; nested?: boolean }) {
-  const [route, go] = useRoute();
+  const [route, , go] = useRoute();
   return (
     <>
       <output>{route}</output>

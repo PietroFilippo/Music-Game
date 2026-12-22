@@ -1,10 +1,11 @@
 import { StrictMode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { FretPosition } from '../../music/guitar';
 import { SettingsProvider } from '../../SettingsContext';
 import { getAttempts } from '../../store/attempts';
 import { getScore } from '../../store/scores';
+import { cellName } from '../../test/neck';
+import type { Language } from '../../types';
 import { ModuleTwoGame } from './ModuleTwoGame';
 import { createQuestionDeck, createQuestionPool, MODULE_TWO_IDS, type ModuleTwoQuestion } from './questions';
 
@@ -18,19 +19,13 @@ vi.mock('../../audio/sound', () => ({
   playNotes: (...args: unknown[]) => playNotes(...args), playTimed: (...args: unknown[]) => playTimed(...args), playEffect: () => {}, stopPlayback: () => {},
 }));
 
-const cellName = (p: FretPosition) =>
-  p.fret === 0 ? `String ${p.string + 1}, open` : `String ${p.string + 1}, fret ${p.fret}`;
-
-const cellNamePt = (p: FretPosition) =>
-  p.fret === 0 ? `Corda ${p.string + 1}, solta` : `Corda ${p.string + 1}, casa ${p.fret}`;
-
-function answerCorrectly(question: ModuleTwoQuestion, cell = cellName) {
+function answerCorrectly(question: ModuleTwoQuestion, language: Language = 'en') {
   const { answer } = question;
   if (answer.kind === 'choice') {
     const correct = answer.choices.find(c => c.value === answer.correct)!;
     fireEvent.click(screen.getByRole('button', { name: correct.label }));
   } else {
-    fireEvent.click(screen.getByRole('button', { name: cell(answer.accepts[0]) }));
+    fireEvent.click(screen.getByRole('button', { name: cellName(answer.accepts[0], language) }));
   }
 }
 
@@ -114,8 +109,8 @@ describe('module 2 games', () => {
     fireEvent.click(screen.getByRole('button', { name: cellName(target) }));
     expect(screen.queryByText('✓')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByLabelText(`${index} correct`)).toBeDefined();
-    expect(screen.getByLabelText('1 wrong')).toBeDefined();
+    expect(screen.getByLabelText(`Correct: ${index}`)).toBeDefined();
+    expect(screen.getByLabelText('Wrong: 1')).toBeDefined();
   });
 
   it('replays exactly the missed questions as an unscored review', () => {
@@ -169,7 +164,7 @@ describe('module 2 games', () => {
     setLanguage('Settings', 'Português', 'Fechar');
     expect(screen.getByText('Rodada 1 de 10')).toBeDefined();
     expect(screen.getByText(inPortuguese(0).prompt)).toBeDefined();
-    answerCorrectly(inPortuguese(0), cellNamePt);
+    answerCorrectly(inPortuguese(0), 'pt');
     // An answered round keeps its question until Continue.
     setLanguage('Configurações', 'English', 'Close');
     expect(screen.getByText(inPortuguese(0).prompt)).toBeDefined();

@@ -22,18 +22,27 @@ export function readStored(key: string): unknown {
   }
 }
 
+// The keys whose newest value could not be saved.
+const unsaved = new Set<string>();
+
+/** Whether anything from this visit is not saved, for the results screen to say so. */
+export const saveFailed = (): boolean => unsaved.size > 0;
+
 /** False when the value could not be saved (storage blocked or full). */
 export function writeStored(key: string, value: unknown): boolean {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    unsaved.delete(key);
     return true;
   } catch {
-    return false; // Keep going without saving.
+    unsaved.add(key); // Keep going without saving.
+    return false;
   }
 }
 
 export function removeStored(key: string): void {
   try {
     window.localStorage.removeItem(key);
+    unsaved.delete(key);
   } catch { /* Nothing was saved. */ }
 }

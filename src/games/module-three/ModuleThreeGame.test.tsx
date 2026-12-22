@@ -1,10 +1,10 @@
 import { StrictMode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { FretPosition } from '../../music/guitar';
 import { SettingsProvider } from '../../SettingsContext';
 import { getAttempts } from '../../store/attempts';
 import { getScore } from '../../store/scores';
+import { cellName } from '../../test/neck';
 import { LANGUAGES, type Language } from '../../types';
 import { ModuleThreeGame } from './ModuleThreeGame';
 import { createQuestionDeck, MODULE_THREE_IDS, type TriadQuestion } from './questions';
@@ -14,10 +14,6 @@ vi.mock('../../components/Staff', () => ({ Staff: () => <div>Staff diagram</div>
 vi.mock('../../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
 const playNotes = vi.fn();
 vi.mock('../../audio/sound', () => ({ playNotes: (...args: unknown[]) => playNotes(...args), playEffect: () => {}, stopPlayback: () => {} }));
-
-const cellName = (p: FretPosition, language: Language = 'en') => language === 'pt'
-  ? p.fret === 0 ? `Corda ${p.string + 1}, solta` : `Corda ${p.string + 1}, casa ${p.fret}`
-  : p.fret === 0 ? `String ${p.string + 1}, open` : `String ${p.string + 1}, fret ${p.fret}`;
 
 function answerCorrectly(question: TriadQuestion, language: Language = 'en') {
   const { answer } = question;
@@ -80,8 +76,8 @@ describe('module 3 games', () => {
     fireEvent.click(screen.getByRole('button', { name: cellName(target) }));
     expect(screen.queryByText('✓')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByLabelText(`${index} correct`)).toBeDefined();
-    expect(screen.getByLabelText('1 wrong')).toBeDefined();
+    expect(screen.getByLabelText(`Correct: ${index}`)).toBeDefined();
+    expect(screen.getByLabelText('Wrong: 1')).toBeDefined();
   });
 
   it('plays the triad after an answer', () => {

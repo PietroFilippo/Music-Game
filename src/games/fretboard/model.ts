@@ -49,7 +49,8 @@ export type QuestionVisual =
    * `label` says what is heard (the meter and length), never the rhythm itself.
    */
   | { kind: 'listen'; rhythm: RhythmTiming; label: string }
-  | { kind: 'text'; text: string };
+  /** `asked` marks text the prompt points at ("this triad"), which the results repeat; other text only helps to answer. */
+  | { kind: 'text'; text: string; asked?: boolean };
 
 /** A multiple-choice answer, shown as its label, or drawn as notation. */
 export interface Choice {

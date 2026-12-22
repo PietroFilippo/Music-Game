@@ -14,6 +14,8 @@ interface Answer<V> {
 /** What a round asked and how it was answered, for the results screen. */
 export interface RoundReview {
   prompt: string;
+  /** What the prompt was asked about, when it does not say: a scenario, a marked position, where a note sat. */
+  asked?: string;
   correct: string;
   /** The player's answer; absent when time ran out. */
   given?: string;
@@ -38,7 +40,7 @@ export interface QuizRound<V> {
   /** Seconds per round, or null when untimed. */
   seconds: number | null;
   timerFraction: number;
-  /** The round waits for Continue: manual advance mode, or a miss on a question that holds its feedback. */
+  /** The round waits for Continue: manual advance mode, or a miss, so its feedback can be read. */
   needsContinue: boolean;
   /** Every answered round of the current play, in order. */
   reviews: ReviewedRound[];
@@ -61,13 +63,12 @@ interface Options<V> {
   timeScale?: (round: number) => number;
   /** Seconds added to a timed round, whatever the difficulty, e.g. to hear a rhythm twice; 0 by default. */
   extraSeconds?: (round: number) => number;
-  /** After a wrong answer or a timeout, wait for Continue even in automatic mode, so the feedback can be studied. */
-  holdAfterMiss?: (round: number) => boolean;
   onRestart?: () => void;
 }
 
 // One answer or timeout per round, then the round is submitted once: after the
-// configured delay in automatic mode, or by `next` in manual mode. Pending
+// configured delay for a right answer in automatic mode, otherwise by `next`:
+// a miss is explained, and the explanation takes longer to read. Pending
 // timers are cleared when the round changes or the game unmounts. Answers,
 // timeouts and the finished quiz play feedback sounds unless sound is off.
 // Each answer or timeout is recorded against the question's stable ID. The
@@ -127,8 +128,8 @@ export function useQuizRound<V>(gameId: GameId | null, rounds: number, options: 
   const nextRef = useRef(next);
   nextRef.current = next;
 
-  // A missed round may hold its feedback until Continue; a right answer advances as set.
-  const held = answered && !(answer?.correct ?? false) && !progress.done && !!options.holdAfterMiss?.(progress.round);
+  // A missed round holds its feedback until Continue; a right answer advances as set.
+  const held = answered && !(answer?.correct ?? false) && !progress.done;
   useEffect(() => {
     if (!answered || paused || held || settings.advanceMode !== 'auto') return;
     const timeout = window.setTimeout(() => nextRef.current(), settings.autoAdvanceDelayMs);

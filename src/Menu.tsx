@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './components/Icon';
 import { SettingsSheet } from './components/SettingsSheet';
 import { COURSE_MODULES, nextUnplayed } from './curriculum';
 import { useI18n } from './hooks/useI18n';
+import { focusIfLost } from './hooks/screen';
 import { TWO_PANE, useMediaQuery } from './hooks/useMediaQuery';
+import type { Route } from './hooks/useRoute';
 import { calendarDaysUntil, historyChecked, nextDueAt, weakItems } from './store/attempts';
 import { getScore } from './store/scores';
 import { readStored, writeStored } from './store/storage';
@@ -15,6 +17,8 @@ const GOOD_ENOUGH = 80;
 export type Destination = 'reference' | 'stats' | 'tuner';
 
 interface Props {
+  /** The screen shown before Home, or null on a fresh start. */
+  from?: Route | null;
   onPlay: (id: GameId) => void;
   onLearn: (id: GameId) => void;
   /** Opens the Review weak spots session of a module. */
@@ -75,8 +79,17 @@ function ProgressRing({ done, total, label }: { done: number; total: number; lab
   );
 }
 
-export function Menu({ onPlay, onLearn, onReview, onNavigate }: Props) {
+export function Menu({ from = null, onPlay, onLearn, onReview, onNavigate }: Props) {
   const { t } = useI18n();
+  // Back from a topic, the keyboard goes on from that topic's button; otherwise from the top.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (from === null) return;
+    const lesson = from.startsWith('learn:');
+    const topic = document.getElementById(`topic-${from.replace('learn:', '')}`);
+    focusIfLost(topic?.querySelector<HTMLElement>(lesson ? '.home-learn' : '.home-practice'));
+    focusIfLost(title.current);
+  }, []);
   // At two-pane widths every module is open: the grid absorbs the length.
   const wide = useMediaQuery(TWO_PANE);
   const [expanded, setExpanded] = useState(loadExpanded);
@@ -103,7 +116,7 @@ export function Menu({ onPlay, onLearn, onReview, onNavigate }: Props) {
   return (
     <div className="page home">
       <header className="topbar" data-tauri-drag-region="deep">
-        <h1 className="wordmark">{t('menu.title')}</h1>
+        <h1 ref={title} className="wordmark" tabIndex={-1}>{t('menu.title')}</h1>
         <button type="button" className="ibtn" aria-label={t('menu.tab.reference')} onClick={() => onNavigate('reference')}><Icon name="neck" /></button>
         <button type="button" className="ibtn" aria-label={t('menu.tab.stats')} onClick={() => onNavigate('stats')}><Icon name="stats" /></button>
         <button type="button" className="ibtn" aria-label={t('menu.tab.tuner')} onClick={() => onNavigate('tuner')}><Icon name="tuner" /></button>
@@ -182,7 +195,7 @@ export function Menu({ onPlay, onLearn, onReview, onNavigate }: Props) {
                 )}
                 <div id={contentId} className="home-topics" hidden={!open}>
                   {records.map(({ id, rec }) => (
-                    <article key={id} className="home-topic" aria-label={t(`games.${id}`)}>
+                    <article key={id} id={`topic-${id}`} className="home-topic" aria-label={t(`games.${id}`)}>
                       <div className="home-topic-text">
                         <div className="home-topic-name">{t(`games.${id}`)}</div>
                         <div className="home-topic-score">{scoreLine(rec)}</div>

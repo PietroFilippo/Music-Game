@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../components/Icon';
+import { ScreenTitle } from '../components/ScreenTitle';
 import { noteKey } from '../games/fretboard/model';
 import { useI18n } from '../hooks/useI18n';
 import { HANDOUT_ROOTS } from '../music/handouts';
@@ -52,7 +53,7 @@ export function Reference({ onBack }: { onBack: () => void }) {
     <div className="page reference">
       <header className="topbar" data-tauri-drag-region="deep">
         <button type="button" className="ibtn" aria-label={t('common.back')} onClick={onBack}><Icon name="back" /></button>
-        <h1 className="topbar-title" id="reference-title">{t('reference.title')}</h1>
+        <ScreenTitle id="reference-title">{t('reference.title')}</ScreenTitle>
       </header>
       <main className="page-main reference-main" aria-labelledby="reference-title">
         <div className="segmented ref-views" role="group" aria-label={t('reference.views')}>

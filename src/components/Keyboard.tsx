@@ -18,6 +18,12 @@ const PLACES: Record<Language, Record<LetterNote, string>> = {
   },
 };
 
+/** Where a white key is among the black ones, without its name. */
+export const describeKey = (note: LetterNote, language: Language): string => {
+  const place = PLACES[language][note];
+  return place[0].toUpperCase() + place.slice(1);
+};
+
 interface Props {
   highlighted?: LetterNote;
   showLabels?: boolean;

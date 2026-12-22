@@ -166,7 +166,7 @@ function FretboardVisual({ question, quiz }: RoundProps) {
   return (
     <>
       <QuestionIllustration visual={shown} board="plain" />
-      {solution ? <Fretboard frets={NECK_FRETS} {...solution} /> : wide && <BoardSlot />}
+      {solution ? <Fretboard frets={NECK_FRETS} {...solution} /> : wide && <BoardSlot fretNumbers={question.reveal.showFretNumbers} />}
     </>
   );
 }
@@ -220,19 +220,33 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
       };
     },
     feedback: quiz => <FretboardFeedback question={question} quiz={quiz} />,
-    describe: (picked, t) => {
+    describe: (picked, t, language) => {
       const where = (p: FretPosition) => (p.fret === 0
         ? t('fretboard.openCell', { string: p.string + 1 })
         : t('fretboard.cell', { string: p.string + 1, fret: p.fret }));
       const { answer } = question;
+      // Every fret of a string is one answer, not a list of thirteen.
+      const places = (accepts: FretPosition[]) => (accepts.length === NECK_FRETS + 1 && accepts.every(p => p.string === accepts[0].string)
+        ? t('fretboard.anyOnString', { string: accepts[0].string + 1 })
+        : accepts.map(where).join(' / '));
+      // What was asked about, when the prompt points at a picture that a few words can stand for.
+      const asked = (visual: QuestionVisual | undefined) => {
+        if (visual?.kind === 'text') return visual.asked ? visual.text : undefined;
+        if (visual?.kind === 'tab') return where(visual.position);
+        if (visual?.kind === 'staff') return describeStaffNote(visual.vexKey, language, visual);
+        const markers = visual?.kind === 'board' ? visual.board.markers ?? [] : [];
+        // A single marked note is located by the prompt itself.
+        return markers.length > 1 && markers.length <= 4
+          ? markers.map(m => `${where(m)}${m.label ? ` (${m.label})` : ''}`).join(' · ') : undefined;
+      };
       const label = (value: string) => (answer.kind === 'choice'
         ? answer.choices.find(c => c.value === value)?.label ?? value
         : where(parsePositionKey(value)));
-      const correct = answer.kind === 'choice' ? label(answer.correct) : answer.accepts.map(where).join(' / ');
+      const correct = answer.kind === 'choice' ? label(answer.correct) : places(answer.accepts);
       const spoken = (value: string | undefined) => (answer.kind === 'choice' && value !== undefined
         ? answer.choices.find(c => c.value === value)?.spoken : undefined);
       return {
-        prompt: question.prompt, correct, given: picked === undefined ? undefined : label(picked),
+        prompt: question.prompt, asked: asked(answer.visual), correct, given: picked === undefined ? undefined : label(picked),
         spokenCorrect: answer.kind === 'choice' ? spoken(answer.correct) : undefined, spokenGiven: spoken(picked),
         // A drawn answer is marked on its button; the feedback need not name it again.
         answerShown: answer.kind === 'choice' && answer.choices.some(c => c.notation),
