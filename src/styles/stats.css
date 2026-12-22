@@ -60,7 +60,7 @@
     grid-template-areas: 'name name name name name reset' '. plays avg best last reset';
     row-gap: 2px; align-items: start; padding: 8px 0;
   }
-  .stats-head { grid-template-areas: 'name plays avg best last reset'; padding: 0 0 8px; }
+  .stats-head { grid-template-areas: 'name plays avg best last reset'; align-items: baseline; padding: 0 0 8px; }
   .stats-reset { align-self: center; }
   .stats-low { position: static; display: block; }
 }

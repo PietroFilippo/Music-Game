@@ -39,6 +39,10 @@ The user reads the numbers of a tab and not the staff, which hides the differenc
 
 Everything is synthesized (`src/audio/`), like the rest of the app. `loop.ts` schedules a moment ahead of the audio clock, so the time does not drift and a tempo change is heard at the next note. Recorded in Chrome and measured on 2026-12-22: pitches within 1 cent (5 at the end of a bend), rhythm as written, no clipping.
 
+## Speed
+
+Measured in Chrome with the processor slowed down four times (2026-12-22). Staves are the slow part, so they are drawn one line at a time after the first, and VexFlow loads while the list is being read. During a play-along only the line that follows the sound moves, as a transform; the pattern itself is not rendered again at every beat. A long pattern on a phone takes about 140 ms to switch to, and a play-along keeps the page about 18% busy, against 29% before.
+
 ## Next
 
 - Phase 2: sessions of 10, 20 or 30 minutes that move from one exercise to the next, and the history of tempos in Stats.

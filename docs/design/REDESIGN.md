@@ -190,7 +190,7 @@ Breakpoints are on viewport width (container width on `#root` in the desktop bui
 
 The desktop window (default 1100 × 720, minimum 400 × 560) therefore opens in L and can be resized down to XS.
 
-Page: no fixed `max-width` on `.page`; `padding: 0 var(--gutter)`; content blocks have their own caps (quiz column 32 % ≥ 360 px; Results 1400 px; Tuner 1200 px; Settings dialog 560/620 px). Column gap `--s5` (24 px) everywhere; card padding `--s4`.
+Page: no fixed `max-width` on `.page`; `padding: 0 var(--gutter)`; content blocks have their own caps (quiz column 32 % ≥ 360 px; Results 1400 px; Tuner 1200 px; Settings dialog 560/620 px), and sit in the middle of wider windows, as Reference and the exercises do. Column gap `--s5` (24 px) everywhere; card padding `--s4`.
 
 Top bar: 56 px, icons 44 × 44 at y = 8, title `--t1`; the desktop build keeps `padding-right: 148px` (the page is full width, so the existing collision formula resolves to 148 px on every screen). Drag regions as in `DESKTOP.md`.
 
@@ -215,7 +215,7 @@ Top bar: 56 px, icons 44 × 44 at y = 8, title `--t1`; the desktop build keeps `
 
 - **L, XL**: `grid-template-columns: minmax(320px, 36%) minmax(0, 1fr)`, gap `--s6`, padding `4px var(--gutter) var(--s4)`. Left column: a step list (`ol`, one item per step: a 22 px number circle, done steps get a filled accent circle with ✓, the current step gets an `--elevated` row and an accent ring; items are buttons, 44 px high, `aria-current="step"` on the current one), then h2 `--t3`, then the copy (`--fg-2`, `--t0`, line-height 1.65, max 62ch), then Previous (secondary) and Next (primary, flex 1) at the bottom of the column (`margin-top: auto`). Right column: a visual panel (`--surface`, `--line` border, `--r-card`, padding `--s5`) with the visual centered and Listen buttons under it. The fretboard is `width: 100%; max-width: 980px`; the explorer, measures and staff diagrams get the same treatment (section 7.9).
 - **L and XL up to 800 px high** (added 2026-12-21): the step list is one row of numbers, with the titles as names and tooltips, so the copy fits above Previous/Next.
-- **Below L**: today's layout with the new tokens: segment strip, "Step 3 of 6" label, centered heading and copy, visual, sticky Previous/Next.
+- **Below L**: segment strip, "Step 3 of 6" label, heading and copy, visual, sticky Previous/Next. The text reads from the left since 2026-12-22 (it was centered before): long centered paragraphs are hard to follow on a phone, and every other text in the app starts at the left.
 - Step titles come from `LessonStep.title`; a step without one shows "Step n".
 - **Keyboard**: ← and → change steps when focus is on the body; the Next button keeps focus after a click so Enter repeats.
 

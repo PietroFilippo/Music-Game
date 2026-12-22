@@ -105,7 +105,7 @@ export function Tuner({ onBack }: { onBack: () => void }) {
                   onClick={() => playNotes([OPEN_STRING_MIDI[s]], { exclusive: false })}>
                   <span className="tuner-string-n">{s + 1}</span>
                   <strong className="readout">{stringName(s)}</strong>
-                  <span className="tuner-string-play"><Icon name="play" size={16} /></span>
+                  <span className="tuner-string-play"><Icon name="sound" size={18} /></span>
                 </button>
               ))}
             </div>

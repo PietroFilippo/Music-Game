@@ -9,6 +9,7 @@
   border-top: 1px solid var(--line-strong); box-shadow: 0 -12px 32px var(--shadow);
   animation: sheet-in 0.18s ease-out; outline: none;
 }
+@keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
 .sheet-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--outline); margin: 8px auto 0; }
 /* The title and Close stay in view while the content scrolls. */
 .sheet-head {
@@ -29,6 +30,18 @@
 @media (min-width: 1600px) {
   .sheet { max-width: 620px; }
 }
+
+/* A question before something that cannot be undone, or before an import. */
+.dialog-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: var(--s5); background: var(--scrim); }
+.dialog {
+  width: 100%; max-width: 400px; padding: 20px; background: var(--surface);
+  border: 1px solid var(--line-strong); border-radius: var(--r-card); box-shadow: 0 24px 64px var(--shadow); animation: sheet-in 0.18s ease-out;
+}
+.dialog h2 { font-size: var(--t1); font-weight: 700; line-height: 1.35; }
+.dialog p { margin: 8px 0 20px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.dialog-danger { background: var(--danger); }
+.btn.dialog-danger:hover { background: color-mix(in srgb, var(--danger) 88%, var(--fg)); }
 
 /* Settings */
 .setting { display: flex; flex-direction: column; gap: 8px; }

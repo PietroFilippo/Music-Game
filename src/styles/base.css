@@ -201,7 +201,6 @@ h1, h2, h3 { font-family: var(--font-display); }
 .ibtn:disabled { opacity: 0.3; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s4); }
 .hero { background: linear-gradient(180deg, var(--hero) 0%, var(--surface) 100%); border-color: var(--hero-line); }
-.eyebrow { font-size: var(--t-1); font-weight: 500; color: var(--muted); margin: 0 0 6px; }
 .card h2 { font-size: 22px; letter-spacing: -0.2px; margin-bottom: 6px; }
 .card h3 { font-size: var(--t1); font-weight: 600; }
 

@@ -26,68 +26,13 @@ export function ConfirmDialog({
   // Start on Cancel so Enter or Space cannot delete progress by accident.
   const { panel, onKeyDown, backdrop } = useModalFocus(onCancel, cancel);
   return (
-    <div
-      {...backdrop}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'var(--scrim)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 100,
-        padding: 24,
-      }}
-    >
-      <div
-        ref={panel}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-note`}
-        onKeyDown={onKeyDown}
-        style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--line)',
-          borderRadius: 12,
-          padding: 24,
-          maxWidth: 380,
-          width: '100%',
-        }}
-      >
-        <h2 id={`${id}-title`} style={{ fontSize: 17, fontWeight: 600, margin: 0 }}>{title}</h2>
-        <p id={`${id}-note`} style={{ color: 'var(--muted)', fontSize: 14, margin: '10px 0 22px' }}>{note}</p>
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
-          <button
-            ref={cancel}
-            type="button"
-            onClick={onCancel}
-            style={{
-              padding: '10px 18px',
-              background: 'var(--surface-hover)',
-              color: 'var(--fg)',
-              border: '1px solid var(--line)',
-              borderRadius: 8,
-              fontSize: 14,
-            }}
-          >
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            style={{
-              padding: '10px 18px',
-              background: tone === 'danger' ? 'var(--danger)' : 'var(--accent-strong)',
-              color: 'var(--on-accent)',
-              border: 'none',
-              borderRadius: 8,
-              fontSize: 14,
-              fontWeight: 600,
-            }}
-          >
-            {confirmLabel}
-          </button>
+    <div className="dialog-backdrop" {...backdrop}>
+      <div ref={panel} className="dialog" role="alertdialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-note`} onKeyDown={onKeyDown}>
+        <h2 id={`${id}-title`}>{title}</h2>
+        <p id={`${id}-note`}>{note}</p>
+        <div className="dialog-actions">
+          <button ref={cancel} type="button" className="btn btn-secondary sm" onClick={onCancel}>{cancelLabel}</button>
+          <button type="button" className={`btn btn-primary sm${tone === 'danger' ? ' dialog-danger' : ''}`} onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>
     </div>

@@ -194,6 +194,7 @@
   background: var(--bg-sunken); color: var(--fg); font: inherit; font-size: max(16px, 1em); line-height: 1.5;
 }
 .practice-note textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.card.practice-past h2 { margin-bottom: 10px; font-size: var(--t1); font-weight: 700; }
 .practice-past ul { margin: 0; padding: 0; list-style: none; }
 .practice-past li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); padding: 10px 0; border-top: 1px solid var(--line); }
 .practice-past li > div { min-width: 0; }
