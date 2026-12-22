@@ -203,7 +203,7 @@ Planned 2026-12-08. Module 1 reads natural notes on the staff (E4–G5) and coun
 - **Review.** Two reviewers (music and teaching, code) checked the phase; the first recomputed all 311 questions from the drawings and found no wrong answers, and the points of both are fixed.
 - **First visit.** Home now greets a learner with no finished quiz: what the app is, the first lesson as the main button and a note on the staff beside its place on the neck. The app starts in the browser's language when that is Portuguese or English. See [REDESIGN.md, 7.1](design/REDESIGN.md).
 
-**Next:** phase 3 of the [practice section](#practice-sessions-warm-ups-and-exercises) or [Module 6](#module-6-reading-real-charts-proposed); learner and real-instrument testing of all five modules.
+**Next:** [Module 6](#module-6-reading-real-charts-proposed); learner and real-instrument testing of all five modules.
 
 ## Module 6: reading real charts (proposed)
 
