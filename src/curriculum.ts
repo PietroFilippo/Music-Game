@@ -37,9 +37,9 @@ export const COURSE_MODULES: readonly CourseModule[] = [
     id: 'reading', number: 5,
     games: [
       'notas-graves', 'primeira-posicao', 'pausas', 'colcheias', 'ponto-ligadura', 'formulas-compasso',
-      'armaduras', 'acidentes-compasso', 'notas-agudas',
+      'armaduras', 'acidentes-compasso', 'notas-agudas', 'quinta-posicao',
     ],
-    topicKeys: ['fifth-position'],
+    topicKeys: [],
   },
 ];
 

@@ -2,6 +2,7 @@ import type { Language, Notation } from '../../types';
 import { balancedDeck, ROUNDS } from '../fretboard/deck';
 import { createCopy, type FretboardQuestion } from '../fretboard/model';
 import { octaveShift } from './common';
+import { fifthPositionQuestions, fifthSubject } from './fifth-position';
 import { firstPositionQuestions } from './first-position';
 import { highNoteQuestions } from './high-notes';
 import { keySignatureQuestions, keySignatureSubject } from './key-signatures';
@@ -17,7 +18,7 @@ export { NECK_FRETS } from '../fretboard/model';
 /** Module 5's topics, in course order. */
 export const MODULE_FIVE_IDS = [
   'notas-graves', 'primeira-posicao', 'pausas', 'colcheias', 'ponto-ligadura', 'formulas-compasso',
-  'armaduras', 'acidentes-compasso', 'notas-agudas',
+  'armaduras', 'acidentes-compasso', 'notas-agudas', 'quinta-posicao',
 ] as const;
 export type ModuleFiveId = typeof MODULE_FIVE_IDS[number];
 
@@ -34,6 +35,7 @@ export function createQuestionGroups(id: ModuleFiveId, language: Language, notat
     case 'armaduras': return keySignatureQuestions(copy);
     case 'acidentes-compasso': return accidentalMeasureQuestions(copy);
     case 'notas-agudas': return highNoteQuestions(copy);
+    case 'quinta-posicao': return fifthPositionQuestions(copy);
   }
 }
 
@@ -53,11 +55,11 @@ export function questionSubject(questionId: string): string {
   return `note:${kind === 'ottava' ? octaveShift(key, 1) : key}`;
 }
 
-// First Position asks a note's place and its finger, and rings every note of a
-// phrase, so its decks keep one question per note and per phrase; the rhythm
-// topics and the accidentals show each line once, and Key Signatures asks a
-// note under a signature, or a signature's keys, once. The other topics' small
-// groups share their few notes, so there it would unbalance decks.
+// First and Fifth Position ask a note's place and its finger, and ring every
+// note of a phrase, so their decks keep one question per note and per phrase;
+// the rhythm topics and the accidentals show each line once, and Key Signatures
+// asks a note under a signature, or a signature's keys, once. The other topics'
+// small groups share their few notes, so there it would unbalance decks.
 const SUBJECTS: Partial<Record<ModuleFiveId, (questionId: string) => string>> = {
   'primeira-posicao': questionSubject,
   pausas: restSubject,
@@ -66,6 +68,7 @@ const SUBJECTS: Partial<Record<ModuleFiveId, (questionId: string) => string>> = 
   'formulas-compasso': meterSubject,
   armaduras: keySignatureSubject,
   'acidentes-compasso': accidentalSubject,
+  'quinta-posicao': fifthSubject,
 };
 
 export function createQuestionDeck(id: ModuleFiveId, language: Language, notation: Notation): FretboardQuestion[] {

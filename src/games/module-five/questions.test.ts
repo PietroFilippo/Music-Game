@@ -117,6 +117,7 @@ describe('module 5 question banks', () => {
       armaduras: [30, 31, 12, 20],
       'acidentes-compasso': [26, 18, 22],
       'notas-agudas': [6, 8, 5, 6],
+      'quinta-posicao': [28, 32, 24, 68],
     });
   });
 });

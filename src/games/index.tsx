@@ -61,6 +61,7 @@ export const GAMES: Record<GameId, ComponentType<GameProps>> = {
   'formulas-compasso': moduleFiveGame('formulas-compasso'),
   armaduras: moduleFiveGame('armaduras'),
   'acidentes-compasso': moduleFiveGame('acidentes-compasso'),
+  'quinta-posicao': moduleFiveGame('quinta-posicao'),
 };
 
 function moduleFourGame(id: ModuleFourId) {

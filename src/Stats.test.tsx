@@ -61,7 +61,7 @@ describe('stats tables', () => {
     expect(reading.getByText('1 due for review')).toBeDefined();
     expect(reading.getAllByRole('rowheader').map(h => h.textContent))
       .toEqual(['Low Notes — Ledger Lines Below', 'First Position', 'Rests', 'Counting Eighths', 'Dots and Ties', 'Time Signatures',
-        'Key Signatures', 'Accidentals in the Measure', 'High Notes, 8va and the Clef with an\u00a08']);
+        'Key Signatures', 'Accidentals in the Measure', 'High Notes, 8va and the Clef with an\u00a08', 'Fifth Position']);
     expect(within(row('First Position')).getAllByRole('cell').slice(0, 4).map(c => c.textContent)).toEqual(['1', '90%', '90%', '90%']);
     expect(within(row('High Notes, 8va and the Clef with an\u00a08')).getByRole('button', { name: /^Reset/ })).toBeDefined();
   });
