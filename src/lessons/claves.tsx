@@ -3,7 +3,7 @@ import { LessonShell, type LessonStep } from '../components/LessonShell';
 import { StaffDiagram } from '../components/StaffDiagram';
 import { Fretboard } from '../components/Fretboard';
 import { fretsForVexKey } from '../music/guitar';
-import { noteLabel, type LetterNote } from '../music/notes';
+import { noteLabel, stepsInNotation, type LetterNote } from '../music/notes';
 import { useI18n } from '../hooks/useI18n';
 import { useSettings } from '../SettingsContext';
 import type { Language } from '../types';
@@ -78,7 +78,7 @@ function Text({ children }: { children: ReactNode }) {
 export function ClavesLesson({ onExit, onPractice }: LessonProps) {
   const { t, lang } = useI18n();
   const { settings } = useSettings();
-  const c = COPY[lang];
+  const c = stepsInNotation(COPY[lang], settings.notation, lang);
   const labelFor = (letter: LetterNote) => noteLabel(letter, settings.notation, lang);
 
   const steps: LessonStep[] = [

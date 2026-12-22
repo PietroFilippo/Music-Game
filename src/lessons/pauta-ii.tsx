@@ -3,7 +3,7 @@ import { LessonShell, type LessonStep } from '../components/LessonShell';
 import { StaffDiagram, type DiagramNote } from '../components/StaffDiagram';
 import { Fretboard } from '../components/Fretboard';
 import { TREBLE_POSITIONS } from '../music/theory';
-import { noteLabel, LETTERS, type LetterNote } from '../music/notes';
+import { noteLabel, LETTERS, stepsInNotation, type LetterNote } from '../music/notes';
 import type { FretPosition } from '../music/guitar';
 import { useI18n } from '../hooks/useI18n';
 import { useSettings } from '../SettingsContext';
@@ -112,7 +112,7 @@ function NoteCycle({ labelFor }: { labelFor: (l: LetterNote) => string }) {
 export function PautaIILesson({ onExit, onPractice }: LessonProps) {
   const { t, lang } = useI18n();
   const { settings } = useSettings();
-  const c = COPY[lang];
+  const c = stepsInNotation(COPY[lang], settings.notation, lang);
   const labelFor = (letter: LetterNote) => noteLabel(letter, settings.notation, lang);
 
   const scaleNotes: DiagramNote[] = TREBLE_POSITIONS.map(p => ({

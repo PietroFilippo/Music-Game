@@ -61,21 +61,36 @@ export function shortNoteLabel(letter: LetterNote, notation: Notation, language:
  * Lesson prose in the learner's note names. Portuguese text is written in
  * solfège and English text in letters; this swaps the names when the setting
  * asks for the other kind only. "Both" keeps the text as written: the diagrams
- * and choices carry the second name. Names in lowercase ("clave de sol") and
- * letters joined together ("EADGBE") are left alone.
+ * and choices carry the second name. A name given both ways ("Mi (E)", "E (mi)")
+ * is written once unless both are asked for. Names in lowercase ("clave de sol"),
+ * the names of clefs and letters joined together ("EADGBE") are left alone.
  */
 export function inNotation(prose: string, notation: Notation, language: Language): string {
+  if (notation === 'both') return prose;
   if (language === 'pt') {
-    if (notation !== 'letter') return prose;
-    return prose.replace(/(^|\P{L})(Dó|Ré|Mi|Fá|Sol|Lá|Si)(?!\p{L})/gu,
-      (_, before: string, name: string) => before + LETTERS.find(l => PT_SOLFEGE[l] === name)!);
+    return prose.replace(/(^|\P{L})(Dó|Ré|Mi|Fá|Sol|Lá|Si)(?!\p{L})( \([A-G]\))?/gu,
+      (found, before: string, name: string, twice: string | undefined, at: number) => {
+        const letter = LETTERS.find(l => PT_SOLFEGE[l] === name)!;
+        if (/clave de$/i.test(prose.slice(0, at))) return found;
+        const other = twice === ` (${letter})` ? '' : twice ?? '';
+        return before + (notation === 'letter' ? letter : name) + other;
+      });
   }
-  if (notation !== 'solfege') return prose;
-  // "A" opening a sentence is the article, except in the name of a scale: "A natural minor".
-  return prose.replace(/(^|[^A-Za-z])([A-G])(?![A-Za-z])/g, (found, before: string, letter: LetterNote, at: number) =>
-    letter === 'A' && /(^|[.:?!“(]\s*)$/.test(prose.slice(0, at) + before) && /^ (?!natural minor)[a-z0-9]/.test(prose.slice(at + found.length))
-      ? found
-      : before + EN_SOLFEGE[letter]);
+  return prose.replace(/(^|[^A-Za-z])([A-G])(?![A-Za-z])( \([a-z]+\))?/g,
+    (found, before: string, letter: LetterNote, twice: string | undefined, at: number) => {
+      const after = prose.slice(at + before.length + 1);
+      const name = notation === 'solfege' ? EN_SOLFEGE[letter] : letter;
+      if (twice === ` (${EN_SOLFEGE[letter].toLowerCase()})`) return before + name;
+      // "A" opening a sentence is the article, except in the name of a scale: "A natural minor".
+      const article = letter === 'A' && /(^|[.:?!“(]\s*)$/.test(prose.slice(0, at) + before) && /^ (?!natural minor)[a-z0-9]/.test(after);
+      return article || /^ clefs?\b/.test(after) ? found : before + name + (twice ?? '');
+    });
+}
+
+/** The steps of a lesson with their texts in the learner's note names (`inNotation`). */
+export function stepsInNotation<T extends object>(steps: T[], notation: Notation, language: Language): T[] {
+  return steps.map(step => Object.fromEntries(Object.entries(step)
+    .map(([part, prose]) => [part, inNotation(prose, notation, language)])) as T);
 }
 
 export function naturalForPitchClass(pitchClass: number): LetterNote | null {

@@ -20,4 +20,15 @@ describe('lesson prose in the chosen note names', () => {
     expect(inNotation(prose, 'both', 'en')).toBe(prose);
     expect(inNotation('A major 3rd sounds bright. (A–C–E)', 'solfege', 'en')).toBe('A major 3rd sounds bright. (La–Do–Mi)');
   });
+
+  it('writes a name given both ways once, unless both are asked for, and leaves the names of clefs', () => {
+    const pt = 'No jogo Clave de Sol, a 2ª linha é o Sol (G) e a 1ª, o Mi (E). O 3º (B) espera.';
+    expect(inNotation(pt, 'letter', 'pt')).toBe('No jogo Clave de Sol, a 2ª linha é o G e a 1ª, o E. O 3º (B) espera.');
+    expect(inNotation(pt, 'solfege', 'pt')).toBe('No jogo Clave de Sol, a 2ª linha é o Sol e a 1ª, o Mi. O 3º (B) espera.');
+    expect(inNotation(pt, 'both', 'pt')).toBe(pt);
+    const en = 'The G clef makes line 2 a G (sol). A (la) in the 2nd space. E (high) stays.';
+    expect(inNotation(en, 'letter', 'en')).toBe('The G clef makes line 2 a G. A in the 2nd space. E (high) stays.');
+    expect(inNotation(en, 'solfege', 'en')).toBe('The G clef makes line 2 a Sol. La in the 2nd space. Mi (high) stays.');
+    expect(inNotation(en, 'both', 'en')).toBe(en);
+  });
 });

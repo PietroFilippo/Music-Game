@@ -4,7 +4,7 @@ import { StaffDiagram, type DiagramNote } from '../components/StaffDiagram';
 import { Fretboard } from '../components/Fretboard';
 import { fretsForVexKey } from '../music/guitar';
 import { TREBLE_POSITIONS } from '../music/theory';
-import { noteLabel, type LetterNote } from '../music/notes';
+import { noteLabel, stepsInNotation, type LetterNote } from '../music/notes';
 import { useI18n } from '../hooks/useI18n';
 import { useSettings } from '../SettingsContext';
 import type { Language } from '../types';
@@ -91,7 +91,7 @@ function Caption({ children }: { children: ReactNode }) {
 export function PautaILesson({ onExit, onPractice }: LessonProps) {
   const { t, lang } = useI18n();
   const { settings } = useSettings();
-  const c = COPY[lang];
+  const c = stepsInNotation(COPY[lang], settings.notation, lang);
   const label = (letter: LetterNote) => noteLabel(letter, settings.notation, lang);
 
   const refNotes: DiagramNote[] = [

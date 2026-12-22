@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { LessonShell, type LessonStep } from '../components/LessonShell';
 import { StaffDiagram, type DiagramNote } from '../components/StaffDiagram';
 import { Fretboard } from '../components/Fretboard';
-import { noteLabel, shortNoteLabel, type LetterNote } from '../music/notes';
+import { noteLabel, shortNoteLabel, stepsInNotation, type LetterNote } from '../music/notes';
 import { useI18n } from '../hooks/useI18n';
 import { useSettings } from '../SettingsContext';
 import type { Language } from '../types';
@@ -75,7 +75,7 @@ function Text({ children }: { children: ReactNode }) {
 export function ClaveSolLesson({ onExit, onPractice }: LessonProps) {
   const { t, lang } = useI18n();
   const { settings } = useSettings();
-  const c = COPY[lang];
+  const c = stepsInNotation(COPY[lang], settings.notation, lang);
   const labelFor = (letter: LetterNote) => noteLabel(letter, settings.notation, lang);
 
   // Written G4, A4 and B4 in first position.

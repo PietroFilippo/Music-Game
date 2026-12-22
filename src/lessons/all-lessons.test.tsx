@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODULE_FIVE_IDS } from '../games/module-five/questions';
 import { MODULE_FOUR_IDS } from '../games/module-four/questions';
 import { MODULE_ONE_IDS } from '../games/module-one/questions';
+import { STAFF_GAME_IDS } from '../games/module-one/staff';
 import { MODULE_THREE_IDS } from '../games/module-three/questions';
 import { MODULE_TWO_IDS } from '../games/module-two/questions';
 import { TWO_PANE } from '../hooks/useMediaQuery';
@@ -88,12 +89,14 @@ describe('every lesson in both layouts', () => {
   });
 
   // Their copy is written in one kind of note name and follows the setting; the lesson on both kinds shows both.
-  const FOLLOWING = ALL.filter(([id]) => id !== 'notacao-alfabetica' && [...MODULE_ONE_IDS, ...MODULE_TWO_IDS].includes(id as never));
+  const FOLLOWING = ALL.filter(([id]) => id !== 'notacao-alfabetica' && [...STAFF_GAME_IDS, ...MODULE_ONE_IDS, ...MODULE_TWO_IDS].includes(id as never));
   it.each(FOLLOWING)('%s names the notes as the setting asks', (_, lesson) => {
     const copy = (language: 'pt' | 'en', notation: string) => {
       localStorage.setItem('musicgame.settings', JSON.stringify({ language, notation }));
       return readSteps(lesson, false, language === 'pt' ? 'Próxima' : 'Next')
-        .map(step => step.split('\n').slice(0, 2).join('\n')).join('\n');
+        .map(step => step.split('\n').slice(0, 2).join('\n')).join('\n')
+        // The names of clefs stay.
+        .replace(/clave de (Sol|Fá|Dó)/gi, '').replace(/[GFC] clef/g, '');
     };
     expect(copy('pt', 'letter')).not.toMatch(/(^|\P{L})(Dó|Ré|Mi|Fá|Sol|Lá|Si)(?!\p{L})/u);
     // A lone letter left in English is the article "A".
