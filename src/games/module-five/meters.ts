@@ -242,7 +242,7 @@ export function barringWhy(mistakes: readonly BarMistake[], language: Language):
   const order = [...mistakes].sort((a, b) => (a === 'from-the-end' ? -1 : b === 'from-the-end' ? 1 : 0));
   const words = order.map(m => mistakeWords(m, language));
   const list = words.length < 2 ? words[0] : `${words.slice(0, -1).join(', ')} ${language === 'pt' ? 'e' : 'and'} ${words[words.length - 1]}`;
-  return language === 'pt' ? `A barra que você escolheu ${list}.` : `The barring you picked ${list}.`;
+  return language === 'pt' ? `A divisão em compassos que você escolheu ${list}.` : `The barring you picked ${list}.`;
 }
 
 /** A barring question: a line written with its own bar lines; the choices are worked out from it. */

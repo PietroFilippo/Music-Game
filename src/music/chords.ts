@@ -90,7 +90,7 @@ export const SEVENTHS: Record<SeventhQuality, ChordQuality> = {
   dim7: {
     tones: [ROOT, MINOR_3RD, DIMINISHED_5TH, DIMINISHED_7TH],
     symbol: { pt: '°', en: '°7' },
-    alternatives: { pt: ['dim', '°7'], en: ['dim7'] },
+    alternatives: { pt: ['°7', 'dim'], en: ['dim7'] },
     name: { pt: 'diminuto', en: 'diminished seventh' },
   },
   mMaj7: {

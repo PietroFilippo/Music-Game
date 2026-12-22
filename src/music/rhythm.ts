@@ -14,9 +14,10 @@ export const RHYTHM_VALUES = [
 export type RhythmId = typeof RHYTHM_VALUES[number]['id'];
 
 export function beatLabel(beats: number, language: Language): string {
+  if (beats === 0.5) return language === 'pt' ? 'meio tempo' : 'half a beat';
   const amount = beats < 1 ? `1/${1 / beats}` : String(beats);
   if (language === 'pt') return beats < 1 ? `${amount} de tempo` : `${amount} ${beats === 1 ? 'tempo' : 'tempos'}`;
-  return `${amount} ${beats > 1 ? 'beats' : 'beat'}`;
+  return `${amount} ${beats > 1 ? 'beats' : beats < 1 ? 'of a beat' : 'beat'}`;
 }
 
 const VALUE_NAMES: Record<Duration, { pt: string; en: string }> = {

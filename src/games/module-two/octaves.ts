@@ -70,8 +70,8 @@ export function octaveQuestions(c: Copy): ModuleTwoQuestion[][] {
     return {
       id: `unison-${positionKey(p)}`,
       prompt: text(
-        `Toque no mesmo som de ${c.name(naturalAt(p)!)} na ${target.string + 1}ª corda.`,
-        `Tap the same pitch as ${c.name(naturalAt(p)!)} on string ${target.string + 1}.`,
+        `Na ${target.string + 1}ª corda, toque a posição que dá o mesmo som deste ${c.name(naturalAt(p)!)}.`,
+        `On string ${target.string + 1}, tap the position with the same pitch as this ${c.name(naturalAt(p)!)}.`,
       ),
       answer: {
         kind: 'board',

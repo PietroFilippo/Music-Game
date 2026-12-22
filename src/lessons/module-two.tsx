@@ -15,7 +15,7 @@ import { useI18n } from '../hooks/useI18n';
 import { fretsForVexKey, naturalAt, naturalFrets, OPEN_STRING_LETTERS, pitchClassAt, soundingMidi, writtenVexKey, type FretPosition } from '../music/guitar';
 import { INTERVALS } from '../music/intervals';
 import { scaleNotes, type ScaleKind } from '../music/scales';
-import { shortNoteLabel, spell, spelledLabel, type SpelledNote } from '../music/notes';
+import { inNotation, shortNoteLabel, spell, spelledLabel, type SpelledNote } from '../music/notes';
 import { useSettings } from '../SettingsContext';
 import type { LessonProps } from './index';
 
@@ -24,7 +24,7 @@ const LOW_TO_HIGH = [5, 4, 3, 2, 1, 0];
 export function ModuleTwoLesson({ id, onExit, onPractice }: LessonProps & { id: ModuleTwoId }) {
   const { t, lang } = useI18n();
   const { settings } = useSettings();
-  const text = (pt: string, en: string) => (lang === 'pt' ? pt : en);
+  const text = (pt: string, en: string) => inNotation(lang === 'pt' ? pt : en, settings.notation, lang);
   const step = (ptTitle: string, enTitle: string, pt: string, en: string, visual: ReactNode): LessonStep => ({
     title: text(ptTitle, enTitle),
     body: <p className="lesson-copy">{text(pt, en)}</p>,
@@ -76,8 +76,8 @@ export function ModuleTwoLesson({ id, onExit, onPractice }: LessonProps & { id: 
   const lessons: Record<ModuleTwoId, LessonStep[]> = {
     'leitura-braco': [
       step('Duas maneiras de ler', 'Two ways to read',
-        `A pauta mostra altura e ritmo; a tablatura indica corda e casa. O 0 indica corda solta. A guitarra é escrita uma oitava acima do som: a 6ª corda solta soa ${readingCopy.withOctave('E', 2)}, mas aparece como ${readingCopy.withOctave('E', 3)}, no espaço abaixo de três linhas suplementares.`,
-        `The staff shows pitch and rhythm; tab gives the string and fret. A 0 means an open string. Guitar notation is written one octave above the sound: open string 6 sounds ${readingCopy.withOctave('E', 2)} but is written as ${readingCopy.withOctave('E', 3)}, in the space below three ledger lines.`,
+        `A pauta mostra altura e ritmo; a tablatura indica corda e casa. O 0 indica corda solta. A guitarra é escrita uma oitava acima do som: a 6ª corda solta soa ${readingCopy.withOctave('E', 2)}, mas aparece como ${readingCopy.withOctave('E', 3)}, no espaço abaixo de três linhas suplementares. O número é a oitava e muda no Dó: logo abaixo de ${readingCopy.withOctave('C', 4)} vem ${readingCopy.withOctave('B', 3)} (alguns métodos numeram uma oitava a menos).`,
+        `The staff shows pitch and rhythm; tab gives the string and fret. A 0 means an open string. Guitar notation is written one octave above the sound: open string 6 sounds ${readingCopy.withOctave('E', 2)} but is written as ${readingCopy.withOctave('E', 3)}, in the space below three ledger lines. The number is the octave, and it changes at C: just below ${readingCopy.withOctave('C', 4)} comes ${readingCopy.withOctave('B', 3)}.`,
         <><PositionNotation position={{ string: 5, fret: 0 }} />{listen({ notes: [soundingMidi({ string: 5, fret: 0 })] })}</>),
       step('Uma nota, vários lugares', 'One note, several places',
         `${readingCopy.withOctave('E', 4)}, na primeira linha da pauta, soa igual na 4ª corda, casa 2; na 5ª, casa 7; e na 6ª, casa 12. A pauta sozinha não escolhe a corda. A tablatura escolhe uma dessas posições. Compare a altura e a oitava, não apenas o nome da nota.`,
@@ -88,12 +88,12 @@ export function ModuleTwoLesson({ id, onExit, onPractice }: LessonProps & { id: 
           {listen({ notes: sameE.map(soundingMidi) })}
         </>),
       step('Ritmo na tablatura', 'Rhythm in tab',
-        'Números sozinhos não informam a duração. Nesta tablatura, as hastes e barras também mostram o ritmo: cada número abaixo de uma barra é uma colcheia. Duas colcheias ocupam um tempo quando a semínima vale um tempo. Leia os números da esquerda para a direita, alinhados às notas da pauta.',
-        'Numbers alone do not tell you the duration. In this tab, stems and beams also show rhythm: each number under a beam is an eighth note. Two eighth notes take one beat when the quarter note gets one beat. Read the numbers from left to right, aligned with the staff notes.',
+        'Números sozinhos não informam a duração. Nesta tablatura, as hastes e barras de ligação também mostram o ritmo: cada número sob uma barra de ligação é uma colcheia. A mínima e a semínima têm a mesma haste, e a semibreve não tem haste: para essas, confira a cabeça da nota na pauta. Leia os números da esquerda para a direita, alinhados às notas da pauta.',
+        'Numbers alone do not tell you the duration. In this tab, stems and beams also show rhythm: each number under a beam is an eighth note. Half and quarter notes have the same stem, and a whole note has none: for those, check the notehead on the staff. Read the numbers from left to right, aligned with the staff notes.',
         <><MeasureNotation notes={READING_MEASURES[3].notes} label={measureLabel} />{listen(measureSound(READING_MEASURES[3].notes))}</>),
       step('Conte quatro tempos', 'Count four beats',
-        'Retome as figuras rítmicas do Módulo 1. Em 4/4, a semínima vale 1 tempo; a mínima, 2; a semibreve, 4; e a colcheia, meio tempo. Aqui: mínima nos tempos 1–2, semínima no 3 e duas colcheias no 4 (conte “4 e”). Na dúvida sobre a duração de um número, confira a figura na pauta. Ouvir toca este ritmo: conte junto.',
-        'Recall the rhythm figures from Module 1. In 4/4, a quarter note gets 1 beat; a half note, 2; a whole note, 4; and an eighth note, half a beat. Here: a half note on beats 1–2, a quarter on 3, and two eighths on 4 (count “4 and”). If a tab number’s duration is unclear, check the staff symbol. Listen plays this rhythm: count along.',
+        'A música escrita se divide em compassos, separados por linhas verticais: as barras de compasso. Em 4/4, cada compasso tem quatro tempos: a semínima vale 1; a mínima, 2; a semibreve, 4; e a colcheia, meio tempo. Aqui: mínima nos tempos 1–2, semínima no 3 e duas colcheias no 4 (conte “4 e”). Ouvir toca este ritmo: conte junto.',
+        'Written music is divided into measures, separated by vertical bar lines. In 4/4, each measure has four beats: a quarter note gets 1; a half note, 2; a whole note, 4; and an eighth note, half a beat. Here: a half note on beats 1–2, a quarter on 3, and two eighths on 4 (count “4 and”). Listen plays this rhythm: count along.',
         <><MeasureNotation notes={mixedPhrase} label={measureLabel} />{listen(measureSound(mixedPhrase))}</>),
       step('Leia uma frase curta', 'Read a short phrase',
         `Na 1ª corda, leia 3 – 5 – 7 – 5: ${['G', 'A', 'B', 'A'].map(n => readingCopy.name(n as 'G' | 'A' | 'B')).join(' – ')}. São quatro semínimas, uma por tempo: 1, 2, 3, 4. Primeiro conte, depois encontre as casas e toque. A nota na pauta e o número logo abaixo representam o mesmo ataque.`,
@@ -117,8 +117,8 @@ export function ModuleTwoLesson({ id, onExit, onPractice }: LessonProps & { id: 
           <GuitarTab positions={[{ string: 5, fret: 0 }]} width={200} />
         </>),
       step('Afinação padrão', 'Standard tuning',
-        'Da 6ª para a 1ª corda, as cordas soltas são Mi, Lá, Ré, Sol, Si e Mi (E, A, D, G, B, E). A 6ª e a 1ª são as duas cordas Mi: mesmo nome, duas oitavas de distância. Um afinador mostra essas letras.',
-        'From string 6 to string 1, the open strings are E, A, D, G, B and E. Strings 6 and 1 are both E: same name, two octaves apart. A tuner displays these letters.',
+        'Da 6ª para a 1ª corda, as cordas soltas são Mi, Lá, Ré, Sol, Si e Mi. A 6ª e a 1ª são as duas cordas Mi: mesmo nome, duas oitavas de distância. Um afinador mostra as notas em letras: EADGBE.',
+        'From string 6 to string 1, the open strings are E, A, D, G, B and E. Strings 6 and 1 are both E: same name, two octaves apart. A tuner displays the notes as letters: EADGBE.',
         <>
           <Fretboard frets={5} stringLabels="number" markers={LOW_TO_HIGH.map(s => at(s, 0, 'accent'))} />
           {sequence(LOW_TO_HIGH.map(s => `${s + 1} ${openName(s)}`))}
@@ -255,7 +255,7 @@ export function ModuleTwoLesson({ id, onExit, onPractice }: LessonProps & { id: 
         'O número do intervalo conta os nomes de nota, incluindo as duas pontas: de Dó a Mi são três (Dó, Ré, Mi), uma 3ª. A qualidade vem dos semitons: 3 semitons formam uma 3ª menor; 4, uma 3ª maior. A 4ª, a 5ª e a oitava são chamadas justas.',
         'The interval number counts letter names, including both ends: C to E spans three (C, D, E), a 3rd. The quality comes from the semitones: 3 semitones make a minor 3rd; 4 make a major 3rd. 4ths, 5ths and octaves are called perfect.',
         <div className="interval-table">{INTERVALS.map(i => <div className="reference-card" key={i.semitones}>
-          <strong>{i[lang]}</strong>{i.semitones} {text('semitons', 'semitones')} · {i.degree}
+          <strong>{i[lang]}</strong>{i.semitones} {i.semitones === 1 ? text('semitom', 'semitone') : text('semitons', 'semitones')} · {i.degree}
         </div>)}</div>),
       step('Em outra corda', 'Across the strings',
         'Passar para a corda vizinha mais aguda soma 5 semitons (4 da 3ª para a 2ª corda). Assim, a partir de Sol na 6ª corda, casa 3: a 4ª justa fica na mesma casa da 5ª corda; a 5ª justa, duas casas à frente dela; e a oitava, duas cordas acima e duas casas à frente.',
@@ -294,25 +294,27 @@ export function ModuleTwoLesson({ id, onExit, onPractice }: LessonProps & { id: 
       step('No seu instrumento', 'On your guitar',
         'A partir de Sol (6ª corda, casa 3), toque cada intervalo e volte à fundamental: a 4ª (5ª corda, casa 3), a 5ª (5ª corda, casa 5) e a oitava (4ª corda, casa 5). Cante as notas. Depois compare a 3ª menor e a 3ª maior a partir de Lá (6ª corda, casa 5).',
         'From G (string 6, fret 3), play each interval and return to the root: the 4th (string 5, fret 3), the 5th (string 5, fret 5) and the octave (string 4, fret 5). Sing the notes. Then compare the minor and major 3rd from A (string 6, fret 5).',
-        <Fretboard frets={7} stringLabels="name" showFretNumbers markers={[
-          degree(5, 3, 'R', 'root'), degree(4, 3, '4'), degree(4, 5, '5'), degree(3, 5, '8'),
-          degree(5, 5, 'R', 'root'), degree(4, 4, '3', 'plain'),
-        ]} />),
+        <>
+          <Fretboard frets={7} stringLabels="name" showFretNumbers
+            markers={[degree(5, 3, 'R', 'root'), degree(4, 3, '4'), degree(4, 5, '5'), degree(3, 5, '8')]} />
+          <Fretboard frets={7} stringLabels="name" showFretNumbers
+            markers={[degree(5, 5, 'R', 'root'), degree(4, 3, '♭3', 'plain'), degree(4, 4, '3')]} />
+        </>),
     ],
     escalas: [
       step('Uma escala é um padrão de passos', 'A scale is a pattern of steps',
         'A escala maior sobe em tons (T, duas casas) e semitons (S, uma casa) nesta ordem: T T S T T T S. Na 6ª corda, a partir do Mi solto: Mi, Fá♯, Sol♯, Lá, Si, Dó♯, Ré♯ e Mi de novo na casa 12.',
-        'The major scale climbs in whole steps (W, two frets) and half steps (H, one fret) in this order: W W H W W W H. On string 6 from open E: E, F♯, G♯, A, B, C♯, D♯ and E again at fret 12.',
+        'The major scale climbs in whole steps (W, two frets) and half steps (H, a semitone, one fret) in this order: W W H W W W H. On string 6 from open E: E, F♯, G♯, A, B, C♯, D♯ and E again at fret 12.',
         <>
           <Fretboard stringLabels="name" showFretNumbers highlightStrings={[5]}
             markers={[0, 2, 4, 5, 7, 9, 11, 12].map((fret, i) => degree(5, fret, i === 0 ? 'R' : String(i + 1), i === 0 ? 'root' : 'accent'))} />
           {listen({ notes: [40, 42, 44, 45, 47, 49, 51, 52], spacing: 0.3 })}
         </>),
       step('Os graus da escala maior', 'Degrees of the major scale',
-        'Cada nota da escala é um grau, de 1 a 7. Os semitons ficam entre os graus 3–4 e 7–8. Dó maior usa só notas naturais — Dó, Ré, Mi, Fá, Sol, Lá, Si —, por isso Mi–Fá e Si–Dó caem exatamente nesses lugares.',
-        'Each note of the scale is a degree, from 1 to 7. The half steps fall between degrees 3–4 and 7–8. C major uses only natural notes — C, D, E, F, G, A, B — which is why E–F and B–C land exactly there.',
+        'Cada nota da escala é um grau, de 1 a 7; o 8 é a fundamental de novo, uma oitava acima. Os semitons ficam entre os graus 3–4 e 7–8. Dó maior usa só notas naturais, por isso Mi–Fá e Si–Dó caem exatamente nesses lugares. Em qualquer escala maior, cada nome de nota aparece uma vez: por isso Ré maior tem Fá♯, e não Sol♭.',
+        'Each note of the scale is a degree, from 1 to 7; 8 is the root again, an octave higher. The half steps fall between degrees 3–4 and 7–8. C major uses only natural notes, which is why E–F and B–C land exactly there. In any major scale each letter name appears once: that is why D major has F♯, not G♭.',
         <>
-          {sequence(scaleNotes({ letter: 'C', accidental: '' }, 'major').map((n, i) => `${i + 1} ${shortSpelled(n)}`))}
+          {sequence([...scaleNotes({ letter: 'C', accidental: '' }, 'major'), { letter: 'C' as const, accidental: '' as const }].map((n, i) => `${i + 1} ${shortSpelled(n)}`))}
           {listen({ notes: [48, 50, 52, 53, 55, 57, 59, 60], spacing: 0.3 })}
         </>),
       step('Uma forma no braço', 'A shape on the neck',

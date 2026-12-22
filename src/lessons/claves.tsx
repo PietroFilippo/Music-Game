@@ -30,7 +30,7 @@ const COPY: Record<Language, StepCopy[]> = {
     },
     {
       title: 'Clave de Dó',
-      text: 'A clave de dó aponta o Dó (C) com o centro do desenho. Na forma mais comum (clave de contralto), o centro fica na 3ª linha. É a clave da viola.',
+      text: 'A clave de dó aponta o Dó (C) com o centro do desenho. Na forma mais comum (clave de contralto), o centro fica na 3ª linha. É a clave da viola de arco, a da orquestra.',
     },
     {
       title: 'E a guitarra?',

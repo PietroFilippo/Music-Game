@@ -1,7 +1,7 @@
 import type { FretMarker } from '../../components/Fretboard';
 import { naturalAt, naturalFrets, OPEN_STRING_MIDI, positionKey, soundingMidi, type FretPosition } from '../../music/guitar';
 import { INTERVALS, intervalBySemitones, spellInterval, type Interval } from '../../music/intervals';
-import { LETTERS, type SpelledNote } from '../../music/notes';
+import { LETTERS, type LetterNote, type SpelledNote } from '../../music/notes';
 import { shuffle } from '../../music/theory';
 import { NECK_FRETS, type BoardView, type Choice, type Copy, type ModuleTwoQuestion } from '../fretboard/model';
 
@@ -19,14 +19,17 @@ export function intervalQuestions(c: Copy): ModuleTwoQuestion[][] {
   const { text } = c;
   const name = (interval: Interval) => interval[c.language];
   const semitonesText = (n: number) => text(`${n} ${n === 1 ? 'semitom' : 'semitons'}`, `${n} ${n === 1 ? 'semitone' : 'semitones'}`);
-  // The answer and its neighbors by size, so players must count.
+  // Four neighboring sizes, so players must count; the answer can be any of the four, not always a middle one.
   const intervalChoices = (semitones: number): Choice[] => {
-    const nearby = INTERVALS.filter(i => i.semitones !== semitones)
-      .sort((a, b) => Math.abs(a.semitones - semitones) - Math.abs(b.semitones - semitones))
-      .slice(0, 4);
-    return shuffle([intervalBySemitones(semitones), ...shuffle(nearby).slice(0, 3)])
+    const starts = [0, 1, 2, 3].map(k => semitones - k).filter(s => s >= 1 && s + 3 <= INTERVALS.length);
+    const from = shuffle(starts)[0];
+    return shuffle([0, 1, 2, 3].map(k => intervalBySemitones(from + k)))
       .map(i => ({ value: String(i.semitones), label: name(i) }));
   };
+  // Whether the note an interval above a natural root is written with a flat: the 4th above F is B♭, not A♯.
+  // The tritone follows its label on the neck, ♭5.
+  const writtenFlat = (root: LetterNote, interval: Interval) =>
+    interval.semitones === 6 || spellInterval({ letter: root, accidental: '' }, interval)?.accidental === 'b';
   const rootMarker = (p: FretPosition): FretMarker => ({ ...p, label: 'R', tone: 'root' });
   const board = (markers: FretMarker[], highlightStrings: number[] = []): BoardView =>
     ({ markers, highlightStrings, stringLabels: 'name', showFretNumbers: true });
@@ -72,7 +75,7 @@ export function intervalQuestions(c: Copy): ModuleTwoQuestion[][] {
     },
     explanation: `${counting(root, target, interval.semitones)} ${text('Intervalo', 'Interval')}: ${name(interval)}.`,
     reveal: board([rootMarker(root), { ...target, label: interval.degree, tone: 'accent' }]),
-    notation: target,
+    notation: { ...target, flat: writtenFlat(naturalAt(root)!, interval) },
     sound: { notes: [soundingMidi(root), soundingMidi(target)] },
   }));
 
@@ -85,7 +88,7 @@ export function intervalQuestions(c: Copy): ModuleTwoQuestion[][] {
     answer: { kind: 'board', board: board([rootMarker(root)], [target.string]), accepts: [target] },
     explanation: `${text('Intervalo', 'Interval')}: ${name(interval)}, ${semitonesText(interval.semitones)}. ${counting(root, target, interval.semitones)}`,
     reveal: board([rootMarker(root), { ...target, label: interval.degree, tone: 'accent' }], [target.string]),
-    notation: target,
+    notation: { ...target, flat: writtenFlat(naturalAt(root)!, interval) },
     sound: { notes: [soundingMidi(root), soundingMidi(target)] },
   }));
 

@@ -14,8 +14,6 @@ const STAFF_NOTES = ['eb/4', 'f#/4', 'gb/4', 'g#/4', 'ab/4', 'a#/4', 'bb/4', 'c#
 // Rare spellings this topic does not use.
 const UNUSED_SPELLINGS = new Set(['E#', 'B#', 'Fb', 'Cb']);
 
-const pc12 = (n: number) => ((n % 12) + 12) % 12;
-
 // Sharps and Flats: the notes between the naturals, moving by semitones, and accidentals on the staff.
 export function accidentalQuestions(c: Copy): ModuleTwoQuestion[][] {
   const { text } = c;
@@ -48,7 +46,8 @@ export function accidentalQuestions(c: Copy): ModuleTwoQuestion[][] {
 
   const nameMarked = accidentalPositions.map((p): ModuleTwoQuestion => {
     const pc = pitchClassAt(p);
-    const offsets = shuffle([0, ...shuffle([-2, -1, 1, 2]).slice(0, 3)]);
+    // Every choice has two names, as the answer always does.
+    const others = shuffle(ACCIDENTAL_PITCH_CLASSES.filter(other => other !== pc)).slice(0, 3);
     return {
       id: `mark-${positionKey(p)}`,
       prompt: text(`Qual nota está marcada? (${c.where(p)})`, `Which note is marked? (${c.where(p)})`),
@@ -58,7 +57,7 @@ export function accidentalQuestions(c: Copy): ModuleTwoQuestion[][] {
           kind: 'board',
           board: { markers: [{ ...p, label: '?', tone: 'accent' }], stringLabels: 'name', showFretNumbers: true },
         },
-        choices: offsets.map(d => pc12(pc + d)).map(v => ({ value: String(v), label: c.dual(v) })),
+        choices: shuffle([pc, ...others]).map(v => ({ value: String(v), label: c.dual(v) })),
         correct: String(pc),
       },
       explanation: `${c.dual(pc)}: ${between(pc)}. ${semitoneRule} ${text(
@@ -149,8 +148,8 @@ export function accidentalQuestions(c: Copy): ModuleTwoQuestion[][] {
       prompt: text('Qual é o nome desta nota?', 'Name this note.'),
       answer: { kind: 'choice', visual: { kind: 'staff', vexKey }, choices: c.spelledChoices(note, candidates), correct: noteKey(note) },
       explanation: text(
-        `${c.spelled(note)}: o ${sharp ? 'sustenido' : 'bemol'} antes da nota ${sharp ? 'sobe' : 'desce'} ${c.name(note.letter)} um semitom. Na primeira posição: ${c.where(position)}.`,
-        `${c.spelled(note)}: the ${sharp ? 'sharp' : 'flat'} before the note ${sharp ? 'raises' : 'lowers'} ${c.name(note.letter)} one semitone. In first position: ${c.where(position)}.`,
+        `${c.spelled(note)}: o ${sharp ? 'sustenido' : 'bemol'} antes da nota ${sharp ? 'sobe' : 'desce'} ${c.name(note.letter)} um semitom. No começo do braço: ${c.where(position)}.`,
+        `${c.spelled(note)}: the ${sharp ? 'sharp' : 'flat'} before the note ${sharp ? 'raises' : 'lowers'} ${c.name(note.letter)} one semitone. Near the nut: ${c.where(position)}.`,
       ),
       reveal: { markers: [marker(position.string, position.fret, note, 'accent')], stringLabels: 'name', showFretNumbers: true },
       notation: { ...position, flat: !sharp },

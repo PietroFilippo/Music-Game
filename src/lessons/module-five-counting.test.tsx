@@ -60,7 +60,7 @@ describe('the Counting Eighths lesson', () => {
     const { next, copy } = open('colcheias', 'pt');
     next();
     expect(screen.getByRole('heading', { name: 'A barra de ligação mostra o tempo' })).toBeDefined();
-    expect(copy().textContent).toContain('quatro colcheias numa barra só');
+    expect(copy().textContent).toContain('quatro colcheias numa só barra de ligação');
     expect(copy().textContent).not.toMatch(/Cada barra é um tempo/);
   });
 

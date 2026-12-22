@@ -93,8 +93,8 @@ export function lowNoteQuestions(c: Copy): Question[][] {
       prompt: text('Onde se toca esta nota na primeira posição (casas 0 a 4)?', 'Where do you play this note in first position (frets 0–4)?'),
       answer: { kind: 'choice', visual: { kind: 'staff', vexKey }, choices: r.positionChoices(shuffle(picked)), correct: positionKey(correct) },
       explanation: text(
-        `${r.named(vexKey)} fica ${r.place(vexKey)}: ${c.where(correct)}.${alsoText} A mesma letra em outra oitava fica em outro lugar da pauta: ${r.list(otherText)}.`,
-        `${r.named(vexKey)} sits ${r.place(vexKey)}: ${c.where(correct)}.${alsoText} The same letter in another octave sits elsewhere on the staff: ${r.list(otherText)}.`,
+        `${r.named(vexKey)} fica ${r.place(vexKey)}: ${c.where(correct)}.${alsoText} O mesmo nome em outra oitava fica em outro lugar da pauta: ${r.list(otherText)}.`,
+        `${r.named(vexKey)} sits ${r.place(vexKey)}: ${c.where(correct)}.${alsoText} The same name in another octave sits elsewhere on the staff: ${r.list(otherText)}.`,
       ),
       reveal: {
         markers: [vexKey, ...others].flatMap(key => firstPositionOf(key).map(p => r.marker(p, key, key === vexKey ? 'accent' : 'plain'))),

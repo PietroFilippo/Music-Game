@@ -1,11 +1,11 @@
 import { closeVoicings, voiceLeadingDistance } from '../../music/chord-shapes';
-import { TRIADS } from '../../music/chords';
+import { spellsCleanly, TRIADS } from '../../music/chords';
 import { majorTriads, MAJOR_ROMANS, type DiatonicTriad } from '../../music/harmony';
 import { soundingMidi } from '../../music/guitar';
 import { spelledPitchClass, type SpelledNote } from '../../music/notes';
 import { shuffle } from '../../music/theory';
 import { noteKey, type Copy } from '../fretboard/model';
-import { baseQuestion, chordKey, describeChord, hiddenBoard, noteChoices, notesOf, positionsOf, shapeBoard, shapeKey, STRING_SETS, symbol, type TriadExample, type TriadQuestion } from './common';
+import { baseQuestion, chordKey, describeChord, hiddenBoard, noteChoices, notesOf, positionsOf, ROOTS, shapeBoard, shapeKey, STRING_SETS, symbol, type TriadExample, type TriadQuestion } from './common';
 
 export const MAJOR_KEYS: SpelledNote[] = [
   ...(['C', 'G', 'D', 'A', 'E', 'F'] as const).map(letter => ({ letter, accidental: '' as const })),
@@ -22,7 +22,13 @@ export function progressionQuestions(c: Copy): TriadQuestion[][] {
   const degree = MAJOR_KEYS.flatMap(key => majorTriads(key).map((chord): TriadQuestion => {
     const e = example(chord);
     const chords = majorTriads(key);
-    const options = [chord, ...shuffle(chords.filter(x => x.degree !== chord.degree)).slice(0, 3)];
+    // The numeral already gives the quality, so every choice shares it and only the root decides:
+    // roots of the key first, then other common ones when the key's spell awkwardly.
+    const roots = [...shuffle(chords.map(x => x.root)), ...shuffle(ROOTS)];
+    const others = roots.filter((r, i) => noteKey(r) !== noteKey(chord.root) && roots.findIndex(x => noteKey(x) === noteKey(r)) === i)
+      .map(root => ({ root, quality: chord.quality }))
+      .filter(o => spellsCleanly(o.root, TRIADS[o.quality])).slice(0, 3);
+    const options = [chord, ...others];
     return {
       ...baseQuestion(c, e),
       id: `degree-${noteKey(key)}-${chord.degree}`,

@@ -50,8 +50,9 @@ export function formulaQuestions(c: Copy): TriadQuestion[][] {
     return {
       ...baseQuestion(c, e),
       id: `missing-${chordKey(e)}-${i}`,
-      prompt: text(`Toque a ${i === 1 ? 'terça' : 'quinta'} (${degree}) de ${symbol(c, e)}, acima de ${c.spelled(e.root)} (R).`,
-        `Tap the ${i === 1 ? 'third' : 'fifth'} (${degree}) of ${symbol(c, e)}, above ${c.spelled(e.root)} (R).`),
+      // Higher octaves of the same tone are also above the root, so the prompt asks for the nearest.
+      prompt: text(`Toque a ${i === 1 ? 'terça' : 'quinta'} (${degree}) de ${symbol(c, e)} mais próxima acima de ${c.spelled(e.root)} (R).`,
+        `Tap the nearest ${i === 1 ? 'third' : 'fifth'} (${degree}) of ${symbol(c, e)} above ${c.spelled(e.root)} (R).`),
       answer: { kind: 'board', board: board([{ ...root, label: 'R', tone: 'root' }]), accepts },
       reveal: board([{ ...root, label: 'R', tone: 'root' }, ...accepts.map(p => ({ ...p, label: degree, tone: 'accent' as const }))]),
       sound: { notes: [soundingMidi(root), midi], spacing: 0.03 },

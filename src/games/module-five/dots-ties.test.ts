@@ -188,7 +188,7 @@ describe('dots and ties: how many times you pick', () => {
     expect(questions.find(q => q.id === 'picks-8.8~.8.8.h')!.explanation)
       .toContain('Eighth note on 1; eighth note tied to an eighth note, on the “&” of 1 (1 beat); eighth note on the “&” of 2; half note on 3 (2 beats).');
     expect(createQuestionPool('ponto-ligadura', 'pt', 'letter').find(q => q.id === 'picks-hd.q~_w')!.explanation)
-      .toContain('Compasso 1: mínima pontuada no 1 (3 tempos); semínima ligada a uma semibreve, no 4 (5 tempos, atravessando a barra). 3 notas escritas − 1 ligadura = 2 palhetadas.');
+      .toContain('Compasso 1: mínima pontuada no 1 (3 tempos); semínima ligada a uma semibreve, no 4 (5 tempos, atravessando a barra de compasso). 3 notas escritas − 1 ligadura = 2 palhetadas.');
   });
 
   it('says a tie over the bar line counts once where a phone breaks the line there, and only on such lines', () => {
@@ -196,7 +196,7 @@ describe('dots and ties: how many times you pick', () => {
     expect(questions.some(overBarline)).toBe(true);
     for (const q of questions) expect(q.explanation.includes('continues on the next: it counts once'), q.id).toBe(overBarline(q));
     expect(createQuestionPool('ponto-ligadura', 'pt', 'letter').find(q => q.id === 'picks-hd.q~_w')!.explanation)
-      .toContain('Se a linha quebra na barra, a ligadura sai do fim de uma linha e continua na seguinte: conta uma vez só.');
+      .toContain('Se a linha quebra na barra de compasso, a ligadura sai do fim de uma linha e continua na seguinte: conta uma vez só.');
   });
 
   it('cannot be answered by counting noteheads, taking one away, or from where the answer sits', () => {

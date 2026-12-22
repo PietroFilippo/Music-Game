@@ -48,8 +48,10 @@ export function readingQuestions(c: Copy): ModuleTwoQuestion[][] {
     };
   });
 
-  const matchTab = STAFF_NOTES.map((vexKey): ModuleTwoQuestion => {
-    const p = fretsForVexKey(vexKey, NECK_FRETS)[0];
+  const matchTab = STAFF_NOTES.map((vexKey, i): ModuleTwoQuestion => {
+    // The places of a note in turn, so the answer is not mostly the open string.
+    const places = fretsForVexKey(vexKey, NECK_FRETS);
+    const p = places[i % places.length];
     const candidates = [p.fret, ...Array.from({ length: 13 }, (_, fret) => fret)
       .filter(fret => fret !== p.fret).sort((a, b) => Math.abs(a - p.fret) - Math.abs(b - p.fret)).slice(0, 3)];
     return {
@@ -76,8 +78,8 @@ export function readingQuestions(c: Copy): ModuleTwoQuestion[][] {
     const rhythm = RHYTHM_VALUES.find(r => r.beats === beats)!;
     return {
       id: `duration-${id}`,
-      prompt: text(`Quanto dura a nota ${index + 1} da tablatura? Em 4/4, a semínima vale um tempo.`,
-        `How long does tab note ${index + 1} last? In 4/4, the quarter note gets one beat.`),
+      prompt: text(`Quanto dura a nota circulada (nota ${index + 1})? Em 4/4, a semínima vale um tempo.`,
+        `How long does the ringed note (note ${index + 1}) last? In 4/4, the quarter note gets one beat.`),
       answer: {
         kind: 'choice',
         visual: {
@@ -89,8 +91,8 @@ export function readingQuestions(c: Copy): ModuleTwoQuestion[][] {
         correct: String(beats),
       },
       explanation: text(
-        `A nota ${index + 1} (${c.where(target.position)}) é uma ${rhythm.pt.toLowerCase()}: ${beatLabel(beats, 'pt')}. As figuras acima e abaixo indicam o mesmo ritmo; o compasso soma 4 tempos.`,
-        `Note ${index + 1} (${c.where(target.position)}) is ${/^[aeiou]/i.test(rhythm.en) ? 'an' : 'a'} ${rhythm.en.toLowerCase()}: ${beatLabel(beats, 'en')}. The symbols above and below show the same rhythm; the measure totals 4 beats.`,
+        `A nota ${index + 1} (${c.where(target.position)}) é uma ${rhythm.pt.toLowerCase()}: ${beatLabel(beats, 'pt')}. ${target.duration === 'h' ? 'Na tablatura, a mínima tem a mesma haste da semínima: quem mostra a diferença é a cabeça da nota na pauta. ' : ''}O compasso soma 4 tempos.`,
+        `Note ${index + 1} (${c.where(target.position)}) is ${/^[aeiou]/i.test(rhythm.en) ? 'an' : 'a'} ${rhythm.en.toLowerCase()}: ${beatLabel(beats, 'en')}. ${target.duration === 'h' ? 'In tab, a half note has the same stem as a quarter: the notehead on the staff shows the difference. ' : ''}The measure totals 4 beats.`,
       ),
       reveal: board([...new Map(notes.map(n => [positionKey(n.position), n.position])).values()]),
       notation: target.position, sound: measureSound(notes),

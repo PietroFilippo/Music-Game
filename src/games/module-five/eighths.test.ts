@@ -382,7 +382,7 @@ describe('counting eighths: listen and pick the notation', () => {
 
   it('names each drawing by its rhythm in words', () => {
     expect(rhythmInWords(onePitchLine('q 8 8 h', 'g/4'), 'en')).toBe('Quarter note, two beamed eighth notes, half note');
-    expect(rhythmInWords(onePitchLine('q 8 8 h', 'g/4'), 'pt')).toBe('Semínima, duas colcheias unidas por barra, mínima');
+    expect(rhythmInWords(onePitchLine('q 8 8 h', 'g/4'), 'pt')).toBe('Semínima, duas colcheias unidas por barra de ligação, mínima');
     expect(rhythmInWords(onePitchLine('8r 8 q h', 'g/4'), 'en')).toBe('Eighth rest, eighth note, quarter note, half note');
   });
 
@@ -391,29 +391,29 @@ describe('counting eighths: listen and pick the notation', () => {
     expect(words('qd 8 h', 'en')).toBe('Dotted quarter note, eighth note, half note');
     expect(words('qd 8 h', 'pt')).toBe('Semínima pontuada, colcheia, mínima');
     expect(words('h~ 8 8 q', 'en')).toBe('Half note tied to the next note, two beamed eighth notes, quarter note');
-    expect(words('h~ 8 8 q', 'pt')).toBe('Mínima ligada à nota seguinte, duas colcheias unidas por barra, semínima');
+    expect(words('h~ 8 8 q', 'pt')).toBe('Mínima ligada à nota seguinte, duas colcheias unidas por barra de ligação, semínima');
     // A tie from the second eighth of a pair to the first of the next pair.
     expect(words('8 8~ 8 8 h', 'en')).toBe('Two beamed eighth notes, the second tied to the next note; two beamed eighth notes; half note');
-    expect(words('8 8~ 8 8 h', 'pt')).toBe('Duas colcheias unidas por barra, a segunda ligada à nota seguinte; duas colcheias unidas por barra; mínima');
+    expect(words('8 8~ 8 8 h', 'pt')).toBe('Duas colcheias unidas por barra de ligação, a segunda ligada à nota seguinte; duas colcheias unidas por barra de ligação; mínima');
     // A tie inside a pair, and one over the bar line.
     expect(words('8~ 8 q h', 'en')).toBe('Two beamed eighth notes, the first tied to the second; quarter note; half note');
-    expect(words('8~ 8 q h', 'pt')).toBe('Duas colcheias unidas por barra, a primeira ligada à segunda; semínima; mínima');
+    expect(words('8~ 8 q h', 'pt')).toBe('Duas colcheias unidas por barra de ligação, a primeira ligada à segunda; semínima; mínima');
     expect(words('hd q~ | q h q', 'en')).toBe('Dotted half note; quarter note tied to the next note, over the bar line; bar line; quarter note; half note; quarter note');
-    expect(words('hd q~ | q h q', 'pt')).toBe('Mínima pontuada; semínima ligada à nota seguinte, depois da barra; barra de compasso; semínima; mínima; semínima');
+    expect(words('hd q~ | q h q', 'pt')).toBe('Mínima pontuada; semínima ligada à nota seguinte, depois da barra de compasso; barra de compasso; semínima; mínima; semínima');
     expect(words('q h~ q', 'en')).toBe('Quarter note, half note tied to the next note, quarter note');
   });
 
   it('names three eighths under one beam in 6/8, and a barring drawn over the same values', () => {
     const six = (rhythm: string) => buildLine('6/8', rhythm, Array<string>(parseRhythm(rhythm).flat().filter(t => !t.rest).length).fill('g/4'));
     expect(rhythmInWords(six('8 8 8 qd'), 'en')).toBe('Three beamed eighth notes, dotted quarter note');
-    expect(rhythmInWords(six('8 8 8 qd'), 'pt')).toBe('Três colcheias unidas por barra, semínima pontuada');
+    expect(rhythmInWords(six('8 8 8 qd'), 'pt')).toBe('Três colcheias unidas por barra de ligação, semínima pontuada');
     expect(rhythmInWords(six('q 8 8 8 8 | qd qdr'), 'en'))
       .toBe('Quarter note, eighth note, three beamed eighth notes, bar line, dotted quarter note, dotted quarter rest');
     expect(rhythmInWords(six('8 8r 8 8 8 8'), 'en')).toBe('Eighth note, eighth rest, eighth note, three beamed eighth notes');
     expect(rhythmInWords(buildLine('6/8', '8 8~ 8 qd', ['g/4', 'a/4', 'b/4']), 'en'))
       .toBe('Three beamed eighth notes, the second tied to the third; dotted quarter note');
     expect(rhythmInWords(buildLine('6/8', '8 8 8~ | qd qd', ['g/4', 'a/4', 'b/4', 'c/5']), 'pt'))
-      .toBe('Três colcheias unidas por barra, a terceira ligada à nota seguinte, depois da barra; barra de compasso; semínima pontuada; semínima pontuada');
+      .toBe('Três colcheias unidas por barra de ligação, a terceira ligada à nota seguinte, depois da barra de compasso; barra de compasso; semínima pontuada; semínima pontuada');
     // The same values with the bar lines at other places: the beams stay those of the line's own measures.
     const threeFour = buildLine('3/4', 'q 8 8 q | h q', Array<string>(6).fill('g/4'));
     expect(rhythmInWords(threeFour, 'en', { bars: [48 * 2] })).toBe('Quarter note, two beamed eighth notes, bar line, quarter note, half note, quarter note');

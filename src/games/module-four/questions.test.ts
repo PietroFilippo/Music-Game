@@ -43,10 +43,40 @@ describe('module 4 banks', () => {
           expect(q.sound!.notes!).toEqual([soundingMidi(source), soundingMidi(resolutions[0])]);
           continue;
         }
+        if (q.id.startsWith('changed-')) {
+          // Both chords: the first shape, then the same shape with one tone a semitone lower.
+          const to = SEVENTHS[q.id.split('-').at(-1) as keyof typeof SEVENTHS];
+          const toPitches = to.tones.map(t => (pc + t.semitones) % 12);
+          const markers = q.reveal!.markers!;
+          const [moved, ...none] = markers.filter(m => m.tone === 'accent');
+          expect(none).toEqual([]);
+          const i = toPitches.indexOf(pitchClassAt(moved));
+          expect(moved.label).toBe(to.tones[i].degree);
+          expect(markers).toContainEqual({ string: moved.string, fret: moved.fret + 1, label: quality.tones[i].degree, tone: 'quiet' });
+          markers.filter(m => m !== moved).forEach(checkPosition);
+          if (q.answer.kind !== 'choice') throw new Error('expected choices');
+          expect(q.answer.correct).toBe(String(i));
+          const { notes } = q.sound!.rhythm!;
+          const half = notes.length / 2;
+          expect(new Set(notes.slice(0, half).map(n => n.midi % 12))).toEqual(new Set(chordPitches));
+          expect(new Set(notes.slice(half).map(n => n.midi % 12))).toEqual(new Set(toPitches));
+          expect(notes[half].start).toBeGreaterThan(notes[half - 1].start + 40);
+          continue;
+        }
         for (const marker of q.reveal!.markers!) {
           checkPosition(marker);
           const i = chordPitches.indexOf(pitchClassAt(marker));
           expect(marker.label).toBe(i === 0 ? 'R' : quality.tones[i].degree);
+        }
+        if (q.id.startsWith('landing-')) {
+          // The phrase the prompt spells, rising from the shape's root, ends on the answer.
+          const { notes } = q.sound!;
+          if (q.answer.kind !== 'choice') throw new Error('expected choices');
+          expect(q.reveal!.markers!.filter(m => m.label === 'R').map(soundingMidi)).toContain(notes![0]);
+          expect(quality.tones[chordPitches.indexOf(notes!.at(-1)! % 12)].degree).toBe(q.answer.correct);
+          expect(notes!.every(m => m - notes![0] >= 0 && m - notes![0] < 12)).toBe(true);
+          expect(q.prompt.split('→')).toHaveLength(notes!.length);
+          continue;
         }
         expect(q.sound!.notes!.length).toBeGreaterThanOrEqual(q.id.startsWith('seventh-') ? 2 : 4);
         expect(q.sound!.spacing).toBe(id === 'arpejos-tetrades' ? 0.3 : 0.03);

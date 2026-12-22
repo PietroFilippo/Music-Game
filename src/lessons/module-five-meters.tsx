@@ -159,7 +159,7 @@ export function MeterLesson({ onExit, onPractice }: LessonProps) {
       <>
         Um compasso de 3/4 e um de 6/8 têm o mesmo tamanho: seis colcheias. O que muda é o agrupamento. No
         primeiro compasso das duas linhas estão as mesmas seis colcheias: em 3/4 são três tempos de duas, e as
-        barras de ligação vêm em pares; em 6/8 são dois tempos de três, e as barras unem três colcheias. As pausas
+        barras de ligação vêm em pares; em 6/8 são dois tempos de três, e as barras de ligação unem três colcheias. As pausas
         também mostram o tempo: em 3/4 um tempo em silêncio é uma pausa de semínima; em 6/8, a pausa de semínima
         pontuada cala um tempo inteiro. Dentro de um tempo de 6/8, aqui escrevemos o silêncio com pausas de
         colcheia; algumas edições usam uma pausa de semínima para as duas primeiras colcheias. Contagem:{' '}
@@ -188,7 +188,7 @@ export function MeterLesson({ onExit, onPractice }: LessonProps) {
         ela cai no compasso, não a partir do 1: esta linha em 3/4 começa no 3, {saidCounts(pickup)}. Conte “1, 2”
         em silêncio e entre no 3; Ouvir também conta um compasso inteiro antes. Numa música completa, o último
         compasso costuma ser incompleto também, e ele e a anacruse somam um compasso. Nos exercícios, as linhas são
-        trechos que terminam num compasso completo: para achar as barras, conte de trás para frente, e o que
+        trechos que terminam num compasso completo: para achar as barras de compasso, conte de trás para frente, e o que
         sobrar no começo é a anacruse.
       </>,
       <>

@@ -92,6 +92,8 @@ export function progressionQuestions(c: Copy): SeventhQuestion[][] {
       prompt: text(`Sobre ${symbol(c, e)}, em qual grau termina a frase ${sequence.map(i => c.spelled(notesOf(e)[i])).join(' → ')}?`, `Over ${symbol(c, e)}, on which degree does the phrase ${sequence.map(i => c.spelled(notesOf(e)[i])).join(' → ')} land?`),
       answer: { kind: 'choice', visual: { kind: 'text', text: text('Identifique a nota-alvo final.', 'Identify the final target tone.') }, choices: degreeChoices(e.quality), correct: degree },
       explanation: `${describeChord(c, e)} ${c.spelled(notesOf(e)[target])} (${degree}) ${text('é a nota-alvo final da frase.', 'is the final target tone of the phrase.')}`,
+      // The phrase itself, up from the shape's root, rather than the chord.
+      sound: { notes: sequence.map(i => soundingMidi(e.shape[0].position) + SEVENTHS[e.quality].tones[i].semitones), spacing: 0.45 },
     };
   })));
   return [degree, transpose, guide, closest, landing];

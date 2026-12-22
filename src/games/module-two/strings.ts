@@ -17,7 +17,7 @@ export function stringQuestions(c: Copy): ModuleTwoQuestion[][] {
 
   const highlighted = STRINGS.map((s): ModuleTwoQuestion => ({
     id: `number-${s}`,
-    prompt: text('Qual é o número da corda destacada?', 'What number is the highlighted string?'),
+    prompt: text('Qual corda está destacada?', 'Which string is highlighted?'),
     answer: {
       kind: 'choice',
       visual: { kind: 'board', board: { highlightStrings: [s], stringLabels: 'none' } },

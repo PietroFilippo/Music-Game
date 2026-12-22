@@ -105,10 +105,10 @@ export function describeFigure(duration: Duration, language: Language, beamed = 
     case 'h': return pt ? 'cabeça vazada, com haste' : 'a hollow notehead with a stem';
     case 'q': return pt ? 'cabeça cheia, com haste' : 'a filled notehead with a stem';
     case '8': return beamed
-      ? (pt ? 'cabeça cheia, com haste unida a uma nota vizinha por uma barra' : 'a filled notehead with a stem joined to a neighboring note by a beam')
+      ? (pt ? 'cabeça cheia, com haste unida a uma nota vizinha por uma barra de ligação' : 'a filled notehead with a stem joined to a neighboring note by a beam')
       : (pt ? 'cabeça cheia, com haste e bandeirola' : 'a filled notehead with a stem and a flag');
     case '16': return beamed
-      ? (pt ? 'cabeça cheia, com haste unida a uma nota vizinha por duas barras' : 'a filled notehead with a stem joined to a neighboring note by two beams')
+      ? (pt ? 'cabeça cheia, com haste unida a uma nota vizinha por duas barras de ligação' : 'a filled notehead with a stem joined to a neighboring note by two beams')
       : (pt ? 'cabeça cheia, com haste e duas bandeirolas' : 'a filled notehead with a stem and two flags');
   }
 }

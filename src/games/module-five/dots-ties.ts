@@ -189,7 +189,7 @@ export function dotTieQuestions(c: Copy): Question[][] {
       return !isRest(last) && !!last.tie;
     });
     const split = overBarline ? text(
-      ' Se a linha quebra na barra, a ligadura sai do fim de uma linha e continua na seguinte: conta uma vez só.',
+      ' Se a linha quebra na barra de compasso, a ligadura sai do fim de uma linha e continua na seguinte: conta uma vez só.',
       ' Where the line breaks at the bar line, a tie leaves the end of one line and continues on the next: it counts once.',
     ) : '';
     return {

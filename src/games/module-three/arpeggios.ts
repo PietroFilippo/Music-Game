@@ -56,7 +56,8 @@ export function arpeggioQuestions(c: Copy): TriadQuestion[][] {
       kind: 'choice',
       // The roots are shown, so the quality is judged from the distance to the third.
       visual: { kind: 'board', board: board(e.shape.map(t => ({ ...t.position, label: t.toneIndex === 0 ? 'R' : '?', tone: t.toneIndex === 0 ? 'root' : 'plain' }))) },
-      choices: qualityChoices(c), correct: e.quality,
+      // This topic has only these two, so the others would never be right.
+      choices: qualityChoices(c).filter(q => q.value === 'major' || q.value === 'minor'), correct: e.quality,
     },
     explanation: `${describeChord(c, e)} ${text('A terça fica', 'The third is')} ${TRIADS[e.quality].tones[1].semitones} ${text('semitons acima da fundamental', 'semitones above the root')}.`,
   }));

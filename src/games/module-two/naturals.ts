@@ -8,11 +8,10 @@ import { NECK_FRETS, STRINGS, type BoardView, type Copy, type ModuleTwoQuestion 
 export function naturalNoteQuestions(c: Copy): ModuleTwoQuestion[][] {
   const { text, name, short } = c;
   const letterAt = (p: FretPosition) => naturalAt(p)!;
-  // Neighbors in the note sequence make the player count rather than guess.
+  // Four neighbors in the note sequence make the player count rather than guess; the answer can be any of the four.
   const neighborChoices = (letter: LetterNote) => {
-    const i = LETTERS.indexOf(letter);
-    const neighbors = [-2, -1, 1, 2].map(d => LETTERS[(i + d + 7) % 7]);
-    return c.letterChoices(shuffle([letter, ...shuffle(neighbors).slice(0, 3)]));
+    const from = LETTERS.indexOf(letter) - shuffle([0, 1, 2, 3])[0];
+    return c.letterChoices(shuffle([0, 1, 2, 3].map(k => LETTERS[(from + k + 7) % 7])));
   };
   const counting = (p: FretPosition) => {
     const letter = name(letterAt(p));

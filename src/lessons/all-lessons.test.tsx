@@ -86,4 +86,19 @@ describe('every lesson in both layouts', () => {
       expect(wide).toEqual(narrow);
     }
   });
+
+  // Their copy is written in one kind of note name and follows the setting; the lesson on both kinds shows both.
+  const FOLLOWING = ALL.filter(([id]) => id !== 'notacao-alfabetica' && [...MODULE_ONE_IDS, ...MODULE_TWO_IDS].includes(id as never));
+  it.each(FOLLOWING)('%s names the notes as the setting asks', (_, lesson) => {
+    const copy = (language: 'pt' | 'en', notation: string) => {
+      localStorage.setItem('musicgame.settings', JSON.stringify({ language, notation }));
+      return readSteps(lesson, false, language === 'pt' ? 'Próxima' : 'Next')
+        .map(step => step.split('\n').slice(0, 2).join('\n')).join('\n');
+    };
+    expect(copy('pt', 'letter')).not.toMatch(/(^|\P{L})(Dó|Ré|Mi|Fá|Sol|Lá|Si)(?!\p{L})/u);
+    // A lone letter left in English is the article "A".
+    for (const [, before, letter, after] of copy('en', 'solfege').matchAll(/(.{0,2})\b([A-G])\b(.{0,2})/gs)) {
+      expect(`${before}|${letter}|${after}`).toMatch(/^(|\n|.*[.:?!“(] ?|.*\n)\|A\| [a-z0-9]$/s);
+    }
+  });
 });

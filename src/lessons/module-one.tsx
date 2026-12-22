@@ -7,7 +7,7 @@ import { StaffDiagram } from '../components/StaffDiagram';
 import { SOUND_PROPERTIES, type ModuleOneId, type SoundProperty } from '../games/module-one/questions';
 import { useI18n } from '../hooks/useI18n';
 import { fretsForVexKey } from '../music/guitar';
-import { LETTERS, noteLabel, shortNoteLabel, type LetterNote } from '../music/notes';
+import { inNotation, LETTERS, noteLabel, shortNoteLabel, type LetterNote } from '../music/notes';
 import { beatLabel, RHYTHM_VALUES, type RhythmId } from '../music/rhythm';
 import { TREBLE_POSITIONS } from '../music/theory';
 import { useSettings } from '../SettingsContext';
@@ -16,7 +16,9 @@ import type { LessonProps } from './index';
 export function ModuleOneLesson({ id, onExit, onPractice }: LessonProps & { id: ModuleOneId }) {
   const { t, lang } = useI18n();
   const { settings } = useSettings();
-  const text = (pt: string, en: string) => lang === 'pt' ? pt : en;
+  // The lesson on the two kinds of names shows both, whatever the setting.
+  const text = (pt: string, en: string) => id === 'notacao-alfabetica'
+    ? (lang === 'pt' ? pt : en) : inNotation(lang === 'pt' ? pt : en, settings.notation, lang);
   const name = (letter: LetterNote) => noteLabel(letter, settings.notation, lang);
   const step = (ptTitle: string, enTitle: string, pt: string, en: string, visual: ReactNode): LessonStep => ({
     title: text(ptTitle, enTitle),
@@ -53,16 +55,16 @@ export function ModuleOneLesson({ id, onExit, onPractice }: LessonProps & { id: 
         'In treble clef, the lines are E, G, B, D and F from bottom to top. A space note sits between each pair of lines, so the line names skip every other note in the sequence.',
         staff(['e/4', 'g/4', 'b/4', 'd/5', 'f/5'])),
       step('Os quatro espaços', 'The four spaces',
-        'Os espaços são Fá, Lá, Dó e Mi, também de baixo para cima. Em letras, formam F–A–C–E. Use os espaços junto com as linhas para ler sem adivinhar.',
-        'The spaces are F, A, C and E, also from bottom to top. They spell FACE. Learn the spaces alongside the lines so you can work out a note instead of guessing.',
+        'Os espaços são Fá, Lá, Dó e Mi, também de baixo para cima. Em letras, formam FACE (“rosto”, em inglês). Use os espaços junto com as linhas para ler sem adivinhar.',
+        'The spaces are F, A, C and E, also from bottom to top. In letters, they spell FACE. Learn the spaces alongside the lines so you can work out a note instead of guessing.',
         staff(['f/4', 'a/4', 'c/5', 'e/5'])),
       step('Use uma nota conhecida', 'Start from a familiar note',
         'A clave de sol ancora Sol na segunda linha. Um passo acima é Lá, depois Si. Um passo abaixo é Fá, depois Mi. Cada passo troca linha por espaço ou espaço por linha.',
         'Treble clef anchors G on line 2. One step above is A, then B. One step below is F, then E. Each step moves from a line to a space or from a space to a line.',
         staff(['e/4', 'f/4', 'g/4', 'a/4', 'b/4'])),
       step('Encontre no braço', 'Find it on the fretboard',
-        'A música para guitarra é escrita uma oitava acima do som real. Na primeira posição, as notas da pauta ocupam quatro cordas: Mi e Fá na 4ª (casas 2 e 3), Sol e Lá na 3ª (solta e casa 2), Si, Dó e Ré na 2ª (solta, casas 1 e 3) e Mi e Fá na 1ª (solta e casa 1). O desenho depois da resposta mostra essa posição.',
-        'Guitar music is written an octave above how it sounds. In first position, the staff notes use four strings: E and F on the 4th (frets 2 and 3), G and A on the 3rd (open and fret 2), B, C and D on the 2nd (open, frets 1 and 3), and E and F on the 1st (open and fret 1). The feedback diagram shows this position.',
+        'A música para guitarra é escrita uma oitava acima do som real. Na primeira posição (a mão no começo do braço, casas 0 a 4), as notas da pauta ocupam quatro cordas: Mi e Fá na 4ª (casas 2 e 3), Sol e Lá na 3ª (solta e casa 2), Si, Dó e Ré na 2ª (solta, casas 1 e 3) e Mi e Fá na 1ª (solta e casa 1). O desenho depois da resposta mostra essa posição.',
+        'Guitar music is written an octave above how it sounds. In first position (hand at the nut, frets 0–4), the staff notes use four strings: E and F on the 4th (frets 2 and 3), G and A on the 3rd (open and fret 2), B, C and D on the 2nd (open, frets 1 and 3), and E and F on the 1st (open and fret 1). The feedback diagram shows this position.',
         <Fretboard frets={5} markers={TREBLE_POSITIONS.map(p => ({
           ...fretsForVexKey(p.vexKey)[0], label: shortNoteLabel(p.letter, settings.notation, lang),
         }))} />),
@@ -93,8 +95,8 @@ export function ModuleOneLesson({ id, onExit, onPractice }: LessonProps & { id: 
         'From lowest to highest string, standard tuning is E–A–D–G–B–E: Mi–La–Re–Sol–Ti–Mi. A tuner displaying G is showing Sol.',
         mapping(['E', 'A', 'D', 'G', 'B'])),
       step('Como jogar', 'How to play',
-        'Observe se a pergunta pede uma letra ou um nome em solfejo. Escolha o equivalente. Para treinar a tradução de verdade, as alternativas usam o formato pedido, independentemente da preferência de notação do menu.',
-        'Check whether the question asks for a letter or a solfege name, then choose its equivalent. Answer labels use the requested format regardless of the menu’s note-name preference, so the translation stays a useful exercise.',
+        'Observe se a pergunta pede uma letra ou um nome em solfejo. Escolha o equivalente. Para treinar a tradução de verdade, as alternativas usam o formato pedido, e não a notação escolhida nas Configurações.',
+        'Check whether the question asks for a letter or a solfege name, then choose its equivalent. Answer labels use the requested format regardless of the note names chosen in Settings, so the translation stays a useful exercise.',
         <div className="note-sequence">{text('Sol → G', 'Sol → G')} · A → {text('Lá', 'La')}</div>),
     ],
     'nome-figuras': [
@@ -107,19 +109,19 @@ export function ModuleOneLesson({ id, onExit, onPractice }: LessonProps & { id: 
         'A whole note has an open head and no stem. A half note has an open head and a stem. With a quarter-note beat, they last four and two beats. Two half notes last as long as one whole note.',
         rhythms(['whole', 'half'])),
       step('Semínima e colcheia', 'Quarter and eighth notes',
-        'A semínima tem cabeça preenchida e haste. A colcheia acrescenta um colchete. Nesses exemplos, a semínima dura um tempo e a colcheia meio tempo: cabem duas colcheias em uma semínima.',
+        'A semínima tem cabeça preenchida e haste. A colcheia acrescenta um colchete (também chamado bandeirola). Nesses exemplos, a semínima dura um tempo e a colcheia meio tempo: cabem duas colcheias em uma semínima.',
         'A quarter note has a filled head and stem. An eighth note adds one flag. Here a quarter note lasts one beat and an eighth note half a beat: two eighth notes fit into one quarter note.',
         rhythms(['quarter', 'eighth'])),
       step('Conte os colchetes', 'Count the flags',
-        'Semicolcheia: dois colchetes. Fusa: três. Semifusa: quatro. Cada colchete a mais divide a duração pela metade. Em grupos, barras podem substituir os colchetes; neste jogo as figuras aparecem isoladas.',
-        'A sixteenth note has two flags, a thirty-second note three, and a sixty-fourth note four. Each extra flag halves the duration. Beams can replace flags in groups; this quiz shows individual notes.',
+        'Semicolcheia: dois colchetes. Fusa: três. Semifusa: quatro. Cada colchete a mais divide a duração pela metade. Em grupos, barras de ligação substituem os colchetes; neste jogo as figuras aparecem isoladas.',
+        'A sixteenth note has two flags, a thirty-second note three, and a sixty-fourth note four. Each extra flag halves the duration. In groups, beams replace the flags; this quiz shows individual notes.',
         rhythms(['sixteenth', 'thirty-second', 'sixty-fourth'])),
       step('Na guitarra', 'On the guitar',
         'Você pode tocar a mesma nota com durações diferentes. Conte quatro pulsos iguais: deixe a nota soar durante os quatro, depois tente um som em cada pulso. A nota pode ser igual; o ritmo muda.',
         'You can play the same pitch with different durations. Count four steady beats: let a note ring across all four, then try one note on each beat. The pitch can stay the same while the rhythm changes.',
         <div className="note-sequence">1 · 2 · 3 · 4</div>),
       step('Como jogar', 'How to play',
-        'Veja a cabeça, a haste e o número de colchetes. Escolha o nome da figura, não o nome de uma nota como Dó ou Ré. O retorno mostra a duração usando a semínima como unidade de tempo.',
+        'Veja a cabeça, a haste e o número de colchetes. Escolha o nome da figura, não o nome de uma nota como Dó ou Ré. Depois da resposta, você vê a duração usando a semínima como unidade de tempo.',
         'Look at the notehead, stem and number of flags. Choose the rhythm symbol’s name, not a pitch name such as C or D. Feedback gives its duration using a quarter-note beat.',
         <RhythmFigure value="eighth" label={text('Exemplo: colcheia', 'Example: eighth note')} />),
     ],
@@ -141,7 +143,7 @@ export function ModuleOneLesson({ id, onExit, onPractice }: LessonProps & { id: 
         'Here C in space 3 moves down to B on line 3, then A in space 2. Each move to the neighboring staff position is one step through the natural-note sequence.',
         staff(['c/5', 'b/4', 'a/4'])),
       step('Desça na mesma corda', 'Go down on one string',
-        'Na corda mi aguda, Si na casa 7, Lá na 5 e Sol na 3 formam uma sequência descendente. Passos entre notas naturais nem sempre ocupam o mesmo número de casas: Mi–Fá e Si–Dó ficam a uma casa de distância.',
+        'Na corda Mi aguda, Si na casa 7, Lá na 5 e Sol na 3 formam uma sequência descendente. Passos entre notas naturais nem sempre ocupam o mesmo número de casas: Mi–Fá e Si–Dó ficam a uma casa de distância.',
         'On the high E string, B at fret 7, A at 5 and G at 3 form a descending sequence. Natural-note steps do not always span the same number of frets: E–F and B–C are one fret apart.',
         <Fretboard positions={[7, 5, 3].map(fret => ({ string: 0, fret }))} highlightFirst={false} />),
       step('Como jogar', 'How to play',
@@ -172,7 +174,7 @@ export function ModuleOneLesson({ id, onExit, onPractice }: LessonProps & { id: 
         'Timbre helps distinguish instruments playing the same pitch. Clean and distorted guitars have different tone colors. In practice, one action can change several properties; identify the one highlighted in the description.',
         property('timbre', 'piano · guitarra · flauta', 'piano · guitar · flute')),
       step('Como jogar', 'How to play',
-        'Leia cada situação e escolha altura, duração, intensidade ou timbre. Não é necessário ouvir áudio. Pergunte: mudou a nota, o tempo que ela soa, o volume ou o caráter do som? O retorno explica a resposta.',
+        'Leia cada situação e escolha altura, duração, intensidade ou timbre. Não é necessário ouvir áudio. Pergunte: mudou a nota, o tempo que ela soa, o volume ou o caráter do som? Depois da resposta, você vê a explicação.',
         'Read each scenario and choose pitch, duration, loudness or timbre. No audio is required. Ask: did the pitch, length, volume or tone color change? Feedback explains the answer.',
         property('duration', '“A nota termina mais cedo.”', '“The note ends sooner.”')),
     ],
@@ -194,7 +196,7 @@ export function ModuleOneLesson({ id, onExit, onPractice }: LessonProps & { id: 
         'There is no black key between E and F, or between B and the next C. These natural-note pairs are one semitone apart. The other neighboring white-key pairs have a black key between them.',
         keyboard('E')),
       step('O mesmo mapa na guitarra', 'The same notes on guitar',
-        'Os nomes das notas são os mesmos em qualquer instrumento. Na guitarra, cada casa muda a altura em um semitom. Na corda mi aguda, Mi e Fá ficam nas casas 0 e 1; Fá e Sol ficam nas casas 1 e 3.',
+        'Os nomes das notas são os mesmos em qualquer instrumento. Na guitarra, cada casa muda a altura em um semitom. Na corda Mi aguda, Mi e Fá ficam nas casas 0 e 1; Fá e Sol ficam nas casas 1 e 3.',
         'Note names are the same across instruments. On guitar, each fret changes pitch by one semitone. On the high E string, E and F are at frets 0 and 1; F and G are at frets 1 and 3.',
         <Fretboard positions={[0, 1, 3].map(fret => ({ string: 0, fret }))} highlightFirst={false} />),
       step('Como jogar', 'How to play',

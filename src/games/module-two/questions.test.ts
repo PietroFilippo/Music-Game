@@ -97,6 +97,13 @@ describe('sharps and flats question bank', () => {
     }
   });
 
+  it('gives every choice for a marked fret two names, as the answer has', () => {
+    for (const question of pool.filter(q => q.id.startsWith('mark-'))) {
+      if (question.answer.kind !== 'choice') throw new Error('expected choices');
+      for (const choice of question.answer.choices) expect(choice.label).toMatch(/^[A-G]♯ \/ [A-G]♭$/);
+    }
+  });
+
   it('names marked frets and staff notes correctly', () => {
     for (const question of pool) {
       if (question.id.startsWith('mark-')) {
@@ -199,6 +206,29 @@ describe('intervals question bank', () => {
     }
   });
 
+  it('writes the upper note with the accidental of the interval', () => {
+    const altered = pool.filter(q => /^(name|find)-/.test(q.id) && !naturalAt(q.notation!));
+    expect(altered.length).toBeGreaterThan(20);
+    for (const question of altered) {
+      const semitones = Number(question.id.split('-')[1]);
+      // Above a natural root, minor intervals and the 4th above F (B♭) take a flat, as the ♭5 does; the others a sharp.
+      expect(question.notation!.flat, question.id).toBe([1, 3, 5, 6, 8, 10].includes(semitones));
+    }
+  });
+
+  it('offers four neighboring sizes, with the answer at any place among them', () => {
+    const places = new Set<number>();
+    for (let i = 0; i < 6; i++) for (const question of createQuestionPool('intervalos', 'en', 'letter')) {
+      if (question.answer.kind !== 'choice' || !/^(name|spell)-/.test(question.id)) continue;
+      const sizes = question.answer.choices.map(c => Number(c.value)).sort((a, b) => a - b);
+      expect(sizes.map(s => s - sizes[0])).toEqual([0, 1, 2, 3]);
+      expect(sizes[0]).toBeGreaterThanOrEqual(1);
+      expect(sizes[3]).toBeLessThanOrEqual(12);
+      places.add(sizes.indexOf(Number(question.answer.correct)));
+    }
+    expect([...places].sort()).toEqual([0, 1, 2, 3]);
+  });
+
   it('uses every interval size in each fretboard question type', () => {
     const sizes = (prefix: string) => new Set(pool.filter(q => q.id.startsWith(prefix)).map(q => q.id.split('-')[1]));
     expect(sizes('name-').size).toBe(12);
@@ -246,6 +276,8 @@ describe('scales question bank', () => {
       const expected = Array.from({ length: 6 }, (_, string) => ({ string, fret: soundingMidi(root) + semitones - [64, 59, 55, 50, 45, 40][string] }))
         .filter(p => p.fret >= 0 && p.fret <= 12);
       expect(question.answer.accepts).toEqual(expected);
+      // The same degree an octave up is above the root too: the prompt says which one it wants.
+      expect(question.prompt).toMatch(degree === 8 ? /one octave above R/ : /nearest/);
     }
   });
 

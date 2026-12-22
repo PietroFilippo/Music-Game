@@ -3,7 +3,7 @@ import { inversionOf, voiceLeadingDistance } from '../../music/chord-shapes';
 import { chordNotes, spellsCleanly, TRIADS } from '../../music/chords';
 import { parsePositionKey, pitchClassAt, soundingMidi, type FretPosition } from '../../music/guitar';
 import { majorTriads } from '../../music/harmony';
-import { spelledPitchClass } from '../../music/notes';
+import { spelledPitchClass, type Accidental, type LetterNote } from '../../music/notes';
 import { noteKey } from '../fretboard/model';
 import { ARPEGGIO_EXAMPLES } from './arpeggios';
 import { MAJOR_KEYS, PROGRESSIONS } from './progressions';
@@ -43,9 +43,11 @@ describe('module 3 banks', () => {
         });
         if (q.answer.kind === 'choice') {
           const { choices, correct } = q.answer;
-          expect(choices).toHaveLength(4);
-          expect(new Set(choices.map(o => o.value)).size).toBe(4);
-          expect(new Set(choices.map(o => o.label)).size).toBe(4);
+          // Three inversions, and two arpeggio qualities: a choice that is never right would only be a giveaway.
+          const count = q.id.startsWith('inversion-') ? 3 : id === 'arpejos-triades' && q.id.startsWith('quality-') ? 2 : 4;
+          expect(choices).toHaveLength(count);
+          expect(new Set(choices.map(o => o.value)).size).toBe(count);
+          expect(new Set(choices.map(o => o.label)).size).toBe(count);
           expect(choices.filter(o => o.value === correct)).toHaveLength(1);
         } else {
           expect(q.answer.accepts.length).toBeGreaterThan(0);
@@ -83,7 +85,31 @@ describe('module 3 banks', () => {
         const target = soundingMidi(root) + TRIADS[q.chord.quality].tones[i].semitones;
         const expected = [64, 59, 55, 50, 45, 40].map((open, string) => ({ string, fret: target - open })).filter(p => p.fret >= 0 && p.fret <= 12);
         expect(q.answer.accepts).toEqual(expected);
+        // The same tone an octave up is above the root too: the prompt says which one it wants.
+        expect(q.prompt).toContain('nearest');
       }
+    }
+  });
+
+  it('offers spelled notes in two letters, two natural and two altered, so none stands out', () => {
+    for (const q of createQuestionPool('triades', 'en', 'letter').filter(q => q.id.startsWith('spell-'))) {
+      if (q.answer.kind !== 'choice') throw new Error('expected choices');
+      const values = q.answer.choices.map(o => o.value);
+      expect(new Set(values.map(v => v[0])).size, q.id).toBe(2);
+      expect(values.filter(v => v.length > 1), q.id).toHaveLength(2);
+    }
+  });
+
+  it('asks which chord has the three notes among chords that never share all of them', () => {
+    const tones = (value: string) => {
+      const [root, quality] = value.split('-') as [string, keyof typeof TRIADS];
+      return chordNotes({ letter: root[0] as LetterNote, accidental: root.slice(1) as Accidental }, TRIADS[quality])!.map(noteKey).sort().join(' ');
+    };
+    for (const q of createQuestionPool('inversoes-triades', 'en', 'letter').filter(q => q.id.startsWith('chord-'))) {
+      if (q.answer.kind !== 'choice' || q.answer.visual.kind !== 'board') throw new Error('expected a board');
+      const shown = [...new Set(q.answer.visual.board.markers!.map(m => m.label!.replace('♯', '#').replace('♭', 'b')))].sort().join(' ');
+      expect(q.answer.choices.filter(o => tones(o.value) === shown).map(o => o.value)).toEqual([q.answer.correct]);
+      expect(q.prompt).not.toContain('root');
     }
   });
 
@@ -124,6 +150,13 @@ describe('module 3 banks', () => {
           expect(q.reveal!.markers![i].string).toBe(m.string);
         });
       }
+    }
+  });
+
+  it('gives every choice for a numeral its quality, so only the root decides', () => {
+    for (const q of createQuestionPool('triades-progressoes', 'en', 'letter').filter(q => q.id.startsWith('degree-'))) {
+      if (q.answer.kind !== 'choice') throw new Error('expected choices');
+      for (const o of q.answer.choices) expect(o.value.split('-')[1], q.id).toBe(q.chord.quality);
     }
   });
 

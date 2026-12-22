@@ -42,8 +42,9 @@ export const describeChord = (c: Copy, e: Pick<TriadExample, 'root' | 'quality'>
 const RARE = new Set(['E#', 'B#', 'Fb', 'Cb']);
 /**
  * The note plus three distractors: the same letter with another accidental
- * (E against E♭ tests the quality, not just the letter count), and neighbors by
- * letter, mixing natural and altered spellings so no choice stands out.
+ * (E against E♭ tests the quality, not just the letter count), and a
+ * neighboring letter, natural and altered. Two letters twice, two naturals and
+ * two altered notes: nothing stands out.
  */
 export const noteChoices = (c: Copy, note: SpelledNote): Choice[] => {
   const index = LETTERS.indexOf(note.letter);
@@ -60,10 +61,13 @@ export const noteChoices = (c: Copy, note: SpelledNote): Choice[] => {
   };
   const sameLetter = near([0]);
   take(sameLetter.find(n => free(n) && !n.accidental !== !note.accidental) ?? sameLetter.find(free));
-  const neighbors = near([-1, 1]);
-  take(neighbors.find(n => free(n) && n.accidental));
-  take(neighbors.find(n => free(n) && !n.accidental));
-  neighbors.forEach(take);
+  // One of the two neighbors always has both spellings left; the other may share a sound with the note (D♯ and E♭).
+  const [natural, altered] = shuffle([-1, 1])
+    .map(d => [near([d]).find(n => free(n) && !n.accidental), near([d]).find(n => free(n) && n.accidental)])
+    .find(pair => pair.every(Boolean)) ?? [];
+  take(natural);
+  take(altered);
+  near([-1, 1]).forEach(take);
   return shuffle([note, ...picked]).map(n => ({ value: noteKey(n), label: c.spelled(n) }));
 };
 /** A shape with only the asked position marked "?", so its degree cannot be found by elimination. */

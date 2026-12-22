@@ -33,7 +33,7 @@ const COPY: Record<Language, StepCopy[]> = {
     },
     {
       title: 'Na guitarra',
-      text: 'As três ficam na primeira posição: Sol é a 3ª corda solta, Lá é a 3ª corda na casa 2 e Si é a 2ª corda solta. São algumas das primeiras notas que guitarristas aprendem a ler. No jogo, depois de responder, você vê a posição em tablatura e no braço.',
+      text: 'As três ficam na primeira posição (a mão no começo do braço, casas 0 a 4): Sol é a 3ª corda solta, Lá é a 3ª corda na casa 2 e Si é a 2ª corda solta. São algumas das primeiras notas que guitarristas aprendem a ler. No jogo, depois de responder, você vê a posição em tablatura e no braço.',
     },
     {
       title: 'Como jogar',
@@ -59,7 +59,7 @@ const COPY: Record<Language, StepCopy[]> = {
     },
     {
       title: 'On the guitar',
-      text: 'All three sit in first position: G is the open 3rd string, A is the 3rd string at fret 2, and B is the open 2nd string. They are among the first notes guitarists learn to read. In the game, after answering you see the position in tab and on the fretboard.',
+      text: 'All three sit in first position (hand at the nut, frets 0–4): G is the open 3rd string, A is the 3rd string at fret 2, and B is the open 2nd string. They are among the first notes guitarists learn to read. In the game, after answering you see the position in tab and on the fretboard.',
     },
     {
       title: 'How to play',

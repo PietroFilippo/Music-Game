@@ -55,7 +55,7 @@ export function scaleQuestions(c: Copy): ModuleTwoQuestion[][] {
     SCALES[kind].steps.map(s => (s === 2 ? text('T', 'W') : text('S', 'H'))).join(' ');
   const notesText = (notes: SpelledNote[]) => notes.map(n => c.shortSpelled(n)).join(' ');
   const degreeNames = (kind: ScaleKind) => SCALES[kind].degrees;
-  const ordinal = (degree: number) => text(`${degree}º grau`, `degree ${degree}`);
+  const ordinal = (degree: number) => text(degree === 8 ? 'grau 8' : `${degree}º grau`, `degree ${degree}`);
   const board = (markers: FretMarker[]): BoardView => ({ markers, stringLabels: 'name', showFretNumbers: true });
   // The whole scale, with one degree highlighted.
   const shapeBoard = (key: Key, highlight?: number) => board(scaleShape(key.position, key.kind).map(({ position, degree }, i) => ({
@@ -103,10 +103,12 @@ export function scaleQuestions(c: Copy): ModuleTwoQuestion[][] {
     const answer = degree === 8 ? key.root : notes[degree - 1];
     return {
       id: `find-${noteKey(key.root)}-${key.kind}-${degree}-${positionKey(key.position)}`,
-      prompt: text(
-        `Toque o ${ordinal(degree)} de ${keyName(key)}, acima da fundamental (R).`,
-        `Tap ${ordinal(degree)} of ${keyName(key)}, above the root (R).`,
-      ),
+      // Higher octaves of the same degree are also above the root, so the prompt asks for the nearest.
+      prompt: degree === 8
+        ? text(`Toque o grau 8 de ${keyName(key)}: a fundamental uma oitava acima de R.`,
+          `Tap degree 8 of ${keyName(key)}: the root one octave above R.`)
+        : text(`Toque o ${ordinal(degree)} de ${keyName(key)} mais próximo acima da fundamental (R).`,
+          `Tap the nearest degree ${degree} of ${keyName(key)} above the root (R).`),
       answer: { kind: 'board', board: board([{ ...key.position, label: 'R', tone: 'root' }]), accepts },
       explanation: text(
         `${ordinal(degree)} = ${c.spelled(answer)} (${label}), ${semitones} semitons acima da fundamental. ${keyName(key)}: ${notesText(notes)}.`,

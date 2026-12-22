@@ -57,6 +57,27 @@ export function shortNoteLabel(letter: LetterNote, notation: Notation, language:
   return noteLabel(letter, notation === 'solfege' ? 'solfege' : 'letter', language);
 }
 
+/**
+ * Lesson prose in the learner's note names. Portuguese text is written in
+ * solfège and English text in letters; this swaps the names when the setting
+ * asks for the other kind only. "Both" keeps the text as written: the diagrams
+ * and choices carry the second name. Names in lowercase ("clave de sol") and
+ * letters joined together ("EADGBE") are left alone.
+ */
+export function inNotation(prose: string, notation: Notation, language: Language): string {
+  if (language === 'pt') {
+    if (notation !== 'letter') return prose;
+    return prose.replace(/(^|\P{L})(Dó|Ré|Mi|Fá|Sol|Lá|Si)(?!\p{L})/gu,
+      (_, before: string, name: string) => before + LETTERS.find(l => PT_SOLFEGE[l] === name)!);
+  }
+  if (notation !== 'solfege') return prose;
+  // "A" opening a sentence is the article, except in the name of a scale: "A natural minor".
+  return prose.replace(/(^|[^A-Za-z])([A-G])(?![A-Za-z])/g, (found, before: string, letter: LetterNote, at: number) =>
+    letter === 'A' && /(^|[.:?!“(]\s*)$/.test(prose.slice(0, at) + before) && /^ (?!natural minor)[a-z0-9]/.test(prose.slice(at + found.length))
+      ? found
+      : before + EN_SOLFEGE[letter]);
+}
+
 export function naturalForPitchClass(pitchClass: number): LetterNote | null {
   return LETTERS.find(l => PITCH_CLASS[l] === pitchClass) ?? null;
 }

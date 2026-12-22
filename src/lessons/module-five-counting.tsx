@@ -103,8 +103,8 @@ export function CountingLesson({ id, onExit, onPractice }: LessonProps & { id: C
         <>
           Duas colcheias no mesmo tempo são unidas por uma barra de ligação; uma colcheia sozinha leva bandeirola.
           As colcheias são agrupadas para mostrar os tempos: aqui, uma dupla por tempo, com a primeira colcheia no
-          número e a segunda no “e”. Em partituras você também vai ver quatro colcheias numa barra só, cobrindo meio
-          compasso de 4/4 (do 1 ao 2, ou do 3 ao 4); a barra não atravessa o meio do compasso, entre o 2 e o 3. Na
+          número e a segunda no “e”. Em partituras você também vai ver quatro colcheias numa só barra de ligação, cobrindo meio
+          compasso de 4/4 (do 1 ao 2, ou do 3 ao 4); ela não atravessa o meio do compasso, entre o 2 e o 3. Na
           contagem escrita, todo tempo tem o seu número e o “e” só aparece onde uma nota ou pausa começa: esta linha
           se conta {saidCounts(beamed)}.
         </>,
@@ -226,7 +226,7 @@ export function CountingLesson({ id, onExit, onPractice }: LessonProps & { id: C
           think in eighths, “1 & 2 &”: pick on 1, hold through the “&” and 2, and play the eighth on the “&” of 2. In
           the written count every beat gets its number, written even when the note only keeps sounding on it, and the
           “&” appears only where something starts. So the pair is written “1 2 &”, and this line is counted{' '}
-          {saidCounts(dottedPair)}. Many method books put a count the note only holds through in parentheses, as in
+          {saidCounts(dottedPair)}. Many method books put a count the note only holds through in parentheses, as in{' '}
           <Said text="1 (2) &" spoken="1, 2 in parentheses, and of 2" />; here parentheses mark silence only. A dotted quarter
           can also start on 2 and cross the middle of the measure, {saidCounts(dottedOnTwo)}: count the 3 anyway. With alternate picking, the eighth on the “&” is an upstroke.
         </>,
@@ -283,7 +283,7 @@ export function CountingLesson({ id, onExit, onPractice }: LessonProps & { id: C
         <>
           Uma curva entre duas notas diferentes não é uma ligadura de valor: é uma ligadura de expressão, o ligado.
           Nela as duas notas soam, mas só a primeira é palhetada; a segunda sai da mão que pressiona as cordas, com
-          ligado ascendente (martelada), ligado descendente (puxada) ou slide, assunto do Módulo 6. Para não confundir: a mesma nota dos dois lados da curva é
+          ligado ascendente (hammer-on), ligado descendente (pull-off) ou slide, assunto do Módulo 6. Para não confundir: a mesma nota dos dois lados da curva é
           ligadura de valor, tocada uma vez só; notas diferentes, ligado. Aqui, {n('g/4')} com ligadura para {n('g/4')} soa
           uma vez por 4 tempos; {n('g/4')} ligado a {n('a/4')} são duas notas.
         </>,
@@ -306,7 +306,7 @@ export function CountingLesson({ id, onExit, onPractice }: LessonProps & { id: C
         <>
           Leia esta linha na primeira posição: {route(dotKeys)}. Conte em colcheias, “1 e 2 e…”, e palhete só onde
           uma nota começa: {saidCounts(dotExercise)}. A semínima pontuada segura pelo 2 e a colcheia entra no “e”;
-          a mínima do 3 está ligada à colcheia do compasso seguinte, então segure {n('e/4')} pela barra até o 1 e só
+          a mínima do 3 está ligada à colcheia do compasso seguinte, então segure {n('e/4')} por cima da barra de compasso até o 1 e só
           palhete de novo no “e” do 1. Toque devagar três vezes, com palhetada alternada, e confira com Ouvir.
         </>,
         <>
