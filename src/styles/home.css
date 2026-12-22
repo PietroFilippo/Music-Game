@@ -91,7 +91,7 @@
    last card that would sit alone spans two columns. */
 @media (min-width: 1600px) {
   .home-modules { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .home-mod:first-child:nth-last-child(5) { grid-row: span 2; align-self: stretch; }
+  .home-mod:first-child:nth-last-child(5) { grid-row: span 2; }
   .home-mod:last-child:nth-child(3n + 2):not(:nth-child(5)) { grid-column: span 2; container-name: home-mod home-wide; }
 }
 
