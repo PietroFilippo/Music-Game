@@ -215,7 +215,8 @@ describe('review entry on module cards', () => {
   });
 
   it('counts the days to the next review', () => {
-    recordAttempt('oitavas', 'octave-5:3', 'correct', 900);
+    // Right yesterday and, when it came due, right again today: box 3.
+    recordAttempt('oitavas', 'octave-5:3', 'correct', 900, Date.now() - 86_400_000);
     recordAttempt('oitavas', 'octave-5:3', 'correct', 900);
     const { module2 } = showMenu('pt');
     expect(module2.getByText('Nada para revisar hoje')).toBeDefined();

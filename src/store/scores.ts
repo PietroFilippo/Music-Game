@@ -1,17 +1,19 @@
 import { DIFFICULTIES, type Difficulty, type GameId, type PlayRecord, type ScoreRecord } from '../types';
+import { hasOwn, setOwn } from './attempts';
 import { readStored, removeStored, writeStored } from './storage';
 
 const KEY = 'musicgame.scores';
 /** The storage key, so other tabs' changes can be noticed. */
 export const SCORES_KEY = KEY;
 
-const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const isPercent = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 100;
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 const isObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
 function readHistory(value: unknown): PlayRecord[] {
   if (!Array.isArray(value)) return [];
-  return value.filter(isObject).filter(p => isNumber(p.percent) && typeof p.date === 'string')
+  return value.filter(isObject).filter(p => isPercent(p.percent) && typeof p.date === 'string')
     .map(p => ({
       percent: p.percent as number,
       date: p.date as string,
@@ -29,15 +31,23 @@ export function parseScores(saved: unknown): Scores {
   if (!isObject(saved)) return {};
   const all: Scores = {};
   for (const [id, rec] of Object.entries(saved)) {
-    if (!isObject(rec) || !isNumber(rec.best) || !isNumber(rec.last) || !isNumber(rec.plays)) continue;
-    all[id as GameId] = {
+    if (!isObject(rec) || !isPercent(rec.best) || !isPercent(rec.last) || !isCount(rec.plays)) continue;
+    setOwn(all as Record<string, ScoreRecord>, id, {
       gameId: id as GameId, best: rec.best, last: rec.last, plays: rec.plays, history: readHistory(rec.history),
-    };
+    });
   }
   return all;
 }
 
-const readAll = (): Scores => parseScores(readStored(KEY));
+// Checked scores by the saved value they came from: the same object as long as nothing was saved since.
+const checked = new WeakMap<object, Scores>();
+function readAll(): Scores {
+  const saved = readStored(KEY);
+  if (!isObject(saved)) return {};
+  let scores = checked.get(saved);
+  if (!scores) checked.set(saved, scores = parseScores(saved));
+  return { ...scores };
+}
 
 /** Every saved score record, for exporting progress. */
 export const allScores = readAll;
@@ -57,9 +67,9 @@ export function mergeScores(current: Scores, incoming: Scores): { merged: Scores
   let newPlays = 0;
   let topics = 0;
   for (const [id, imported] of Object.entries(incoming) as [GameId, ScoreRecord][]) {
-    const mine = current[id];
+    const mine = hasOwn(current, id) ? current[id] : undefined;
     if (!mine) {
-      merged[id] = imported;
+      setOwn(merged as Record<string, ScoreRecord>, id, imported);
       newPlays += imported.plays;
       topics += 1;
       continue;
@@ -84,7 +94,8 @@ export function mergeScores(current: Scores, incoming: Scores): { merged: Scores
 }
 
 export function getScore(id: GameId): ScoreRecord | undefined {
-  return readAll()[id];
+  const all = readAll();
+  return hasOwn(all, id) ? all[id] : undefined;
 }
 
 export function recordScore(id: GameId, percent: number, difficulty: Difficulty): ScoreRecord {

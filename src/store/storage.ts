@@ -2,10 +2,21 @@
 // Reads then behave as if nothing was saved and writes are skipped, so the app
 // keeps working for the current visit.
 
+// The last value parsed for each key, with the text it came from. Home and Stats
+// ask for scores and answers topic by topic, and the answer history can reach a
+// megabyte, so it is parsed again only when the saved text has changed.
+const parsed = new Map<string, { raw: string; value: unknown }>();
+
+/** The saved value, or undefined. It is shared between calls: copy it before changing anything in it. */
 export function readStored(key: string): unknown {
   try {
     const raw = window.localStorage.getItem(key);
-    return raw === null ? undefined : JSON.parse(raw);
+    if (raw === null) return undefined;
+    const known = parsed.get(key);
+    if (known?.raw === raw) return known.value;
+    const value: unknown = JSON.parse(raw);
+    parsed.set(key, { raw, value });
+    return value;
   } catch {
     return undefined;
   }

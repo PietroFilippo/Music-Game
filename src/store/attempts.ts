@@ -13,9 +13,12 @@ export type Box = 1 | 2 | 3 | 4 | 5;
 
 // Days until an item is due again, by box, counted in calendar days from its
 // last answer: box 1 is due at once, box 2 the next day, then 3, 7 and 14 days.
-// A correct answer moves an item up one box; a miss or timeout sends it back to
-// box 1. Calendar days rather than 24-hour periods, so an item answered in the
-// evening is due the next morning.
+// A correct answer moves an item up one box if it was due; a miss or timeout
+// sends it back to box 1. Quizzes also ask questions that are not due, and small
+// pools repeat within one deck: a correct answer then restarts the interval but
+// keeps the box, or a single play could push an item to box 5 with no spacing.
+// Calendar days rather than 24-hour periods, so an item answered in the evening
+// is due the next morning.
 export const BOX_INTERVAL_DAYS: Readonly<Record<Box, number>> = { 1: 0, 2: 1, 3: 3, 4: 7, 5: 14 };
 
 export interface ItemRecord {
@@ -41,8 +44,11 @@ const isBox = (value: unknown): value is Box => Number.isInteger(value) && (valu
 /** Records saved before scheduling have no box: each correct answer since the last miss is one step up from box 1. */
 export const boxFromStreak = (streak: number): Box => Math.min(5, 1 + streak) as Box;
 
-export function nextBox(previous: Box | undefined, result: AttemptResult): Box {
-  return result === 'correct' ? Math.min(5, (previous ?? 1) + 1) as Box : 1;
+/** The box after an answer. `due`: whether the item was due when answered; a first answer always counts as due. */
+export function nextBox(previous: Box | undefined, result: AttemptResult, due = true): Box {
+  if (result !== 'correct') return 1;
+  if (previous !== undefined && !due) return previous;
+  return Math.min(5, (previous ?? 1) + 1) as Box;
 }
 
 // Saved data may be hand-edited, truncated or from an older version. A record
@@ -59,9 +65,10 @@ function readItem(raw: unknown): ItemRecord | null {
   return { seen, correct, streak, last: last as AttemptResult, lastSeen, avgMs, box: box ?? boxFromStreak(streak) };
 }
 
+// A copy of the saved history's outer object, so a change to it cannot reach the shared one (see readStored).
 function readAll(): Attempts {
   const saved = readStored(KEY);
-  return isObject(saved) ? saved as Attempts : {};
+  return isObject(saved) ? { ...saved } as Attempts : {};
 }
 
 type AllItems = Partial<Record<GameId, Record<string, ItemRecord>>>;
@@ -188,7 +195,7 @@ export function recordAttempt(gameId: GameId, itemId: string, result: AttemptRes
     last: result,
     lastSeen: new Date(now).toISOString(),
     avgMs: Math.round((prev?.avgMs ?? 0) + (Math.max(0, ms) - (prev?.avgMs ?? 0)) / seen),
-    box: nextBox(prev?.box, result),
+    box: nextBox(prev?.box, result, !prev || dueAt(prev) <= now),
   };
   // Only this item is rewritten; other records keep their saved form.
   const updated = { ...items };
@@ -198,15 +205,21 @@ export function recordAttempt(gameId: GameId, itemId: string, result: AttemptRes
   return next;
 }
 
-export function getAttempts(gameId: GameId): Record<string, ItemRecord> {
-  const all = readAll();
-  const items = hasOwn(all, gameId) ? all[gameId] : undefined;
+// Checked records by the saved topic they came from: the same object as long as nothing was saved since.
+const checkedItems = new WeakMap<object, Readonly<Record<string, ItemRecord>>>();
+
+export function getAttempts(gameId: GameId): Readonly<Record<string, ItemRecord>> {
+  const all = readStored(KEY);
+  const items = isObject(all) && hasOwn(all, gameId) ? all[gameId] : undefined;
   if (!isObject(items)) return {};
+  const known = checkedItems.get(items);
+  if (known) return known;
   const out: Record<string, ItemRecord> = {};
   for (const [id, raw] of Object.entries(items)) {
     const item = readItem(raw);
     if (item) setOwn(out, id, item);
   }
+  checkedItems.set(items, out);
   return out;
 }
 

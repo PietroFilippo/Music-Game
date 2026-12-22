@@ -28,11 +28,31 @@ describe('per-question answer history', () => {
 const at = (day: number, hour = 12) => new Date(2026, 9, day, hour).getTime();
 
 describe('Leitner scheduling', () => {
-  it('moves an item up one box per correct answer and back to box 1 on a miss or timeout', () => {
-    const results = ['correct', 'correct', 'correct', 'correct', 'correct', 'wrong', 'correct', 'timeout'] as const;
-    expect(results.map(result => recordAttempt('pauta-i', 'g/4', result, 500).box)).toEqual([2, 3, 4, 5, 5, 1, 2, 1]);
+  it('moves a due item up one box per correct answer and back to box 1 on a miss or timeout', () => {
+    // Each answer falls on the day the item is due: 1, 3, 7 and 14 days after the one before.
+    const answers = [
+      ['correct', 1, 2], ['correct', 2, 3], ['correct', 5, 4], ['correct', 12, 5], ['correct', 26, 5],
+      ['wrong', 27, 1], ['correct', 27, 2], ['timeout', 28, 1],
+    ] as const;
+    for (const [result, day, box] of answers) expect(recordAttempt('pauta-i', 'g/4', result, 500, at(day)).box, `day ${day}`).toBe(box);
     expect(nextBox(undefined, 'wrong')).toBe(1);
     expect(nextBox(undefined, 'correct')).toBe(2);
+  });
+
+  it('keeps the box when a question is answered right before it is due, however often', () => {
+    // A small pool repeats questions within one deck: the first right answer counts, the others are not spaced.
+    const deck = [8, 8, 9, 20].map(hour => recordAttempt('claves', 'bass', 'correct', 500, at(1, hour)).box);
+    expect(deck).toEqual([2, 2, 2, 2]);
+    expect(dueItems(['claves'], at(2)).map(c => c.itemId)).toEqual(['bass']);
+    expect(recordAttempt('claves', 'bass', 'correct', 500, at(2)).box).toBe(3);
+    // Practised early: still box 3, and the three days run from this answer.
+    expect(recordAttempt('claves', 'bass', 'correct', 500, at(4)).box).toBe(3);
+    expect(dueItems(['claves'], at(6))).toEqual([]);
+    expect(dueItems(['claves'], at(7)).map(c => c.itemId)).toEqual(['bass']);
+    // A miss counts whenever it happens, and getting it right again the same day is a first step back.
+    expect(recordAttempt('claves', 'bass', 'wrong', 500, at(5)).box).toBe(1);
+    expect(recordAttempt('claves', 'bass', 'correct', 500, at(5)).box).toBe(2);
+    expect(recordAttempt('claves', 'bass', 'correct', 500, at(5)).box).toBe(2);
   });
 
   it('schedules each box after its interval in calendar days', () => {
@@ -51,7 +71,8 @@ describe('Leitner scheduling', () => {
   it('ranks due items first, then by box, accuracy and age', () => {
     const play = (gameId: 'pauta-i' | 'claves', itemId: string, results: ('correct' | 'wrong')[], day: number) =>
       results.forEach((result, i) => recordAttempt(gameId, itemId, result, 500, at(day, 8 + i)));
-    play('pauta-i', 'known', ['correct', 'correct', 'correct'], 1); // box 4, due on the 8th
+    play('pauta-i', 'known', ['correct'], 1);                        // box 2, due on the 2nd
+    play('pauta-i', 'known', ['correct'], 2);                        // box 3, due on the 5th
     play('pauta-i', 'fresh', ['correct'], 9);                        // box 2, not due until the 10th
     play('pauta-i', 'missedOnce', ['correct', 'wrong'], 5);          // box 1, accuracy 1/2
     play('claves', 'alwaysMissed', ['wrong', 'wrong'], 6);           // box 1, accuracy 0
@@ -77,8 +98,8 @@ describe('saved answer history', () => {
     recordAttempt('claves', 'treble', 'correct', 500);
     expect(JSON.parse(localStorage.getItem('musicgame.attempts')!)['pauta-i'].c).toEqual(old(3));
     // The next answer continues from the derived box.
-    expect(recordAttempt('pauta-i', 'c', 'correct', 500).box).toBe(5);
-    expect(recordAttempt('pauta-i', 'b', 'wrong', 500)).toMatchObject({ box: 1, seen: 9, correct: 6, streak: 0 });
+    expect(recordAttempt('pauta-i', 'c', 'correct', 500, at(8)).box).toBe(5);
+    expect(recordAttempt('pauta-i', 'b', 'wrong', 500, at(8))).toMatchObject({ box: 1, seen: 9, correct: 6, streak: 0 });
   });
 
   it('skips corrupt and partial records instead of doing arithmetic on them', () => {
