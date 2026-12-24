@@ -22,7 +22,7 @@ describe('the chart lessons', () => {
   it('says how long a chord symbol lasts, and shows G/B with its bass on the neck', () => {
     const { next, copy } = open('cifras-ritmo', 'en');
     expect(copy()).toContain('Here G lasts two measures');
-    next(4);
+    next(3);
     expect(copy()).toContain('here it walks down C, B, A, G, F');
     expect(screen.getAllByText('B').length).toBeGreaterThan(0);
     next(2);

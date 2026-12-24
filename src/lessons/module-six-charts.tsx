@@ -29,7 +29,6 @@ const same = 'slashes' as const;
 const LASTS = chart(m('G'), m(''), m('C D'), m('G'));
 const FREE = chart(m('Em'), m('C'), m('G'), m('D'));
 const WRITTEN = chart(m('G', strums('q 8 8 q q')), m('C', strums('q 8 8~ 8 8 q')), m('D', strums('q qr h')), m('G', strums('hd q')));
-const ARM = chart(m('G', strums('q 8 8 8r 8 8 8')), m('C', strums('q 8 8 8r 8 8 8')));
 const BASS_WALK = chart(m('C'), m('G/B'), m('Am'), m('Am/G'), m('F'));
 const SIGNS = chart(m('E5'), m('', 'same'), m('N.C.', { strums: [{ duration: 'w', rest: true }] }), m('A5 E5'));
 const CHORD_EXERCISE = chart(
@@ -113,19 +112,6 @@ export function ChartLesson({ id, onExit, onPractice }: LessonProps & { id: Char
           until the “&” of 3.
         </>,
         heard(WRITTEN, STRUM_TEMPO)),
-      step('O braço continua contando', 'Your arm keeps counting',
-        <>
-          Como na palhetada alternada, o braço desce em todo número e sobe em todo “e”, tocando ou não. Assim o ritmo
-          escrito já diz a direção: aqui, baixo no 1, baixo e cima no 2, só cima no “e” do 3 (no 3 o braço desce sem tocar nas
-          cordas), baixo e cima no 4. É uma das levadas mais usadas para acompanhar canções.
-        </>,
-        <>
-          As in alternate picking, the arm goes down on every number and up on every “&”, whether it plays or not. So the
-          written rhythm already tells you the direction: here, down on 1, down and up on 2, only up on the “&” of 3 (on 3
-          the arm comes down without touching the strings), down and up on 4. It is one of the most common strums for
-          backing songs.
-        </>,
-        heard(ARM, STRUM_TEMPO)),
       step('Uma barra na cifra: o baixo', 'A slash in the symbol: the bass',
         <>
           Em G/B, antes da barra vem o acorde e depois dela, a nota mais grave: G com B no baixo. É assim que um
@@ -157,12 +143,18 @@ export function ChartLesson({ id, onExit, onPractice }: LessonProps & { id: Char
         heard(SIGNS, STRUM_TEMPO)),
       step('No seu instrumento', 'On your guitar',
         <>
-          Toque esta partitura com a mesma levada do passo 4, enquanto o baixo desce de {c.spelled({ letter: 'G', accidental: '' })} para {c.spelled({ letter: 'F', accidental: '#' })} e {c.spelled({ letter: 'E', accidental: '' })}. No D/F♯, o T é o polegar por cima do braço; se
-          ele não alcançar, toque D. Os dois pontos no fim mandam repetir desde o começo: o próximo tópico trata disso.
+          Como na palhetada alternada, o braço desce em todo número e sobe em todo “e”, tocando ou não. Assim o ritmo já diz a
+          direção: baixo no 1, baixo e cima no 2, só cima no “e” do 3 (no 3 o braço desce sem tocar nas cordas), baixo e cima no 4. É
+          uma das levadas mais usadas para acompanhar canções. O baixo desce de {c.spelled({ letter: 'G', accidental: '' })} para {c.spelled({ letter: 'F', accidental: '#' })} e{' '}
+          {c.spelled({ letter: 'E', accidental: '' })}. No D/F♯, o T é o polegar por cima do braço; se ele não alcançar, toque D. As barras com dois pontos
+          mandam repetir o trecho: o próximo tópico trata disso.
         </>,
         <>
-          Play this chart with the same strum as in step 4, while the bass walks down from {c.spelled({ letter: 'G', accidental: '' })} to {c.spelled({ letter: 'F', accidental: '#' })} and {c.spelled({ letter: 'E', accidental: '' })}. In D/F♯, T is the thumb over the top of the neck; if it does
-          not reach, play D. The two dots near the end send you back to the start: the next topic is about that.
+          As in alternate picking, the arm goes down on every number and up on every “&”, whether it plays or not. So the rhythm
+          already tells you the direction: down on 1, down and up on 2, only up on the “&” of 3 (on 3 the arm comes down without
+          touching the strings), down and up on 4. It is one of the most common strums for backing songs. The bass walks down
+          from {c.spelled({ letter: 'G', accidental: '' })} to {c.spelled({ letter: 'F', accidental: '#' })} and {c.spelled({ letter: 'E', accidental: '' })}. In D/F♯, T is the thumb over the top of the neck; if it does not reach, play D. The bars
+          with two dots say to repeat the passage: the next topic is about that.
         </>,
         <>
           {heard(CHORD_EXERCISE, 80)}
