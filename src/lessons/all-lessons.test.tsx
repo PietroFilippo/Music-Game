@@ -21,6 +21,7 @@ import { ModuleTwoLesson } from './module-two';
 vi.mock('../components/StaffDiagram', () => ({ StaffDiagram: () => <div>Staff diagram</div> }));
 vi.mock('../components/Staff', () => ({ Staff: () => <div>Staff</div> }));
 vi.mock('../components/MeasureNotation', () => ({ MeasureNotation: () => <div>Measure</div> }));
+vi.mock('../components/ChartNotation', () => ({ ChartNotation: () => <div>Chart</div> }));
 vi.mock('../components/PositionNotation', () => ({ PositionNotation: () => <div>Tab and staff</div> }));
 vi.mock('../components/GuitarTab', () => ({ GuitarTab: () => <div>Tab</div> }));
 

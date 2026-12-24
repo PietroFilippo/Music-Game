@@ -114,6 +114,18 @@ Module 5, reading on the guitar, has ten topics in Portuguese and English ([road
 
 Notes between the naturals are spelled as common keys spell them (F♯, C♯, G♯, B♭, E♭). The quiz draws an 8va bracket and the treble clef with an 8, a measure on the staff without its tab (which would give the answer away), and tints first position on the neck. The 8va and clef-8 questions are answered by tapping the neck: a list holding both the written note and its octave would show which pair to pick. In Low Notes' octave questions every choice plays a different pitch. A First Position deck asks about each note and each phrase once. Screen readers hear where a staff question's note sits ("on the 2nd ledger line below the staff, with a sharp"), its octave sign, or which note of a phrase is ringed, without its name; the same description names Module 2's staff questions.
 
+## Module 6
+
+Module 6, reading real charts, has nine topics in Portuguese and English ([roadmap](docs/ROADMAP.md#module-6-reading-real-charts)), each with a lesson that ends on the guitar and a ten-round quiz. Home suggests it after Modules 3 to 5.
+
+| Topic | Practice |
+| --- | --- |
+| Chord Symbols and Slashes | Which chord sounds at a ringed slash, where a symbol lasts until the next one, over bar lines too; how many times a written rhythm is strummed, with ties and rests; the lowest note of a chord, slash chords among plain ones; what free slashes, written strums, N.C., % and a power chord ask for |
+| Repeats and Jumps | In charts with repeat signs, first and second endings, D.C., D.S., Fine and Coda: the order the measures are played in, how many that makes, which measure comes next after one played for the first, second or third time, and what each sign asks for. Wrong orders come from misreading one sign, and the feedback says which one |
+| Reading a Whole Chart | Eight short charts with a melody in first position, chord symbols, a key, and repeats or jumps: where a ringed note is played, which chord goes with it, on which count it starts, and which measure comes next |
+
+**Tapped rhythms.** Some questions of the rhythm topics are answered by tapping: after a measure of clicks, tap where each note starts, on the screen or with the space bar. The result shows each tap on or beside its note. A steady delay is forgiven, two tries are given and one good one is enough. **Charts** can be heard after answering and in the lessons: Listen plays the repeats and jumps as written, and a light follows the measure.
+
 ## Exercises and warm-ups
 
 The metronome icon on Home opens 44 exercises in seven sections: sight-reading, fretting hand, picking hand, arpeggios and sweep, chords, scales and the neck, rhythm and time. The decisions behind them are in [docs/design/PRACTICE.md](docs/design/PRACTICE.md).
