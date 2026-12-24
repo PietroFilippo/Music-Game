@@ -1,5 +1,5 @@
 import { TICKS_PER_QUARTER } from '../music/timing';
-import { BAR_TICKS, beamed, BEATS, isPlayed, notesPerBeat, type PatternEvent } from './pattern';
+import { BAR_TICKS, beamed, BEATS, isPlayed, notesPerBeat, type Bar, type PatternEvent } from './pattern';
 
 // Where a pattern's notes go on the page. Every beat takes the same width, on
 // every line, so the distance between two numbers is the time between them:
@@ -31,7 +31,7 @@ const STAFF_FLAG = 7;
 const MAX_BEAT = 150;
 /** A line may be drawn down to this share of its natural size to take one more bar. */
 const MIN_SHRINK = 0.88;
-/** And a bar, before it is split; more so in a line to read, which has no small numbers and is read in one piece. */
+/** And a bar, before it is split; more so in a line to read, and in a chart shown in a question: both are read in one piece. */
 const MIN_SHRINK_BAR = 0.85;
 const MIN_SHRINK_READ = 0.77;
 /** Without a container to measure. */
@@ -69,6 +69,8 @@ interface Options {
   beat?: number;
   /** A line to read: no fret has two digits, so the staff alone says how close its notes can be. */
   reads?: boolean;
+  /** Drawn as a printed chart, in a question or a lesson. */
+  chart?: boolean;
   /** The notes of the pattern's fullest beat, when they are already known. */
   fullest?: number;
 }
@@ -95,7 +97,7 @@ export function staffBeat(events: readonly PatternEvent[], signs: readonly (read
 }
 
 export function layoutPattern(
-  events: readonly PatternEvent[], bars: number, { available = DEFAULT_WIDTH, signs = false, keySigns = 0, beat = 0, reads = false, fullest = fullestBeat(events, bars) }: Options = {},
+  events: readonly PatternEvent[], bars: number, { available = DEFAULT_WIDTH, signs = false, keySigns = 0, beat = 0, reads = false, chart = false, fullest = fullestBeat(events, bars) }: Options = {},
 ): PatternLayout {
   const pad = BAR_PAD + (signs ? SIGN_ROOM : 0);
   const natural = Math.max(beat, reads ? 0 : MIN_BEAT, reads ? 0 : fullest * NOTE_ROOM);
@@ -104,7 +106,7 @@ export function layoutPattern(
     head(first) + chunks * pad + beats * natural + END_PAD;
   const limit = available / MIN_SHRINK;
   // A bar stays whole where a line can hold it; otherwise it is split in halves, or into its beats.
-  const split = [1, 2, BEATS].find(parts => room(BEATS / parts, 1, true) <= available / (reads ? MIN_SHRINK_READ : MIN_SHRINK_BAR)) ?? BEATS;
+  const split = [1, 2, BEATS].find(parts => room(BEATS / parts, 1, true) <= available / (reads || chart ? MIN_SHRINK_READ : MIN_SHRINK_BAR)) ?? BEATS;
   const step = BAR_TICKS / split;
   const pieces = Array.from({ length: bars * split }, (_, i) => ({
     bar: Math.floor(i / split), from: i * step, to: (i + 1) * step, closes: (i + 1) % split === 0,
@@ -154,6 +156,39 @@ export function fitScale(events: readonly PatternEvent[], bars: number, { pixels
   let scale = least;
   while (scale + 0.1 <= most + 0.001 && linesAt(scale + 0.1) === lines) scale += 0.1;
   return scale;
+}
+
+// The rows of the tab's drawing, in drawing units: the space between two strings, and the height of each row.
+export const GAP = 14;
+export const STEM = 34;
+export const STRINGS = 5 * GAP;
+const CHORDS = 20;
+const GROUPS = 20;
+const COUNTS = 20;
+const TRIPLETS = 13;
+const STEMS = 40;
+const UNDER = 14;
+/** More under the strings where a note has two signs, one below the other: an accent and a staccato dot. */
+export const SECOND_SIGN = 8;
+const ROW = 19;
+
+/** Where each row that a pattern uses starts, on every line of it, and the height of a line of tab. */
+export function tabRows(events: readonly PatternEvent[], bars: readonly Bar[], { groups = false, ring = false }: { groups?: boolean; ring?: boolean } = {}) {
+  let y = 2;
+  const row = (used: boolean, height: number) => { const at = y; if (used) y += height; return at; };
+  return {
+    chords: row(events.some(e => e.chord), CHORDS) + 14,
+    groups: row(groups, GROUPS) + 13,
+    counts: row(true, COUNTS) + 14,
+    triplets: row(events.some(e => e.triplet), TRIPLETS) + 11,
+    stems: row(true, STEMS),
+    strings: row(true, STRINGS + UNDER + (events.some(e => e.accent && (e.short || e.tenuto)) ? SECOND_SIGN : 0)),
+    strokes: row(events.some(e => e.stroke), ROW) + 9,
+    fingers: row(events.some(e => e.finger), ROW) + 13,
+    degrees: row(bars.some(b => b.root), ROW) + 13,
+    marks: row(ring || events.some(e => e.palm || e.rings), ROW) + 13,
+    height: y + 2,
+  };
 }
 
 /** The place of a tick on a line, or null when another line holds it. */

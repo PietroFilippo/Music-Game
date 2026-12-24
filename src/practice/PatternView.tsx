@@ -4,8 +4,10 @@ import { useI18n } from '../hooks/useI18n';
 import { KEY_SIGNATURES } from '../music/keys';
 import { TICKS_PER_QUARTER } from '../music/timing';
 import { describeBars, describeStaff } from './describe';
-import { fitScale, keyRoom, layoutPattern, middleOf, NAMES_ROOM, placeOf, staffBeat, type Chunk } from './layout';
-import { BAR_TICKS, BEATS, beamed, beatOf, degreeOf, isPlayed, placeBars, triplets, type Bar, type PatternEvent } from './pattern';
+import { fitScale, GAP, keyRoom, layoutPattern, middleOf, NAMES_ROOM, placeOf, SECOND_SIGN, staffBeat, STEM, STRINGS, tabRows, type Chunk } from './layout';
+import {
+  BAR_TICKS, BEATS, beamed, beatOf, covered, degreeOf, isPlayed, noteBefore, placeBars, slurred, triplets, type Bar, type PatternEvent, type PatternNote,
+} from './pattern';
 import { neededSigns, staffHeight } from './staff-room';
 import { chordText } from './text';
 
@@ -19,7 +21,19 @@ export interface PatternCursor {
   show: (tick: number) => void;
 }
 
-interface Props {
+/** How a chart writes a bend of two frets: tabs differ. */
+export type WholeBend = 'full' | '1';
+
+/** What a drawing in the way of printed charts may show or leave out. */
+export interface ChartOptions {
+  /** The letters h and p over a slur: many tabs print the slur alone, and a question may ask to tell them apart. */
+  letters?: boolean;
+  whole?: WholeBend;
+  /** Events to ring in the accent, by their place in the pattern, rests included. */
+  highlight?: readonly number[];
+}
+
+interface Props extends ChartOptions {
   bars: readonly Bar[];
   /** What it is, for screen readers. */
   label: string;
@@ -35,25 +49,21 @@ interface Props {
   ring?: boolean;
   /** The one measure being repeated, from 0. */
   only?: number | null;
+  /**
+   * Written as printed charts do, instead of in the short form of the exercises: a bend as an arrow with "½" or
+   * "full", one slur over all that one stroke sounds (a slide without one is picked again), a slide's line on the
+   * staff too, and a final bar line. Screen readers hear how the signs look, not what they are called.
+   */
+  chart?: boolean;
   cursor?: Ref<PatternCursor>;
 }
 
-// The rows of the drawing, from the top, in drawing units.
-const GAP = 14;
-const CHORDS = 20;
-const GROUPS = 20;
-const COUNTS = 20;
-const TRIPLETS = 13;
-const STEMS = 40;
-const STEM = 34;
-const STRINGS = 5 * GAP;
-const UNDER = 14;
-const ROW = 19;
 const BEAM = 4.5;
 
-const fretText = (event: PatternEvent, note: PatternEvent['notes'][number]) => {
+const fretText = (event: PatternEvent, note: PatternNote, chart: boolean) => {
   if (note.dead) return 'x';
-  if (event.reach === '=') return `(${note.fret})`;
+  if (event.reach === '=' || (chart && event.reach === 'r')) return `(${note.fret})`;
+  if (chart) return String(note.fret);
   if (event.reach === 'v') return '~';
   if (event.reach === 'r') return `r${note.fret}`;
   return note.bend === undefined ? String(note.fret) : `${note.fret}b${note.bend}`;
@@ -109,7 +119,7 @@ function useRoom(box: React.RefObject<HTMLElement | null>): { pixels: number; le
  * phone. A play-along moves a line over it through `cursor`, without rendering:
  * the page around it renders at every beat, the pattern does not.
  */
-export const PatternView = memo(function PatternView({ bars, label, staff = false, tab = true, once = false, groups = false, ring = false, only = null, cursor }: Props) {
+export const PatternView = memo(function PatternView({ bars, label, staff = false, tab = true, once = false, groups = false, ring = false, only = null, cursor, chart = false, letters = true, whole = 'full', highlight }: Props) {
   const { t, lang } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const space = useRoom(box);
@@ -118,11 +128,11 @@ export const PatternView = memo(function PatternView({ bars, label, staff = fals
   const { scale, width, beatWidth, lines } = useMemo(() => {
     const written = staff ? neededSigns(events, bars) : [];
     const signs = written.some((needed, i) => events[i].onset === 0 && needed.some(Boolean));
-    const options = { signs, keySigns, reads: once, ...(staff && { beat: staffBeat(events, written) }) };
+    const options = { signs, keySigns, reads: once, chart, ...(staff && { beat: staffBeat(events, written) }) };
     const scale = space ? fitScale(events, bars.length, { ...space, ...options }) : 1;
     return { scale, ...layoutPattern(events, bars.length, { ...options, available: space && space.pixels / scale }) };
-  }, [events, bars, space, staff, keySigns, once]);
-  const room = useMemo(() => (staff ? staffHeight(events, bars) : null), [staff, events, bars]);
+  }, [events, bars, space, staff, keySigns, once, chart]);
+  const room = useMemo(() => (staff ? staffHeight(events, bars, chart) : null), [staff, events, bars, chart]);
 
   const lineRefs = useRef<(HTMLDivElement | null)[]>([]);
   const cursorRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -163,24 +173,24 @@ export const PatternView = memo(function PatternView({ bars, label, staff = fals
             {room && (
               <div className="pattern-staff" style={{ aspectRatio: `${width} / ${room.height}` }}>
                 <Suspense fallback={null}>
-                  <PatternStaff events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} room={room} first={i === 0} once={once} />
+                  <PatternStaff events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} room={room} first={i === 0} once={once || chart} chart={chart} highlight={highlight} />
                 </Suspense>
               </div>
             )}
             {tab && (
-              <TabLine events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} first={i === 0} once={once} keySigns={keySigns}
-                groups={groups} ring={ring} only={only} />
+              <TabLine events={events} bars={bars} line={line} width={width} beatWidth={beatWidth} first={i === 0} once={once || chart} keySigns={keySigns}
+                groups={groups} ring={ring} only={only} chart={chart} letters={letters} whole={whole} highlight={highlight} />
             )}
             <span className="pattern-cursor" aria-hidden="true" ref={el => { cursorRefs.current[i] = el; }} />
           </div>
         ))}
       </div>
-      <div className="visually-hidden">{(tab ? describeBars(bars, t, lang) : describeStaff(bars, t, lang)).map((text, i) => <p key={i}>{text}</p>)}</div>
+      <div className="visually-hidden">{(tab ? describeBars(bars, t, lang, chart ? { letters, whole, highlight, ring } : undefined) : describeStaff(bars, t, lang)).map((text, i) => <p key={i}>{text}</p>)}</div>
     </>
   );
 });
 
-interface TabLineProps {
+interface TabLineProps extends ChartOptions {
   events: readonly PatternEvent[];
   bars: readonly Bar[];
   line: Chunk[];
@@ -193,26 +203,25 @@ interface TabLineProps {
   groups: boolean;
   ring: boolean;
   only: number | null;
+  chart: boolean;
 }
 
+/** The end of an arrow, pointing up or down. */
+const Tip = ({ x, y, up }: { x: number; y: number; up: boolean }) => (
+  <path d={`M${x - 3.4},${y + (up ? 7 : -7)} L${x},${y} L${x + 3.4},${y + (up ? 7 : -7)} Z`} className="pattern-tip" />
+);
+
+/** What a chart writes over a bend's arrow: how far the pitch goes up. */
+export const bendLabel = (note: PatternNote, whole: WholeBend = 'full') => (note.bend! - note.fret === 1 ? '½' : whole);
+
 /** One line of tab, with everything written around it. */
-function TabLine({ events, bars, line, width, beatWidth, first, once, keySigns, groups, ring, only }: TabLineProps) {
+function TabLine({ events, bars, line, width, beatWidth, first, once, keySigns, groups, ring, only, chart, letters, whole, highlight }: TabLineProps) {
   const { lang } = useI18n();
   const names = useStringNames();
-  // The rows that this pattern uses, on every line of it: where each starts.
-  let y = 2;
-  const row = (used: boolean, height: number) => { const at = y; if (used) y += height; return at; };
-  const chordsY = row(events.some(e => e.chord), CHORDS) + 14;
-  const groupsY = row(groups, GROUPS) + 13;
-  const countsY = row(true, COUNTS) + 14;
-  const tripletsY = row(events.some(e => e.triplet), TRIPLETS) + 11;
-  const stemTop = row(true, STEMS);
-  const top = row(true, STRINGS + UNDER);
-  const strokesY = row(events.some(e => e.stroke), ROW) + 9;
-  const fingersY = row(events.some(e => e.finger), ROW) + 13;
-  const degreesY = row(bars.some(b => b.root), ROW) + 13;
-  const marksY = row(ring || events.some(e => e.palm), ROW) + 13;
-  const height = y + 2;
+  const {
+    chords: chordsY, groups: groupsY, counts: countsY, triplets: tripletsY, stems: stemTop, strings: top,
+    strokes: strokesY, fingers: fingersY, degrees: degreesY, marks: marksY, height,
+  } = tabRows(events, bars, { groups, ring });
   const stringY = (s: number) => top + s * GAP;
   const stemBase = stemTop + STEM;
 
@@ -224,13 +233,16 @@ function TabLine({ events, bars, line, width, beatWidth, first, once, keySigns, 
   const beams = beamed(inLine);
   // What is written under a stretch of notes, with a dashed line to its end.
   const end = line[line.length - 1].end;
-  const marks: { text: string; from: number; to: number }[] = ring ? [{ text: 'let ring', from: line[0].start, to: end - 12 }] : [];
-  inLine.forEach((e, i) => {
-    if (!e.palm) return;
-    const to = at(e.start) + 6;
-    if (inLine[i - 1]?.palm) marks[marks.length - 1].to = to;
-    else marks.push({ text: 'P.M.', from: at(e.start), to });
-  });
+  const marks: { text: string; from: number; to: number; several: boolean }[] = ring ? [{ text: 'let ring', from: line[0].start, to: end - 12, several: true }] : [];
+  for (const [mark, text] of [['palm', 'P.M.'], ['rings', 'let ring']] as const) {
+    for (const group of covered(inLine, mark)) marks.push({ text, from: at(group[0].start), to: at(group[group.length - 1].start) + 6, several: group.length > 1 });
+  }
+  const lit = new Set(highlight?.map(i => events[i]));
+  /** Where a slur, a slide or a release comes from; from the line before, it starts at the edge. */
+  const cameFrom = (e: PatternEvent) => {
+    const from = noteBefore(events, e);
+    return { from, x: from && inLine.includes(from) ? at(from.start) : at(e.start) - 28 };
+  };
 
   return (
     <svg className="pattern-tab" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
@@ -341,19 +353,17 @@ function TabLine({ events, bars, line, width, beatWidth, first, once, keySigns, 
       </g>
 
       {/* A slur for a hammer-on or pull-off, a slanted line for a slide. */}
-      {played.filter(e => e.reach === 'h' || e.reach === 'p' || e.reach === 's').map(e => {
+      {played.filter(e => e.reach === 'h' || e.reach === 'p' || e.reach === 's' || e.reach === 'S').map(e => {
         const [note] = e.notes;
-        const before = [...events].reverse().find(b => b.start < e.start && b.notes.some(n => n.string === note.string));
         const x2 = at(e.start);
-        // Coming from the line before, it starts at the edge.
-        const x1 = before && inLine.includes(before) ? at(before.start) : x2 - 28;
-        const from = before?.notes.find(n => n.string === note.string)?.fret ?? 0;
+        const { from: origin, x: x1 } = cameFrom(e);
+        const from = origin?.notes.find(n => n.string === note.string)?.fret ?? 0;
         const sy = stringY(note.string);
-        if (e.reach === 's') {
+        if (e.reach === 's' || e.reach === 'S') {
           const slant = from < note.fret ? 4 : -4;
           return <line key={e.start} x1={x1 + 9} x2={x2 - 9} y1={sy + slant} y2={sy - slant} className="pattern-slur" strokeWidth={1.6} />;
         }
-        return (
+        return chart ? null : (
           <g key={e.start}>
             <path d={`M${x1 + 3},${sy - 6} Q${(x1 + x2) / 2},${sy - 13} ${x2 - 3},${sy - 6}`} className="pattern-slur" strokeWidth={1.3} />
             <text x={(x1 + x2) / 2} y={sy - 11} textAnchor="middle" className="pattern-reach">{e.reach}</text>
@@ -361,23 +371,75 @@ function TabLine({ events, bars, line, width, beatWidth, first, once, keySigns, 
         );
       })}
 
+      {/* In a chart, one slur over everything a stroke of the pick sounds. */}
+      {chart && slurred(events, ['h', 'p', 's']).map(group => {
+        const inside = group.slice(1).filter(e => inLine.includes(e));
+        if (!inside.length) return null;
+        const x1 = cameFrom(inside[0]).x + 3;
+        const x2 = at(inside[inside.length - 1].start) - 3;
+        const y = stringY(group[0].notes[0].string) - 6;
+        const rise = 7 + Math.min(9, Math.max(0, x2 - x1 - 40) / 9);
+        // Each letter sits on the curve, between its two notes.
+        const onCurve = (x: number) => { const part = (x - x1) / (x2 - x1); return y - 2 * part * (1 - part) * rise; };
+        return (
+          <g key={group[0].start}>
+            <path d={`M${x1},${y} Q${(x1 + x2) / 2},${y - rise} ${x2},${y}`} className="pattern-slur" strokeWidth={1.3} />
+            {letters && inside.filter(e => e.reach !== 's').map(e => {
+              const middle = (cameFrom(e).x + at(e.start)) / 2;
+              return <text key={e.start} x={middle} y={onCurve(middle) - 1.5} textAnchor="middle" className="pattern-reach">{e.reach}</text>;
+            })}
+          </g>
+        );
+      })}
+      {/* A chart's bend: an arrow up from the number to how far it goes, and one down to where it is let go. */}
+      {chart && inLine.flatMap(e => e.notes.filter(n => n.bend !== undefined).map(note => {
+        // Clear of a number with two digits.
+        const x = at(e.start) + (note.fret > 9 ? 18 : 15);
+        // The arrow goes over the strings; from the 1st string it needs more of the stems' room to be one.
+        const y = stringY(0) - (note.string === 0 ? 17 : 7);
+        const sy = stringY(note.string);
+        const back = inLine.find(r => r.reach === 'r' && noteBefore(events, r) === e);
+        const x2 = back && at(back.start);
+        return (
+          <g key={`${e.start}/${note.string}`} className="pattern-bend">
+            <path d={`M${x - 7},${sy - 1} Q${x},${sy - 2} ${x},${sy - 10} V${y + 5}`} className="pattern-slur" strokeWidth={1.4} />
+            <Tip x={x} y={y - 1} up />
+            <text x={x} y={y - 5} textAnchor="middle">{bendLabel(note, whole)}</text>
+            {x2 !== undefined && (
+              <>
+                <path d={`M${x + 5},${y + 3} H${x2 - 8} Q${x2},${y + 3} ${x2},${y + 11} V${sy - 15}`} className="pattern-slur" strokeWidth={1.4} />
+                <Tip x={x2} y={sy - 9} up={false} />
+              </>
+            )}
+          </g>
+        );
+      }))}
+
+      {inLine.filter(e => lit.has(e)).flatMap(e => e.notes.map(note => (
+        <circle key={`${e.start}/${note.string}`} cx={at(e.start)} cy={stringY(note.string)} r={11} className="pattern-ring" />
+      )))}
       {inLine.map(e => {
         const x = at(e.start);
         if (!isPlayed(e)) {
           const restY = e.duration === 'w' ? stringY(1) : e.duration === 'h' ? stringY(3) : stringY(2) + GAP / 2;
           return <g key={e.start} className="pattern-rest" transform={`translate(${middleOf(line, e, beatWidth)} ${restY})`}>{RESTS[e.duration]}</g>;
         }
+        const mark = lit.has(e) ? ' lit' : '';
         return (
           <g key={e.start}>
             {e.notes.map(note => (
               <text key={note.string} x={x} y={stringY(note.string) + 5} textAnchor="middle"
-                className={`pattern-fret${e.reach === '=' || e.reach === 'v' || note.dead ? ' quiet' : ''}`}>
-                {fretText(e, note)}
+                className={`pattern-fret${e.reach === '=' || e.reach === 'v' || note.dead || (chart && e.reach === 'r') ? ' quiet' : ''}${mark}`}>
+                {fretText(e, note, chart)}
               </text>
             ))}
             {e.vibrato && <path d={`M${x + 9},${stringY(e.notes[0].string)} q2,-5 4,0 t4,0 t4,0 t4,0`} className="pattern-slur" strokeWidth={1.5} />}
-            {/* A staccato dot. */}
-            {e.short && <circle cx={x} cy={stringY(5) + 9} r={1.8} className="pattern-dot" />}
+            {/* A staccato dot, or the dash of a tenuto; under it, or in its place, an accent. */}
+            {e.short && <circle cx={x} cy={stringY(5) + 9} r={1.8} className={`pattern-dot${mark}`} />}
+            {e.tenuto && <rect x={x - 4.5} y={stringY(5) + 8} width={9} height={2} className={`pattern-dot${mark}`} />}
+            {e.accent && (
+              <path transform={`translate(${x} ${stringY(5) + 10 + (e.short || e.tenuto ? SECOND_SIGN : 0)})`} d="M-5,-3.4 L5,0 L-5,3.4" className={`pattern-slur${mark}`} strokeWidth={1.6} />
+            )}
           </g>
         );
       })}
@@ -399,12 +461,19 @@ function TabLine({ events, bars, line, width, beatWidth, first, once, keySigns, 
           <text key={e.start} x={at(e.start)} y={degreesY} textAnchor="middle" className={`pattern-degree${degree === '1' ? ' root' : ''}`}>{degree}</text>
         );
       })}
-      {marks.map(({ text, from, to }) => (
+      {marks.map(({ text, from, to, several }) => (chart ? (
+        // Where the line ends is what a chart's reader goes by: over two close notes it is short, but there.
+        <g key={from} className="pattern-mark">
+          <text x={from - 6} y={marksY}>{text}</text>
+          {several && <path d={`M${from + text.length * 5},${marksY - 4} H${Math.max(to, from + text.length * 5 + 6)}`} strokeDasharray="4 3" />}
+          {several && <path d={`M${Math.max(to, from + text.length * 5 + 6)},${marksY - 8} v8`} />}
+        </g>
+      ) : (
         <g key={from} className="pattern-mark">
           <text x={from - 6} y={marksY}>{text}</text>
           {to - from > text.length * 6 + 10 && <path d={`M${from + text.length * 6},${marksY - 4} H${to} v4`} strokeDasharray="4 4" />}
         </g>
-      ))}
+      )))}
     </svg>
   );
 }
