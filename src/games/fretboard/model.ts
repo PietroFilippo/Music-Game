@@ -100,6 +100,15 @@ export interface ChoiceBars {
 export type QuestionAnswer =
   | { kind: 'choice'; visual: QuestionVisual; choices: Choice[]; correct: string }
   | { kind: 'board'; board: BoardView; accepts: FretPosition[]; visual?: QuestionVisual };
+/** A rhythm to read and tap along to clicks, at `tempo` beats of its meter a minute (see TapAnswer): Module 6's rhythm topics. */
+export interface TapAnswer {
+  kind: 'tap';
+  visual: QuestionVisual;
+  line: RhythmLine;
+  tempo: number;
+  /** The rhythm this one is easily taken for, such as the same line played straight, and what to tell who taps it. */
+  rival?: { line: RhythmLine; say: string };
+}
 
 /** A position shown as tablature and written notation; `flat` spells it with a flat, `signature` writes it under a key signature. */
 export interface NotatedPosition extends FretPosition {
@@ -116,11 +125,12 @@ export type QuestionSound =
   | { notes: number[]; spacing?: number; rhythm?: undefined }
   | { rhythm: RhythmTiming; notes?: undefined; spacing?: undefined };
 
-export interface FretboardQuestion {
+/** A question, answered with choices or on the neck; Module 6's may be tapped too (`QuizQuestion`). */
+export interface FretboardQuestion<Answer = QuestionAnswer> {
   /** Stable across plays and languages, for answer history and review. */
   id: string;
   prompt: string;
-  answer: QuestionAnswer;
+  answer: Answer;
   explanation: string;
   /** The explanation as screen readers should say it, when it quotes a count line ("1, 2 silent, 3, 4"). */
   explanationSpoken?: string;
@@ -137,6 +147,9 @@ export interface FretboardQuestion {
   /** Seconds added at every difficulty: a question heard before it is answered gets time to hear it twice. */
   extraSeconds?: number;
 }
+
+/** Any question a quiz can show. */
+export type QuizQuestion = FretboardQuestion<QuestionAnswer | TapAnswer>;
 
 export type ModuleTwoQuestion = FretboardQuestion;
 

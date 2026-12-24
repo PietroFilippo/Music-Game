@@ -98,6 +98,42 @@ p.key-hint, span.key-hint { display: none; }
 /* After a listening round, Listen again under the rhythm drawn with its counts. */
 .listen-again { display: flex; justify-content: center; }
 
+/* A rhythm to tap: the beats as lights, the pad, and where the last try's taps fell. */
+.tap-answer { display: flex; flex-direction: column; gap: 14px; }
+.tap-beats { display: flex; justify-content: center; gap: 12px; }
+.tap-beats span {
+  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; border: 1px solid var(--outline); color: var(--muted); font-weight: 600;
+}
+.tap-beats .on { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }
+.tap-beats .counting { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-strong); }
+.tap-pad {
+  position: relative; overflow: hidden; width: 100%; min-height: 150px; padding: 16px; border-radius: var(--r-ctl);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  background: var(--elevated); border: 1px solid var(--outline); color: var(--fg);
+  user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.tap-pad.running { touch-action: none; border-color: var(--accent); }
+.tap-pad:hover:not(.running) { border-color: var(--accent); }
+.tap-label { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t2); font-weight: 700; }
+.tap-hint { max-width: 34ch; color: var(--muted); line-height: 1.4; text-align: center; }
+.tap-ripple { position: absolute; inset: 0; background: var(--accent); opacity: 0; animation: tap-ripple 0.16s ease-out; }
+@keyframes tap-ripple { from { opacity: 0.35; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tap-ripple { animation-duration: 0.16s !important; } }
+.tap-result { display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.tap-result:empty { display: none; }
+.tap-track { position: relative; height: 44px; margin: 0 10px; border-bottom: 1px solid var(--line-strong); }
+.tap-track span { position: absolute; }
+.tap-line { bottom: 0; width: 1px; height: 8px; background: var(--outline); }
+.tap-line.bar { height: 20px; background: var(--fret); }
+.tap-note { bottom: 0; width: 3px; height: 34px; margin-left: -1px; border-radius: 2px; background: var(--fg-2); }
+/* A note without a tap: open, so it is told apart without its color. */
+.tap-note.missed { width: 7px; margin-left: -3px; background: transparent; border: 2px solid var(--danger); }
+.tap-dot { bottom: 12px; width: 12px; height: 12px; margin-left: -6px; border-radius: 999px; background: var(--accent-strong); box-shadow: 0 0 0 2px var(--bg); }
+.tap-dot.extra { border-radius: 2px; transform: rotate(45deg); background: var(--danger); }
+.tap-score { font-weight: 600; }
+.tap-legend { color: var(--muted); font-size: 14px; }
+
 /* The stage, from 1000 px: the visual in the wide left pane, the prompt, the
    answers and then the feedback in the right column. */
 .stage {

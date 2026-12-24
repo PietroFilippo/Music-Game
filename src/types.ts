@@ -8,6 +8,8 @@ export const GAME_IDS = [
   'tetrades', 'tetrades-formacoes', 'arpejos-tetrades', 'tetrades-aplicacao',
   'notas-graves', 'primeira-posicao', 'notas-agudas', 'pausas', 'colcheias', 'ponto-ligadura', 'formulas-compasso',
   'armaduras', 'acidentes-compasso', 'quinta-posicao',
+  'semicolcheias', 'colcheia-pontuada', 'articulacoes', 'tercinas', 'swing',
+  'ligados-bends', 'cifras-ritmo', 'repeticoes', 'partitura-inteira',
 ] as const;
 export type GameId = typeof GAME_IDS[number];
 

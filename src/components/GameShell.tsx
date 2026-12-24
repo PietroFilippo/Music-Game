@@ -24,8 +24,10 @@ export interface QuestionView {
   visual?: ReactNode;
   /** Multiple-choice answers; absent when the answer is a tap on the neck. */
   answers?: ReactNode;
-  /** How many choices there are, for the "Press 1–n" hint; 0 when the answer is a tap on the neck. */
+  /** How many choices there are, for the "Press 1–n" hint; 0 when the answer is a tap on the neck, or on a pad. */
   choices: number;
+  /** The answers are a pad to tap a rhythm on, which says itself how it is used. */
+  pad?: boolean;
 }
 
 type Quiz = Pick<QuizRound<unknown>, 'progress' | 'expired' | 'answered' | 'correct' | 'seconds' | 'timerFraction' | 'reviews' | 'setPaused' | 'next'>
@@ -191,7 +193,7 @@ export function GameShell({ title, onExit, quiz, question, feedback, topic, revi
   // focus they have, so the arrow keys go on; the question is then announced.
   const pageRef = useRef<HTMLDivElement>(null);
   const shownRound = useRef(progress.round);
-  const answerOnNeck = question.choices === 0;
+  const answerOnNeck = question.choices === 0 && !question.pad;
   const [announced, setAnnounced] = useState('');
   useEffect(() => {
     scrollPage(0);

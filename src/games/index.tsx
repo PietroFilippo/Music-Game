@@ -1,6 +1,7 @@
 import { lazy, type ComponentType } from 'react';
 import type { ModuleFiveId } from './module-five/questions';
 import type { ModuleFourId } from './module-four/questions';
+import type { ModuleSixId } from './module-six/questions';
 import type { GameId } from '../types';
 import type { ModuleOneId } from './module-one/questions';
 import type { ModuleTwoId } from './module-two/questions';
@@ -60,6 +61,15 @@ export const GAMES: Record<GameId, ComponentType<GameProps>> = {
   armaduras: moduleFiveGame('armaduras'),
   'acidentes-compasso': moduleFiveGame('acidentes-compasso'),
   'quinta-posicao': moduleFiveGame('quinta-posicao'),
+  semicolcheias: moduleSixGame('semicolcheias'),
+  'colcheia-pontuada': moduleSixGame('colcheia-pontuada'),
+  articulacoes: moduleSixGame('articulacoes'),
+  tercinas: moduleSixGame('tercinas'),
+  swing: moduleSixGame('swing'),
+  'ligados-bends': moduleSixGame('ligados-bends'),
+  'cifras-ritmo': moduleSixGame('cifras-ritmo'),
+  repeticoes: moduleSixGame('repeticoes'),
+  'partitura-inteira': moduleSixGame('partitura-inteira'),
 };
 
 function moduleFourGame(id: ModuleFourId) {
@@ -71,5 +81,11 @@ function moduleFourGame(id: ModuleFourId) {
 function moduleFiveGame(id: ModuleFiveId) {
   return lazy(() => import('./module-five/ModuleFiveGame').then(m => ({
     default: (props: GameProps) => <m.ModuleFiveGame {...props} id={id} />,
+  })));
+}
+
+function moduleSixGame(id: ModuleSixId) {
+  return lazy(() => import('./module-six/ModuleSixGame').then(m => ({
+    default: (props: GameProps) => <m.ModuleSixGame {...props} id={id} />,
   })));
 }

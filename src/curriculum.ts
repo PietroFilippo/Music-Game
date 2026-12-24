@@ -40,6 +40,15 @@ export const COURSE_MODULES: readonly CourseModule[] = [
     ],
     topicKeys: [],
   },
+  // Reading real charts (docs/ROADMAP.md, Module 6): it uses the chords of Modules 3 and 4 and the reading of Module 5, so it comes last.
+  {
+    id: 'charts', number: 6,
+    games: [
+      'semicolcheias', 'colcheia-pontuada', 'articulacoes', 'tercinas', 'swing',
+      'ligados-bends', 'cifras-ritmo', 'repeticoes', 'partitura-inteira',
+    ],
+    topicKeys: [],
+  },
 ];
 
 /**
@@ -49,7 +58,7 @@ export const COURSE_MODULES: readonly CourseModule[] = [
  * have unplayed topics, the suggestion comes from the side not played most
  * recently (reading when neither has been played, or both at once), taking
  * that side's first unplayed topic (Module 3 before 4). When one side runs
- * out, the other continues. Module cards keep their numbers and order.
+ * out, the other continues. Module 6 comes after all of them, in order. Module cards keep their numbers and order.
  *
  * `lastPlayed` gives a played topic's last play date (ISO, possibly '') and
  * undefined for a topic never played.
@@ -69,7 +78,7 @@ export function nextUnplayed(
     const latest = (ids: readonly GameId[]) => ids.map(lastPlayed).filter((d): d is string => !!d).sort().pop() ?? '';
     return latest(reading) <= latest(chords) ? nextReading : nextChord;
   }
-  // A module this order does not know yet still gets its topics suggested, last.
+  // Module 6, and any module this order does not know yet, come last.
   return nextReading ?? nextChord ?? unplayed(modules.flatMap(m => m.games))[0];
 }
 

@@ -48,6 +48,8 @@ export interface QuizRound<V> {
   paused: boolean;
   /** Stops the answer timer and holds any automatic advance until unpaused. */
   setPaused: (paused: boolean) => void;
+  /** Stops the answer timer while an answer is being given: a rhythm tapped to its end. A new round lets go of it. */
+  setHeld: (held: boolean) => void;
   pick: (value: V, correct: boolean) => void;
   next: () => void;
 }
@@ -82,6 +84,7 @@ export function useQuizRound<V>(gameId: GameId | null, rounds: number, options: 
   const [expired, setExpired] = useState(false);
   const [reviews, setReviews] = useState<ReviewedRound[]>([]);
   const [paused, setPaused] = useState(false);
+  const [timerHeld, setHeld] = useState(false);
   const locked = useRef(false);
   const submittedRound = useRef<number | null>(null);
   const answered = answer !== null || expired;
@@ -100,6 +103,7 @@ export function useQuizRound<V>(gameId: GameId | null, rounds: number, options: 
 
   useEffect(() => {
     roundStartedAt.current = Date.now();
+    setHeld(false);
   }, [progress.round]);
 
   const record = (result: AttemptResult, picked?: V) => {
@@ -149,7 +153,7 @@ export function useQuizRound<V>(gameId: GameId | null, rounds: number, options: 
 
   const timer = useAnswerTimer({
     seconds,
-    running: !answered && !progress.done && !paused,
+    running: !answered && !progress.done && !paused && !timerHeld,
     resetKey: progress.round,
     onExpire: () => {
       if (locked.current) return;
@@ -191,6 +195,7 @@ export function useQuizRound<V>(gameId: GameId | null, rounds: number, options: 
     reviews,
     paused,
     setPaused: pause,
+    setHeld,
     pick,
     next,
   };

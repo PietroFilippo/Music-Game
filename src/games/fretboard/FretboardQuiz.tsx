@@ -11,14 +11,17 @@ import { RhythmFigure } from '../../components/RhythmFigure';
 import { BoardSlot, StageNotation, useStage } from '../../components/Stage';
 import { Staff } from '../../components/Staff';
 import { StaffDiagram } from '../../components/StaffDiagram';
+import { TapAnswer, tapText } from '../../components/TapAnswer';
 import { useI18n } from '../../hooks/useI18n';
 import type { QuizRound } from '../../hooks/useQuizRound';
 import { parsePositionKey, positionKey, samePosition, soundingMidi, type FretPosition } from '../../music/guitar';
 import { describeSignatureStaff, describeStaffNote } from '../../music/staff-place';
+import { readTapScore } from '../../music/tapping';
+import { countLine, proseCounts, spokenCounts } from '../../music/timing';
 import type { QuizItem } from '../../review/registry';
 import type { GameId } from '../../types';
 import { DeckQuiz, type DeckRound } from '../DeckQuiz';
-import { NECK_FRETS, type BoardView, type Choice, type FretboardQuestion, type QuestionSound, type QuestionVisual } from './model';
+import { NECK_FRETS, type BoardView, type Choice, type QuizQuestion, type QuestionSound, type QuestionVisual } from './model';
 
 type BoardRoom = 'interactive' | 'plain';
 
@@ -114,12 +117,12 @@ function drawnChoices(choices: Choice[]) {
 }
 
 /** What the feedback's Listen button plays: the question's sound, or its notated position. */
-export function questionSound(q: FretboardQuestion): QuestionSound | undefined {
+export function questionSound(q: QuizQuestion): QuestionSound | undefined {
   return q.sound ?? (q.notation ? { notes: [soundingMidi(q.notation)] } : undefined);
 }
 
 interface RoundProps {
-  question: FretboardQuestion;
+  question: QuizQuestion;
   quiz: QuizRound<string>;
 }
 
@@ -227,7 +230,7 @@ function FretboardFeedback({ question, quiz }: RoundProps) {
  * a rhythm question shows its measure again with the counts instead of a neck.
  * In the two-pane stage the solution is drawn in the question's visual pane.
  */
-export function fretboardRound({ question }: { question: FretboardQuestion }): DeckRound {
+export function fretboardRound({ question }: { question: QuizQuestion }): DeckRound {
   return {
     question: quiz => {
       const { answer } = question;
@@ -238,8 +241,12 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
           <AnswerBank choices={drawnChoices(answer.choices)}
             correctValue={answer.correct} lastPick={quiz.picked}
             reveal={quiz.expired} disabled={quiz.answered} onPick={value => quiz.pick(value, value === answer.correct)} />
+        ) : answer.kind === 'tap' ? (
+          <TapAnswer key={question.id} line={answer.line} tempo={answer.tempo} rival={answer.rival} disabled={quiz.answered} paused={quiz.paused}
+            onHold={quiz.setHeld} onAnswer={quiz.pick} />
         ) : undefined,
         choices: answer.kind === 'choice' ? answer.choices.length : 0,
+        pad: answer.kind === 'tap',
       };
     },
     feedback: quiz => <FretboardFeedback question={question} quiz={quiz} />,
@@ -267,6 +274,14 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
           default: return undefined;
         }
       };
+      if (answer.kind === 'tap') {
+        return {
+          prompt: question.prompt, correct: proseCounts(countLine(answer.line, language), language), spokenCorrect: spokenCounts(answer.line, language),
+          given: picked === undefined ? undefined : tapText(t, readTapScore(picked)),
+          // The feedback draws the line again with its counts.
+          answerShown: true,
+        };
+      }
       const label = (value: string) => (answer.kind === 'choice'
         ? answer.choices.find(c => c.value === value)?.label ?? value
         : where(parsePositionKey(value)));
@@ -286,7 +301,7 @@ export function fretboardRound({ question }: { question: FretboardQuestion }): D
 interface Props {
   gameId: GameId;
   /** A fresh ten-question deck; called at the start and on every restart. */
-  createDeck: () => FretboardQuestion[];
+  createDeck: () => QuizQuestion[];
   onExit: () => void;
 }
 

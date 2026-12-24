@@ -23,6 +23,7 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 function answer(item: QuizItem, correct: boolean) {
   const { answer: a } = item.question;
   if (a.kind === 'choice') return click(a.choices.find(c => (c.value === a.correct) === correct)!.label);
+  if (a.kind === 'tap') throw new Error('A tapped rhythm is tested in TapAnswer.test.tsx');
   const wrong = Array.from({ length: 78 }, (_, i) => ({ string: Math.floor(i / 13), fret: i % 13 }))
     .find(p => !a.accepts.some(x => x.string === p.string && x.fret === p.fret))!;
   click(cellName(correct ? a.accepts[0] : wrong));

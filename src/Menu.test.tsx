@@ -70,10 +70,10 @@ describe('continue recommendation', () => {
     'pulso-compasso', 'primeiras-melodias', 'notas-braco', 'sustenidos-bemois',
     'oitavas', 'intervalos', 'escalas', 'leitura-braco'];
 
-  it('suggests the first reading topic once Module 2 is played, then alternates with Modules 3 and 4', () => {
+  it('suggests the first reading topic once Module 2 is played, then alternates with Modules 3 and 4, and ends with Module 6', () => {
     const played: string[] = [...modulesOneAndTwo];
     const suggested: string[] = [];
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 27; i++) {
       save(done(played));
       const pick = recommendTopic();
       expect(pick.kind).toBe('next');
@@ -82,7 +82,9 @@ describe('continue recommendation', () => {
     }
     expect(suggested).toEqual(['notas-graves', 'triades', 'primeira-posicao', 'inversoes-triades', 'pausas', 'arpejos-triades',
       'colcheias', 'triades-progressoes', 'ponto-ligadura', 'tetrades', 'formulas-compasso', 'tetrades-formacoes',
-      'armaduras', 'arpejos-tetrades', 'acidentes-compasso', 'tetrades-aplicacao', 'notas-agudas', 'quinta-posicao']);
+      'armaduras', 'arpejos-tetrades', 'acidentes-compasso', 'tetrades-aplicacao', 'notas-agudas', 'quinta-posicao',
+      'semicolcheias', 'colcheia-pontuada', 'articulacoes', 'tercinas', 'swing',
+      'ligados-bends', 'cifras-ritmo', 'repeticoes', 'partitura-inteira']);
     // Everything played: the weakest topic comes back.
     save({ ...done(played), 'primeira-posicao': { best: 50, last: 90, date: '2026-09-01T10:00:00Z' } });
     expect(recommendTopic()).toEqual({ id: 'primeira-posicao', kind: 'continue' });

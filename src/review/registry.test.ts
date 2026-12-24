@@ -63,7 +63,7 @@ describe('review registry', () => {
       const visual = answer.visual;
       const drawn = !visual ? null : visual.kind === 'notes' ? visual.notes.map(n => n.vexKey) : visual.kind === 'board' ? visual.board.markers?.map(m => [m.string, m.fret])
         : visual.kind === 'staff' ? visual.vexKey : visual.kind === 'rhythm' ? visual.line : visual.kind === 'figure' ? visual.value : null;
-      return { drawn, choices: answer.kind === 'choice' ? answer.choices.map(c => c.value) : answer.accepts };
+      return { drawn, choices: answer.kind === 'choice' ? answer.choices.map(c => c.value) : answer.kind === 'board' ? answer.accepts : null };
     };
     for (const [gameId, pool] of Object.entries(REVIEW_TOPICS) as [GameId, Pool][]) {
       newDeal();

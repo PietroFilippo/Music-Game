@@ -1,7 +1,8 @@
 import { currentDeal } from '../games/fretboard/deck';
-import type { FretboardQuestion } from '../games/fretboard/model';
+import type { QuizQuestion } from '../games/fretboard/model';
 import { createQuestionPool as moduleOnePool, MODULE_ONE_IDS } from '../games/module-one/questions';
 import { createQuestionPool as moduleFivePool, MODULE_FIVE_IDS } from '../games/module-five/questions';
+import { createQuestionPool as moduleSixPool, MODULE_SIX_IDS } from '../games/module-six/questions';
 import { createQuestionPool as moduleFourPool, MODULE_FOUR_IDS } from '../games/module-four/questions';
 import { createQuestionPool as moduleThreePool, MODULE_THREE_IDS } from '../games/module-three/questions';
 import { createQuestionPool as moduleTwoPool, MODULE_TWO_IDS } from '../games/module-two/questions';
@@ -13,13 +14,13 @@ import type { GameId, Language, Notation } from '../types';
 // To register a module, add one line below with its createQuestionPool.
 
 /** A question with the game it belongs to. */
-export interface QuizItem { gameId: GameId; question: FretboardQuestion }
+export interface QuizItem { gameId: GameId; question: QuizQuestion }
 
 /** Every question of a topic, in a language and notation. */
-export type Pool = (language: Language, notation: Notation) => FretboardQuestion[];
+export type Pool = (language: Language, notation: Notation) => QuizQuestion[];
 type Topics = Partial<Record<GameId, Pool>>;
 
-const topics = <Id extends GameId>(ids: readonly Id[], bank: (id: Id, language: Language, notation: Notation) => FretboardQuestion[]): Topics =>
+const topics = <Id extends GameId>(ids: readonly Id[], bank: (id: Id, language: Language, notation: Notation) => QuizQuestion[]): Topics =>
   Object.fromEntries(ids.map(id => [id, (l: Language, n: Notation) => bank(id, l, n)]));
 
 export const REVIEW_TOPICS: Topics = {
@@ -28,6 +29,7 @@ export const REVIEW_TOPICS: Topics = {
   ...topics(MODULE_THREE_IDS, moduleThreePool),
   ...topics(MODULE_FOUR_IDS, moduleFourPool),
   ...topics(MODULE_FIVE_IDS, moduleFivePool),
+  ...topics(MODULE_SIX_IDS, moduleSixPool),
 };
 
 /** Finds a game's questions by ID in its current pool, built from a deal; unknown games and IDs give undefined. */

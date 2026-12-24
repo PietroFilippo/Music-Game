@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODULE_FIVE_IDS } from '../games/module-five/questions';
+import { MODULE_SIX_IDS } from '../games/module-six/questions';
 import { MODULE_FOUR_IDS } from '../games/module-four/questions';
 import { MODULE_ONE_IDS } from '../games/module-one/questions';
 import { MODULE_THREE_IDS } from '../games/module-three/questions';
@@ -12,6 +13,7 @@ import { LESSONS, type LessonProps } from './index';
 import { ModuleFiveLesson } from './module-five';
 import { ModuleFourLesson } from './module-four';
 import { ModuleOneLesson } from './module-one';
+import { ModuleSixLesson } from './module-six';
 import { ModuleThreeLesson } from './module-three';
 import { ModuleTwoLesson } from './module-two';
 
@@ -29,6 +31,7 @@ const ALL: [string, Lesson][] = [
   ...MODULE_THREE_IDS.map((id): [string, Lesson] => [id, p => <ModuleThreeLesson id={id} {...p} />]),
   ...MODULE_FOUR_IDS.map((id): [string, Lesson] => [id, p => <ModuleFourLesson id={id} {...p} />]),
   ...MODULE_FIVE_IDS.map((id): [string, Lesson] => [id, p => <ModuleFiveLesson id={id} {...p} />]),
+  ...MODULE_SIX_IDS.map((id): [string, Lesson] => [id, p => <ModuleSixLesson id={id} {...p} />]),
 ];
 
 function setLayout(wide: boolean) {
