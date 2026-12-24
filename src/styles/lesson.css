@@ -10,6 +10,9 @@
    Listen buttons get their own row under the diagram they play. */
 .lesson-visual { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 18px; }
 .lesson-visual > .fretboard, .lesson-visual > .fretboard-split, .lesson-visual > .explorer { flex: 1 1 100%; }
+/* Chord shapes of a chart to play, side by side under it. */
+.lesson-visual > .practice-grips { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: center; }
+.lesson-visual > .practice-grips li { width: 124px; }
 .lesson-listen { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .lesson-stack { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .chord-panel { display: flex; flex-direction: column; align-items: center; gap: var(--s3); flex: 1 1 280px; max-width: 560px; text-align: center; }
