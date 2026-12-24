@@ -3,7 +3,7 @@ import { describeChart } from '../../music/describe-chart';
 import { shuffle } from '../../music/theory';
 import type { Language } from '../../types';
 import type { Choice, Copy, QuestionVisual, QuizQuestion } from '../fretboard/model';
-import { NUMBER_RULES, pickWrong, type Rule } from './choices';
+import { balancedWrongs, NUMBER_RULES, type ChoiceRule } from './choices';
 
 // Topic 8, Repeats and Jumps (docs/ROADMAP.md, Module 6): which measure comes
 // next in a chart with repeat signs, endings, D.C., D.S., Fine and Coda. The
@@ -165,7 +165,7 @@ const alike = (a: readonly number[], b: readonly number[]) => {
   while (i < a.length && a[i] === b[i]) i++;
   return i - Math.abs(a.length - b.length);
 };
-export const ORDER_RULES: Record<string, Rule<number[]>> = {
+export const ORDER_RULES: Record<string, ChoiceRule<number[]>> = {
   longest: order => order.length,
   shortest: order => -order.length,
   'most like the others': (order, all) => all.reduce((sum, other) => sum + (other === order ? 0 : alike(order, other)), 0),
@@ -349,15 +349,14 @@ export function misreadTotals(right: readonly number[], misread: readonly Misrea
   return [...new Set([...lengths, right.length + 1, right.length - 1, right.length + 2])].filter(n => n !== right.length && n > 0);
 }
 
-let banks: { orders: number[][]; totals: number[][] } | undefined;
-/** The wrong orders (by their places among the misreadings) and totals offered for each chart, settled once over the bank. */
+let banks: { orders: Misreading[][]; totals: number[][] } | undefined;
+/** The wrong orders and totals offered for each chart, settled once over the bank. */
 function wrongBank() {
   if (banks) return banks;
   const all = Object.values(ROAD_CHARTS).map(c => ({ right: numbersOf(c), misread: misreadOrders(c) }));
-  const orders = pickWrong(all.map(({ right, misread }) => ({ right, wrong: misread.map(o => o.order) })), Object.values(ORDER_RULES));
-  const wrong = all.map(({ right, misread }) => misreadTotals(right, misread));
-  const totals = pickWrong(all.map(({ right }, i) => ({ right: right.length, wrong: wrong[i] })), Object.values(NUMBER_RULES)).map((picked, i) => picked.map(k => wrong[i][k]));
-  return (banks = { orders, totals });
+  const orders = balancedWrongs(all.map(({ right, misread }) => ({ right, wrongs: misread.map(o => o.order) })), Object.values(ORDER_RULES));
+  const totals = balancedWrongs(all.map(({ right, misread }) => ({ right: right.length, wrongs: misreadTotals(right, misread) })), Object.values(NUMBER_RULES));
+  return (banks = { orders: orders.map((picked, i) => picked.map(order => all[i].misread.find(o => o.order === order)!)), totals });
 }
 
 /**
@@ -405,13 +404,12 @@ export function repeatQuestions(c: Copy): QuizQuestion[][] {
 
   const orders = charts.map(([id, road], i): QuizQuestion => {
     const right = orderChoice(numbersOf(road));
-    const misread = misreadOrders(road);
     return {
       id: `order-${id}`,
       prompt: text('Em que ordem os compassos são tocados?', 'In what order are the measures played?'),
       answer: {
         kind: 'choice', visual: chartVisual(road, language),
-        choices: shuffle([right, ...bank.orders[i].map(k => orderChoice(misread[k].order, misread[k].why(c)))]), correct: right.value,
+        choices: shuffle([right, ...bank.orders[i].map(({ order, why }) => orderChoice(order, why(c)))]), correct: right.value,
       },
       explanation: tellOrder(road, c),
       feedbackVisual: playedVisual(road, language),

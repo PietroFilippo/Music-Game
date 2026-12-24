@@ -17,6 +17,7 @@ vi.mock('../../components/MeasureNotation', () => ({
 }));
 vi.mock('../../components/GuitarTab', () => ({ GuitarTab: () => <div>Guitar tab</div> }));
 vi.mock('../../components/Staff', () => ({ Staff: () => <div>Staff</div> }));
+vi.mock('../../practice/PatternStaff', () => ({ PatternStaff: () => null, PatternChoice: () => <span className="choice-drawing" /> }));
 vi.mock('../../components/ChartNotation', () => ({ ChartNotation: ({ label }: { label: string }) => <div role="img" aria-label={label}>chart</div> }));
 // The pad has tests of its own (TapAnswer.test.tsx): here a try is a button.
 vi.mock('../../components/TapAnswer', async original => ({

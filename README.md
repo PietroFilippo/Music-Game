@@ -120,6 +120,8 @@ Module 6, reading real charts, has nine topics in Portuguese and English ([roadm
 
 | Topic | Practice |
 | --- | --- |
+| Accents, Staccato and Muting | How the mark of a ringed note says to play it (accent, staccato, tenuto, palm mute, muted note, let ring); which notes of a line a mark covers, by their counts; listen and pick the marks among four drawings of the same notes |
+| Slurs, Slides and Bends | How many times the picking hand plays, with ties, hammer-ons, pull-offs and slides; how a ringed note is sounded, with the letters h and p left out so the direction has to be read; which fret a bend must sound like, tapped on the neck |
 | Chord Symbols and Slashes | Which chord sounds at a ringed slash, where a symbol lasts until the next one, over bar lines too; how many times a written rhythm is strummed, with ties and rests; the lowest note of a chord, slash chords among plain ones; what free slashes, written strums, N.C., % and a power chord ask for |
 | Repeats and Jumps | In charts with repeat signs, first and second endings, D.C., D.S., Fine and Coda: the order the measures are played in, how many that makes, which measure comes next after one played for the first, second or third time, and what each sign asks for. Wrong orders come from misreading one sign, and the feedback says which one |
 | Reading a Whole Chart | Eight short charts with a melody in first position, chord symbols, a key, and repeats or jumps: where a ringed note is played, which chord goes with it, on which count it starts, and which measure comes next |

@@ -5,7 +5,7 @@ import { KEY_SIGNATURES, splitKey } from '../../music/keys';
 import { isRest, writtenKey, type NoteEvent } from '../../music/timing';
 import type { Language } from '../../types';
 import { createCopy, type Choice, type QuizQuestion } from '../fretboard/model';
-import { NUMBER_RULES, pickWrong, ruleScore } from './choices';
+import { balancedWrongs, NUMBER_RULES, ruleFinds, type ChoiceRule } from './choices';
 import { ORDER_RULES, misreadOrders, numbersOf, repeatQuestions, ROAD_CHARTS, SIGN_ITEMS, tellOrder, type RoadChartId } from './repeats';
 import { CHORD_ITEMS, PART_ITEMS, slashQuestions, strumChart, STRUM_ITEMS } from './slashes';
 import { WHOLE_CHARTS, wholeChartQuestions, type WholeChartId } from './whole-chart';
@@ -16,6 +16,8 @@ const choicesOf = (q: QuizQuestion): { choices: Choice[]; correct: string } => {
   if (q.answer.kind !== 'choice') throw new Error(`${q.id} has no choices`);
   return q.answer;
 };
+/** How often a rule finds the right one of some choices, wherever it stands among them. */
+const ruleScore = <T,>(rule: ChoiceRule<T>, right: T, all: readonly T[]) => ruleFinds(rule, [right, ...all.filter(choice => choice !== right)]);
 /** The most a simple rule may find of a bank's answers. */
 const MOST = 0.42;
 
@@ -274,10 +276,10 @@ describe('whole charts', () => {
 
 describe('picking wrong choices', () => {
   it('steers every rule away from the right one', () => {
-    const questions = Array.from({ length: 12 }, () => ({ right: 5, wrong: [6, 7, 8, 4, 3, 2] }));
-    const picked = pickWrong(questions, Object.values(NUMBER_RULES));
-    const scores = Object.values(NUMBER_RULES).map(rule => questions.reduce((sum, { right, wrong }, i) => sum + ruleScore(rule, right, [right, ...picked[i].map(k => wrong[k])]), 0) / 12);
+    const questions = Array.from({ length: 12 }, () => ({ right: 5, wrongs: [6, 7, 8, 4, 3, 2] }));
+    const picked = balancedWrongs(questions, Object.values(NUMBER_RULES));
+    const scores = Object.values(NUMBER_RULES).map(rule => picked.reduce((sum, wrongs) => sum + ruleFinds(rule, [5, ...wrongs]), 0) / 12);
     expect(Math.max(...scores)).toBeLessThanOrEqual(0.34);
-    expect(() => pickWrong([{ right: 1, wrong: [2, 3] }], [])).toThrow();
+    expect(() => balancedWrongs([{ right: 1, wrongs: [2, 3] }], [])).toThrow();
   });
 });

@@ -4,7 +4,8 @@ import type { Language } from '../../types';
 import type { Choice, Copy, QuizQuestion } from '../fretboard/model';
 import { capital } from '../module-five/common';
 import { atCount } from '../module-five/counting';
-import { balancedWrongs, chart, eventsOf, listed, MARKED_TEMPO, markedLine, markedSound, type ChoiceRule, type MarkedLine } from './marked';
+import { balancedWrongs, type ChoiceRule } from './choices';
+import { chart, eventsOf, listed, MARKED_TEMPO, markedLine, markedSound, type MarkedLine } from './marked';
 
 // Topic 3, Accents, Staccato and Muting (docs/ROADMAP.md, Module 6). Three
 // question types: how a ringed note's mark says to play it, which notes of a

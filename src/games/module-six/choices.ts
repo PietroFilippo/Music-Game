@@ -1,48 +1,40 @@
-// Wrong choices for the chart topics: each is what a real misreading gives,
-// and which three are offered is settled over the whole bank, so that no
-// simple rule ("the longest", "the largest number") finds the right one often.
+// Wrong choices for Module 6's topics about marks and charts: each is what a
+// real misreading gives, and which three are offered is settled over the whole
+// bank, so that no simple rule ("the longest", "the largest number") finds the
+// right one often.
 
-/** A rule a learner might answer by without reading: it scores a choice among all of them, and the best score wins. */
-export type Rule<T> = (choice: T, all: readonly T[]) => number;
+/** A way to choose without reading the music: it scores each choice, and the highest wins. */
+export type ChoiceRule<T> = (choice: T, all: readonly T[]) => number;
 
-/** How often a rule finds the right choice of one question: 1, 0, or a share when several choices tie. */
-export function ruleScore<T>(rule: Rule<T>, right: T, all: readonly T[]): number {
+/** How often a rule finds the right choice, the first of `all`: 1, 0, or a share where several tie. */
+export function ruleFinds<T>(rule: ChoiceRule<T>, all: readonly T[]): number {
   const scores = all.map(choice => rule(choice, all));
   const best = Math.max(...scores);
-  const winners = scores.filter(score => score === best).length;
-  return rule(right, all) === best ? 1 / winners : 0;
+  return scores[0] === best ? 1 / scores.filter(score => score === best).length : 0;
 }
 
-const triplesOf = (count: number): number[][] => {
-  const all: number[][] = [];
-  for (let a = 0; a < count; a++) for (let b = a + 1; b < count; b++) for (let c = b + 1; c < count; c++) all.push([a, b, c]);
-  return all;
-};
-
 /**
- * Three of each question's wrong candidates (the commonest misreadings first),
- * by their places. Question by question, the three are taken that keep every
- * rule nearest to finding a quarter of the answers so far, the earlier
- * candidates when it makes no difference.
+ * Three wrong choices for each question of a bank, from the misreadings that
+ * fit it, the commonest first. They are taken so that over the bank each rule
+ * finds the right one about as often as chance: one that has found it too
+ * often so far is steered away from. The same every time, in every language.
  */
-export function pickWrong<T>(questions: readonly { right: T; wrong: readonly T[] }[], rules: readonly Rule<T>[]): number[][] {
+export function balancedWrongs<T>(bank: readonly { right: T; wrongs: readonly T[] }[], rules: readonly ChoiceRule<T>[]): T[][] {
   const totals = rules.map(() => 0);
-  return questions.map(({ right, wrong }, n) => {
-    if (wrong.length < 3) throw new Error(`Question ${n + 1} has ${wrong.length} wrong choices`);
-    const target = (n + 1) / 4;
-    const cost = (three: number[]) => {
-      const all = [right, ...three.map(i => wrong[i])];
-      return rules.reduce((sum, rule, r) => sum + (totals[r] + ruleScore(rule, right, all) - target) ** 2, 0) + three.reduce((sum, i) => sum + i, 0) * 0.002;
-    };
-    const best = triplesOf(wrong.length).reduce((a, b) => (cost(b) < cost(a) - 1e-9 ? b : a));
-    const all = [right, ...best.map(i => wrong[i])];
-    rules.forEach((rule, r) => { totals[r] += ruleScore(rule, right, all); });
-    return best;
+  return bank.map(({ right, wrongs }, n) => {
+    const triples = wrongs.flatMap((a, i) => wrongs.slice(i + 1).flatMap((b, j) =>
+      wrongs.slice(i + j + 2).map((c, k) => ({ picked: [a, b, c], late: 3 * i + 2 * j + k }))));
+    if (!triples.length) throw new Error(`Question ${n + 1} has too few misreadings`);
+    const cost = ({ picked, late }: typeof triples[number]) =>
+      rules.reduce((sum, rule, r) => sum + (totals[r] + ruleFinds(rule, [right, ...picked]) - (n + 1) / 4) ** 2, 0) + late * 0.01;
+    const best = triples.reduce((a, b) => (cost(b) < cost(a) - 1e-9 ? b : a));
+    rules.forEach((rule, r) => { totals[r] += ruleFinds(rule, [right, ...best.picked]); });
+    return best.picked;
   });
 }
 
 /** Rules about a number: the largest, the smallest, and the two in the middle. */
-export const NUMBER_RULES: Record<string, Rule<number>> = {
+export const NUMBER_RULES: Record<string, ChoiceRule<number>> = {
   largest: n => n,
   smallest: n => -n,
   'second largest': (n, all) => -Math.abs(all.filter(other => other > n).length - 1),

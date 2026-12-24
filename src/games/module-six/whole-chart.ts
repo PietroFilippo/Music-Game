@@ -7,7 +7,7 @@ import { chordText } from '../../practice/text';
 import type { Choice, Copy, QuestionVisual, QuizQuestion } from '../fretboard/model';
 import { diatonicShift, firstPositionOf, notated, octaveShift, parseVexKey, readingCopy } from '../module-five/common';
 import { atCount, countAt, positionValue, spokenCountAt } from '../module-five/counting';
-import { NUMBER_RULES, pickWrong } from './choices';
+import { balancedWrongs, NUMBER_RULES } from './choices';
 import { crossings, nextQuestion } from './repeats';
 
 // Topic 9, Reading a Whole Chart (docs/ROADMAP.md, Module 6): eight short
@@ -147,7 +147,7 @@ export function misreadPitches(real: string, key: KeyId): string[] {
  * what comes before it would put it: every value read as one beat, dots passed
  * over; then its own beat, halfway through it, and the counts around it.
  */
-export function countCandidates(chart: Chart, [measure, event]: readonly [number, number]): { right: number; wrong: number[] } {
+export function countCandidates(chart: Chart, [measure, event]: readonly [number, number]): { right: number; wrongs: number[] } {
   const events = eventsOf(chart, measure);
   const right = onsetsOf(events)[event];
   const { measure: length, beat } = METERS[chart.meter];
@@ -155,7 +155,7 @@ export function countCandidates(chart: Chart, [measure, event]: readonly [number
   const own = right - (right % beat);
   const candidates = [before.length * beat, before.reduce((sum, e) => sum + eventTicks({ ...e, dot: false }), 0),
     own, own + beat / 2, right + beat / 2, right - beat / 2, right + beat, right - beat, own - beat / 2, own + 1.5 * beat, own - beat, own + 2 * beat];
-  return { right, wrong: [...new Set(candidates)].filter(t => t >= 0 && t < length && t !== right && countSyllable(t, '4/4', 'en') !== null) };
+  return { right, wrongs: [...new Set(candidates)].filter(t => t >= 0 && t < length && t !== right && countSyllable(t, '4/4', 'en') !== null) };
 }
 
 export function wholeChartQuestions(c: Copy): QuizQuestion[][] {
@@ -219,9 +219,9 @@ export function wholeChartQuestions(c: Copy): QuizQuestion[][] {
   }));
 
   const counted = charts.flatMap(([id, whole]) => whole.count.map(ring => ({ id, whole, ring, ...countCandidates(whole.chart, ring) })));
-  const wrongCounts = pickWrong(counted, Object.values(NUMBER_RULES));
-  const count = counted.map(({ id, whole, ring, right, wrong }, i): QuizQuestion => {
-    const choices = [right, ...wrongCounts[i].map(k => wrong[k])].sort((a, b) => a - b).map((t): Choice => {
+  const wrongCounts = balancedWrongs(counted, Object.values(NUMBER_RULES));
+  const count = counted.map(({ id, whole, ring, right }, i): QuizQuestion => {
+    const choices = [right, ...wrongCounts[i]].sort((a, b) => a - b).map((t): Choice => {
       const [label, spoken] = [countAt(t, language), spokenCountAt(t, language)];
       return { value: positionValue(t), label, ...(spoken !== label && { spoken }) };
     });
