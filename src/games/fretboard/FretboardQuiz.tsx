@@ -21,10 +21,13 @@ import { parsePositionKey, positionKey, samePosition, soundingMidi, type FretPos
 import { describeSignatureStaff, describeStaffNote } from '../../music/staff-place';
 import { readTapScore } from '../../music/tapping';
 import { countLine, proseCounts, spokenCounts } from '../../music/timing';
+import { HearPattern } from '../../practice/HearPattern';
+import { PatternChoice } from '../../practice/PatternStaff';
 import type { QuizItem } from '../../review/registry';
 import type { GameId } from '../../types';
 import { DeckQuiz, type DeckRound } from '../DeckQuiz';
 import { NECK_FRETS, type BoardView, type Choice, type QuizQuestion, type QuestionSound, type QuestionVisual } from './model';
+import { QuestionPattern } from './QuestionPattern';
 
 type BoardRoom = 'interactive' | 'plain';
 
@@ -111,21 +114,33 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
         </StageNotation>
       );
     }
+    case 'pattern': return <QuestionPattern pattern={visual.pattern} neck={board === 'interactive'} />;
+    case 'listen-pattern': return (
+      <div className="listen-panel">
+        <p className="listen-caption">{visual.label}</p>
+        <HearPattern sound={visual.pattern} keepPlaying />
+      </div>
+    );
     case 'text': return <div className="note-sequence question-text">{visual.text}</div>;
     case 'board': return <Fretboard frets={NECK_FRETS} {...visual.board} />;
   }
 }
 
-// Choices with a rhythm or a figure drawn in their button, made once per question, so the bank's keys are not
+/** A question to hear before it is answered. */
+const isListening = (visual: QuestionVisual): visual is Extract<QuestionVisual, { kind: 'listen' | 'listen-pattern' }> =>
+  visual.kind === 'listen' || visual.kind === 'listen-pattern';
+
+// Choices with a rhythm, a pattern or a figure drawn in their button, made once per question, so the bank's keys are not
 // re-bound on every render (the round's timer renders it many times a second).
-const isDrawn = (choices: Choice[]) => choices.some(c => c.notation || c.figure);
+const isDrawn = (choices: Choice[]) => choices.some(c => c.notation || c.pattern || c.figure);
 const drawn = new WeakMap<Choice[], (Omit<Choice, 'figure'> & { figure?: ReactNode })[]>();
 function drawnChoices(choices: Choice[]) {
   if (!isDrawn(choices)) return choices;
   let mapped = drawn.get(choices);
   if (!mapped) {
     mapped = choices.map(({ figure, ...c }) => (c.notation ? { ...c, figure: <RhythmChoice line={c.notation} bars={c.bars} /> }
-      : figure ? { ...c, figure: <RhythmFigure value={figure} /> } : c));
+      : c.pattern ? { ...c, figure: <PatternChoice bars={c.pattern} /> }
+        : figure ? { ...c, figure: <RhythmFigure value={figure} /> } : c));
     drawn.set(choices, mapped);
   }
   return mapped;
@@ -191,15 +206,16 @@ function FretboardVisual({ question, quiz }: RoundProps) {
   // in place in the stage; stacked, in the feedback, so the music is shown once and beside its explanation.
   // Stacked, a rhythm to hear stays where it was, so the drawn choices under it do not move.
   if (quiz.answered && question.feedbackVisual && !wide && !question.reveal) {
-    return answer.visual.kind === 'listen' ? <QuestionIllustration visual={answer.visual} /> : null;
+    return isListening(answer.visual) ? <QuestionIllustration visual={answer.visual} /> : null;
   }
   const shown = solved && question.feedbackVisual ? question.feedbackVisual : answer.visual;
   // A rhythm heard before answering can still be heard where it was, under its counted drawing.
-  if (solved && answer.visual.kind === 'listen') {
+  if (solved && isListening(answer.visual)) {
+    const { visual } = answer;
     return (
       <>
         <QuestionIllustration visual={shown} />
-        <div className="listen-again"><HearButton rhythm={answer.visual.rhythm} /></div>
+        <div className="listen-again">{visual.kind === 'listen' ? <HearButton rhythm={visual.rhythm} /> : <HearPattern sound={visual.pattern} />}</div>
       </>
     );
   }
@@ -225,7 +241,8 @@ function FretboardFeedback({ question, quiz }: RoundProps) {
   return (
     <>
       {/* Listen first, so it stays in view above a long explanation in the stage's column. */}
-      {sound && <div className="feedback-listen"><HearButton notes={sound.notes} spacing={sound.spacing} rhythm={sound.rhythm} /></div>}
+      {sound && <div className="feedback-listen">{sound.pattern ? <HearPattern sound={sound.pattern} />
+        : <HearButton notes={sound.notes} spacing={sound.spacing} rhythm={sound.rhythm} />}</div>}
       {why && <p className="feedback-why">{why}</p>}
       <p className="feedback-explanation"><Said text={question.explanation} spoken={question.explanationSpoken} /></p>
       {(visual || board || question.notation) && (

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { layoutPattern, placeOf, fitScale } from './layout';
-import { BAR_TICKS, bar, beamed, degreeOf, notesPerBeat, parseChord, patternPlan, placeBars, triplets } from './pattern';
-import { neededSigns, writtenKeys } from './staff-room';
+import { t } from '../i18n';
+import { describeBars } from './describe';
+import { layoutPattern, placeOf, fitScale, tabRows } from './layout';
+import { BAR_TICKS, bar, beamed, covered, degreeOf, notesPerBeat, parseChord, patternPlan, placeBars, slurred, triplets } from './pattern';
+import { neededSigns, staffHeight, writtenKeys } from './staff-room';
 
 describe('a pattern’s notation', () => {
   it('reads rhythm, notes and the rows that go with them', () => {
@@ -16,6 +18,25 @@ describe('a pattern’s notation', () => {
     expect(events[6]).toMatchObject({ vibrato: true });
     expect(events[7]).toMatchObject({ short: true });
     expect(events[8]).toMatchObject({ palm: true, notes: [{ string: 5, dead: true }] });
+  });
+
+  it('reads the marks of a chart, together and in their order', () => {
+    const { events } = bar('8*8', '3/7> 3/7. 3/7- 3/7>. 3/7>- 3/7>_ 4/7& S4/9');
+    expect(events.map(({ accent, short, tenuto, palm, rings, reach }) => [accent && '>', short && '.', tenuto && '-', palm && '_', rings && '&', reach].filter(Boolean).join('')))
+      .toEqual(['>', '.', '-', '>.', '>-', '>_', '&', 'S']);
+    // Short and held at once make no sense.
+    expect(() => bar('w', '3/7.-')).toThrow('Unknown notes');
+  });
+
+  it('puts one slur over what a stroke sounds, and one line under neighbors with the same words', () => {
+    const { events } = bar('8*8', '3/5 h3/7 p3/5 4/7 s4/9 S4/7 4/5_ 4/5_');
+    const at = (groups: typeof events[]) => groups.map(group => group.map(e => events.indexOf(e)));
+    expect(at(slurred(events, ['h', 'p', 's']))).toEqual([[0, 1, 2], [3, 4]]);
+    expect(at(covered(events, 'palm'))).toEqual([[6, 7]]);
+    // The next string starts a slur of its own, and a release goes on under the one before it.
+    const bent = bar('q*4', '3/7b9 r3/7 p3/5 4/7').events;
+    expect(slurred(bent, ['h', 'p', 's', 'r']).map(group => group.length)).toEqual([3]);
+    expect(slurred(bent, ['h', 'p', 's']).map(group => group.map(e => bent.indexOf(e)))).toEqual([[1, 2]]);
   });
 
   it('refuses a bar that does not add up', () => {
@@ -55,6 +76,47 @@ describe('what a pattern sounds like', () => {
     const bars = [bar('q*4', '6/0 5/2 6/0 5/2')];
     expect(patternPlan(bars, { ring: true }).voices.map(v => v.ticks)).toEqual([96, 96, 96, 48]);
     expect(patternPlan(bars).voices.map(v => v.ticks)).toEqual([48, 48, 48, 48]);
+  });
+
+  it('plays an accent about 7 dB louder, a tenuto for all its value, and a staccato for half', () => {
+    const { voices } = patternPlan([bar('q*4', '3/7 3/7> 3/7- 3/7.')]);
+    expect(20 * Math.log10(voices[1].gain / voices[0].gain)).toBeCloseTo(6.8, 1);
+    expect(voices.map(v => v.ticks)).toEqual([48, 48, 48, 24]);
+    // Even in the loudest tone, one accented note stays clear of clipping.
+    const [loud] = patternPlan([bar('w', '3/7>_')]).voices;
+    expect(loud.gain * 1.4).toBeLessThan(0.8);
+  });
+
+  it('lets notes ring as far as the marked ones go, and no further', () => {
+    const { voices } = patternPlan([bar('8*8', '4/7& 3/5& 2/5& 4/7& 3/5 2/5 4/5 3/5')]);
+    // The first until its string is played again; the others until the first note without the mark.
+    expect(voices.map(v => v.ticks)).toEqual([72, 72, 48, 24, 24, 24, 24, 24]);
+  });
+
+  it('goes on sounding through a slur in a chart, with a new pluck only where the pick plays', () => {
+    const bars = [bar('8*8', '3/5 h3/7 p3/5 4/7 s4/9 4/9 S4/7 4/5')];
+    const { voices } = patternPlan(bars, { legato: true });
+    expect(voices.map(v => v.tick / 24)).toEqual([0, 3, 5, 6, 7]);
+    expect(voices.map(v => v.ticks / 24)).toEqual([3, 2, 1, 1, 1]);
+    expect(voices[0].bends!.map(b => [b.tick, b.semitones])).toEqual([[24, 2], [48, 0]]);
+    // A hammer-on is there at once; a slide leaves before the note it goes to, to be there in time.
+    expect(voices[0].bends![0].glide).toBeLessThan(0.02);
+    expect(voices[1].bends).toEqual([{ tick: 16, semitones: 2, glide: expect.any(Number) }]);
+    // The string slides up to a note that is picked again as well, which is as loud as any other.
+    expect(voices[2].bends).toEqual([{ tick: 16, semitones: -2, glide: expect.any(Number) }]);
+    expect(voices[3].gain).toBe(voices[0].gain);
+    // The exercises keep a softer pluck for each.
+    const plain = patternPlan(bars).voices;
+    expect(plain).toHaveLength(8);
+    expect(plain[1]).toMatchObject({ gain: voices[0].gain * 0.75, tone: 'open' });
+    expect(plain[1].bends).toBeUndefined();
+  });
+
+  it('gives a string that does more than one note a sound that lasts, in a chart only', () => {
+    const tones = (notes: string, legato: boolean) => patternPlan([bar('h h', notes)], { legato }).voices.map(v => v.tone);
+    expect(tones('3/7b9 r3/7', true)).toEqual(['long']);
+    expect(tones('3/7 3/7~', true)).toEqual(['open', 'long']);
+    expect(tones('3/7b9 r3/7', false)).toEqual(['open']);
   });
 
   it('strums down from the thickest string and up from the thinnest', () => {
@@ -123,5 +185,39 @@ describe('a pattern on the page', () => {
   it('writes the sound of a bend, and leaves muted strings around a note to the tab', () => {
     const bars = [bar('h h', '3/7b9 [mmm7mm]')];
     expect(bars[0].events.map(e => writtenKeys(e, bars))).toEqual([['e/5'], ['d/5']]);
+  });
+
+  it('leaves room for a chart’s slurs and for two signs on one note', () => {
+    const plain = [bar('q*4', '2/5 2/8 2/5 2/8')];
+    const slurs = [bar('q*4', '2/5 h2/8 p2/5 2/8')];
+    const room = (bars: typeof plain, chart?: boolean) => staffHeight(placeBars(bars), bars, chart);
+    expect(room(slurs, true).top).toBeGreaterThan(room(plain, true).top);
+    // The exercises keep the room they had.
+    expect(room(slurs)).toEqual(room(plain));
+    const rows = (notes: string) => tabRows(bar('q*4', notes).events, plain).height;
+    expect(rows('2/5> 2/8. 2/5 2/8')).toBe(rows('2/5 2/8 2/5 2/8'));
+    expect(rows('2/5>. 2/8 2/5 2/8')).toBeGreaterThan(rows('2/5 2/8 2/5 2/8'));
+  });
+});
+
+describe('a pattern in words', () => {
+  const say = (notes: string, looks?: Parameters<typeof describeBars>[3], rhythm = '8*8') =>
+    describeBars([bar(rhythm, notes)], (key, vars) => t(key, 'en', vars), 'en', looks)[0];
+
+  it('names what is played in an exercise', () => {
+    expect(say('3/7> 3/7-', undefined, 'h h')).toBe('Measure 1. 1: string 3 fret 7 (accented); 3: string 3 fret 7 (held to its end).');
+    expect(say('3/5 S3/7', undefined, 'h h')).toContain('slide, picked again, string 3 fret 7');
+  });
+
+  it('says how a chart looks, without a name for any sign', () => {
+    const text = say('3/5 h3/7 p3/5 4/7 S4/9 4/x 5/5_ 5/5_', { letters: false, highlight: [1, 2] });
+    expect(text).toBe('Measure 1. 1: string 3 fret 5, string 3 fret 7, a curve joins it to the note before, ringed; '
+      + '2: string 3 fret 5, a curve joins it to the note before, ringed, string 4 fret 7; '
+      + '3: string 4 fret 9, a slanted line with no curve comes from the note before, string 4, an x; '
+      + '4: string 5 fret 5, “P.M.” written below, where a dashed line begins, string 5 fret 5, the dashed line ends.');
+    expect(say('3/5 h3/7', {}, 'h h')).toContain('a curve marked h joins it');
+    expect(say('3/7b9 r3/7', { whole: '1' }, 'h h')).toBe('Measure 1. 1: string 3 fret 7, with an arrow up to “1”; 3: string 3 fret 7, in parentheses, with an arrow coming down to it.');
+    expect(say('3/7b8', {}, 'w')).toContain('with an arrow up to “½”');
+    expect(say('3/7', { ring: true }, 'w')).toBe('Measure 1. Below it all, “let ring”. 1: string 3 fret 7.');
   });
 });

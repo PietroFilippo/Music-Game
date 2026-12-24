@@ -12,6 +12,8 @@ import type { KeyId } from '../../music/keys';
 import type { MeasureNote } from '../../music/measure';
 import type { RhythmId } from '../../music/rhythm';
 import type { RhythmLine, RhythmTiming } from '../../music/timing';
+import type { Bar, PatternSound } from '../../practice/pattern';
+import type { ChartOptions } from '../../practice/PatternView';
 
 // Fretboard quizzes stay between the open strings and the octave at fret 12.
 export const NECK_FRETS = 12;
@@ -26,6 +28,18 @@ export interface BoardView {
   zone?: [number, number];
   /** Frets to draw when a board needs more than the quiz's 12. */
   frets?: number;
+}
+
+/**
+ * A short pattern drawn as a printed chart writes it, staff over tab (practice/PatternView.tsx): accents, slurs,
+ * bends, palm muting. `highlight`: the events the question asks about, by their place in the pattern. `staff: false`
+ * leaves the tab alone, where the staff would give the answer.
+ */
+export interface PatternDrawing extends ChartOptions {
+  bars: readonly Bar[];
+  staff?: boolean;
+  /** The whole of it marked "let ring". */
+  ring?: boolean;
 }
 
 export type QuestionVisual =
@@ -75,6 +89,9 @@ export type QuestionVisual =
     kind: 'chart'; chart: Chart; label: string; ringed?: { measure: number; event: number }; ringedSign?: { measure: number; sign: ChartSign };
     marked?: number; tempo?: number; order?: boolean;
   }
+  | { kind: 'pattern'; pattern: PatternDrawing }
+  /** The same for a pattern: a Listen button that counts in and plays it with its marks, which `label` does not name. */
+  | { kind: 'listen-pattern'; pattern: PatternSound; label: string }
   /** `asked` marks text the prompt points at ("this triad"), which the results repeat; other text only helps to answer. */
   | { kind: 'text'; text: string; asked?: boolean };
 
@@ -92,6 +109,8 @@ export interface Choice {
   notation?: RhythmLine;
   /** A rhythm figure drawn in the button in place of the label, which describes its look. */
   figure?: RhythmId;
+  /** A pattern of one bar drawn small on the staff, with its marks, in place of the label, which names them. */
+  pattern?: readonly Bar[];
   /** With `notation`, the bar lines to draw over its values instead of its own: a barring to choose. */
   bars?: ChoiceBars;
   /** For a wrong choice: the misreading that leads to it, shown in the feedback when it is picked. */
@@ -128,12 +147,13 @@ export interface NotatedPosition extends FretPosition {
 
 /**
  * What the feedback's Listen button plays: sounding pitches (MIDI numbers) one
- * after another (`spacing` seconds apart; near 0 strums them as a chord), or a
- * measure in its rhythm.
+ * after another (`spacing` seconds apart; near 0 strums them as a chord), a
+ * measure in its rhythm, or a pattern with its marks.
  */
 export type QuestionSound =
-  | { notes: number[]; spacing?: number; rhythm?: undefined }
-  | { rhythm: RhythmTiming; notes?: undefined; spacing?: undefined };
+  | { notes: number[]; spacing?: number; rhythm?: undefined; pattern?: undefined }
+  | { rhythm: RhythmTiming; notes?: undefined; spacing?: undefined; pattern?: undefined }
+  | { pattern: PatternSound; notes?: undefined; spacing?: undefined; rhythm?: undefined };
 
 /** A question, answered with choices or on the neck; Module 6's may be tapped too (`QuizQuestion`). */
 export interface FretboardQuestion<Answer = QuestionAnswer> {

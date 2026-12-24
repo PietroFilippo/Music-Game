@@ -12,12 +12,13 @@ import type { LoopClick, LoopPlan, LoopVoice } from '../audio/loop';
 // Rhythm: w h q 8 16, then "." (dotted), "t" (triplet), "r" (rest): "8 8 q", "8t*12", "qt 8t", "qr".
 // Notes, one per value that is not a rest: string/fret, the 1st string being the thinnest.
 //   "3/7+2/8" together; "[x32010]" a chord, 6th string first ("[8.10.10.x.x.x]" with frets above 9);
-//   "3/x" muted. How it is reached, before it: h hammer-on, p pull-off, s slide, r a bend released,
-//   = held (not played again), v a pulse of vibrato on the held note. After it: "b9" bent up until it
-//   sounds like fret 9, "~" vibrato, "." cut short, "_" muted with the palm.
+//   "3/x" muted. How it is reached, before it: h hammer-on, p pull-off, s slide, S a slide to a note that
+//   is picked again, r a bend released, = held (not played again), v a pulse of vibrato on the held note.
+//   After it, in this order: "b9" bent up until it sounds like fret 9, "~" vibrato, ">" accented, "." cut
+//   short or "-" held for all its value (tenuto), "_" muted with the palm, "&" left ringing ("let ring").
 // "*n" repeats any token. Fingers and strokes repeat from their start when the row is shorter; "-" is none.
 
-export type Reach = 'h' | 'p' | 's' | 'r' | '=' | 'v';
+export type Reach = 'h' | 'p' | 's' | 'S' | 'r' | '=' | 'v';
 /** D and U with the pick; t i m a, the fingers of the picking hand; T, a tap. */
 export type Stroke = 'D' | 'U' | 't' | 'i' | 'm' | 'a' | 'T';
 
@@ -36,10 +37,16 @@ export interface PatternEvent {
   notes: PatternNote[];
   reach?: Reach;
   vibrato?: boolean;
+  /** Louder than the notes around it. */
+  accent?: boolean;
   /** Cut short: the note stops at half its value. */
   short?: boolean;
+  /** Held to the end of its value. */
+  tenuto?: boolean;
   /** Played with the palm resting on the bridge. */
   palm?: boolean;
+  /** Left to sound over the notes after it, under a "let ring" that covers only a part of the pattern. */
+  rings?: boolean;
   finger?: string;
   stroke?: Stroke;
   /** A chord name written above, from here on. */
@@ -102,14 +109,15 @@ export function parseChord(chart: string): PatternNote[] {
   });
 }
 
-function parseNotes(token: string): Pick<PatternEvent, 'notes' | 'reach' | 'vibrato' | 'short' | 'palm'> {
-  const match = token.match(/^([hpsrv=]?)(\[[\dxm.]+\]|[\dx/+b]+)(~?)(\.?)(_?)$/);
+function parseNotes(token: string): Pick<PatternEvent, 'notes' | 'reach' | 'vibrato' | 'accent' | 'short' | 'tenuto' | 'palm' | 'rings'> {
+  const match = token.match(/^([hpsSrv=]?)(\[[\dxm.]+\]|[\dx/+b]+)(~?)(>?)([.-]?)(_?)(&?)$/);
   if (!match) throw new Error(`Unknown notes "${token}"`);
-  const [, reach, body, vibrato, short, palm] = match;
+  const [, reach, body, vibrato, accent, length, palm, rings] = match;
   const notes = body.startsWith('[') ? parseChord(body.slice(1, -1)) : body.split('+').map(parseNote);
   return {
     notes: notes.sort((a, b) => b.string - a.string),
-    ...(reach && { reach: reach as Reach }), ...(vibrato && { vibrato: true }), ...(short && { short: true }), ...(palm && { palm: true }),
+    ...(reach && { reach: reach as Reach }), ...(vibrato && { vibrato: true }), ...(accent && { accent: true }),
+    ...(length === '.' && { short: true }), ...(length === '-' && { tenuto: true }), ...(palm && { palm: true }), ...(rings && { rings: true }),
   };
 }
 
@@ -173,12 +181,24 @@ export interface SoundOptions {
   /** Notes go on ringing until their string is played again, as written "let ring". */
   ring?: boolean;
   clicks?: ClickMode;
+  /**
+   * The string goes on sounding through a hammer-on, a pull-off and a slide, with no new pluck, so that what is
+   * picked can be told from what is not, and rings for longer, as an electric guitar's does, so that the end of a slur
+   * or of a bend is still heard. Without it slurred notes are softer plucks, as the exercises have them.
+   */
+  legato?: boolean;
 }
 
 // Levels of the notes in a playback: chords are several notes at once, and a slurred note is softer than a picked one.
 const NOTE_GAIN = 0.24;
 const CHORD_GAIN = 0.13;
 const SLUR = 0.75;
+/** An accented note over a plain one: about 7 dB, which is still plain to hear on a phone's speaker. */
+const ACCENT = 2.2;
+/** How long a hammer-on or a pull-off takes to change the pitch, and a slide, in seconds; a slide leaves this many ticks early to be there in time. */
+const SNAP = 0.008;
+const SLIDE = 0.12;
+const SLIDE_AHEAD = 8;
 /** The time between the strings of a strum, in seconds. */
 const STRUM = 0.012;
 /** How long a ringing note is held at most, in ticks: two bars. */
@@ -187,7 +207,7 @@ const MAX_RING = 2 * BAR_TICKS;
 const PULSE = 0.4;
 
 /** What a pattern sounds like, for the loop player: its notes, its clicks and a bar of clicks to count in. */
-export function patternPlan(bars: readonly Bar[], { ring = false, clicks = 'every' }: SoundOptions = {}): LoopPlan {
+export function patternPlan(bars: readonly Bar[], { ring = false, clicks = 'every', legato = false }: SoundOptions = {}): LoopPlan {
   const events = placeBars(bars);
   const length = bars.length * BAR_TICKS;
   const voices: LoopVoice[] = [];
@@ -199,25 +219,44 @@ export function patternPlan(bars: readonly Bar[], { ring = false, clicks = 'ever
     const lasts = event.short ? event.length / 2 : event.length;
     notes.forEach((note, order) => {
       const before = sounding.get(note.string);
+      // What a string does for longer than one note, it does on a sound that lasts.
+      const lasting = (voice: LoopVoice) => { if (legato && voice.tone === 'open') voice.tone = 'long'; };
       if (before && (reach === '=' || reach === 'r' || reach === 'v')) {
         const at = start - before.tick;
         before.ticks = at + lasts;
-        if (reach === 'r') before.bends = [...(before.bends ?? []), { tick: at, semitones: 0 }];
+        lasting(before);
+        if (reach === 'r') before.bends = [...(before.bends ?? []), { tick: at, semitones: soundingMidi(note) - before.midi }];
         if (reach === 'v') before.bends = [...(before.bends ?? []), { tick: at, semitones: PULSE }, { tick: at + lasts / 2, semitones: 0 }];
         return;
       }
+      const slides = reach === 's' || reach === 'S';
+      const interval = before ? soundingMidi(note) - before.midi : 0;
+      // What the note before does on the way here: only while it is still sounding, right up to this one.
+      if (legato && before && before.tick + before.ticks === start && (slides || reach === 'h' || reach === 'p')) {
+        const at = start - before.tick;
+        before.bends = [...(before.bends ?? []), { tick: slides ? at - SLIDE_AHEAD : at, semitones: interval, glide: slides ? SLIDE : SNAP }];
+        lasting(before);
+        if (reach !== 'S') {
+          before.ticks = at + lasts;
+          return;
+        }
+      }
       const ringing = events.slice(i + 1).find(e => e.notes.some(n => n.string === note.string));
+      // A "let ring" over a part of the pattern lets go where the marked notes end.
+      const after = events.slice(i + 1).find(e => !e.rings);
+      const until = (end?: PatternEvent) => (end?.start ?? length) - start;
       const voice: LoopVoice = {
         tick: start,
-        ticks: ring && !note.dead ? Math.min((ringing?.start ?? length) - start, MAX_RING) : lasts,
+        ticks: note.dead ? lasts : ring ? Math.min(until(ringing), MAX_RING) : event.rings ? Math.min(until(ringing), until(after)) : lasts,
         midi: soundingMidi(note),
-        gain: (chord ? CHORD_GAIN : NOTE_GAIN) * (reach === 'h' || reach === 'p' || reach === 's' ? SLUR : 1),
+        gain: (chord ? CHORD_GAIN : NOTE_GAIN) * (reach === 'h' || reach === 'p' || reach === 's' ? SLUR : 1) * (event.accent ? ACCENT : 1),
         tone: note.dead ? 'dead' : event.palm ? 'mute' : 'open',
         // Down strums start on the thickest string, up strums on the thinnest.
         ...(chord && { delay: STRUM * (stroke === 'U' ? notes.length - 1 - order : order) }),
         ...(note.bend !== undefined && { bends: [{ tick: 0, semitones: note.bend - note.fret }] }),
         ...(event.vibrato && { vibrato: true }),
       };
+      if (note.bend !== undefined || event.vibrato) lasting(voice);
       voices.push(voice);
       sounding.set(note.string, voice);
     });
@@ -233,6 +272,17 @@ export function patternPlan(bars: readonly Bar[], { ring = false, clicks = 'ever
   };
 }
 
+/** A pattern to hear once (HearPattern), and how fast. */
+export interface PatternSound {
+  bars: readonly Bar[];
+  /** Beats a minute. */
+  tempo: number;
+  ring?: boolean;
+}
+
+/** How long hearing it takes, in seconds: a measure of clicks, then the pattern. */
+export const hearingSeconds = ({ bars, tempo }: PatternSound): number => ((bars.length + 1) * BEATS * 60) / tempo;
+
 export const isPlayed = (event: PatternEvent): boolean => event.notes.length > 0;
 const isShort = (event: PatternEvent) => event.duration === '8' || event.duration === '16';
 export const beatOf = (event: PatternEvent): number => Math.floor(event.start / TICKS_PER_QUARTER);
@@ -247,6 +297,38 @@ export function beamed(events: readonly PatternEvent[]): PatternEvent[][] {
     else groups.push([event]);
   }
   return groups.filter(group => group.length > 0);
+}
+
+/** The last event before this one with a note on its string: what a slur, a slide or a release comes from. */
+export const noteBefore = (events: readonly PatternEvent[], event: PatternEvent): PatternEvent | undefined =>
+  events.filter(e => e.start < event.start && e.notes.some(n => n.string === event.notes[0].string)).pop();
+
+/**
+ * The notes one stroke of the pick sounds, from the picked one to the last: a chart draws one slur over them all,
+ * however many hammer-ons, pull-offs and slides are in it. `by`: the reaches that go on under the slur.
+ */
+export function slurred(events: readonly PatternEvent[], by: readonly Reach[]): PatternEvent[][] {
+  const groups: PatternEvent[][] = [];
+  for (const event of events) {
+    if (!event.reach || !by.includes(event.reach)) continue;
+    const from = noteBefore(events, event);
+    if (!from) continue;
+    const group = groups.find(g => g[g.length - 1] === from);
+    if (group) group.push(event);
+    else groups.push([from, event]);
+  }
+  return groups;
+}
+
+/** The notes written under one "P.M." or "let ring" with its dashed line: neighbors with the same mark. */
+export function covered(events: readonly PatternEvent[], mark: 'palm' | 'rings'): PatternEvent[][] {
+  const groups: PatternEvent[][] = [];
+  events.forEach((event, i) => {
+    if (!event[mark]) return;
+    if (events[i - 1]?.[mark]) groups[groups.length - 1].push(event);
+    else groups.push([event]);
+  });
+  return groups;
 }
 
 export interface TripletGroup {

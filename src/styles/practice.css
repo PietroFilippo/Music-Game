@@ -124,13 +124,19 @@
 .pattern-triplet { font-family: var(--font-readout); font-size: 12px; font-weight: 700; fill: currentColor; stroke: none; }
 .pattern-fret {
   font-family: var(--font-readout); font-size: 15px; font-weight: 700; fill: var(--fg);
-  paint-order: stroke; stroke: var(--surface); stroke-width: 6px; stroke-linejoin: round;
+  paint-order: stroke; stroke: var(--pattern-bg, var(--surface)); stroke-width: 6px; stroke-linejoin: round;
 }
 .pattern-fret.quiet { font-weight: 500; fill: var(--muted); }
+/* A ringed note, as on the staff: the ring is opaque, so its string does not run through the number. */
+.pattern-ring { fill: color-mix(in srgb, var(--accent) 14%, var(--pattern-bg, var(--surface))); stroke: var(--accent); stroke-width: 1.5; }
+.pattern-fret.lit { fill: var(--accent); stroke: none; }
 .pattern-rest { color: var(--fg-2); fill: currentColor; }
 .pattern-rest circle { stroke: none; }
 .pattern-slur { fill: none; stroke: var(--fg-2); }
-.pattern-reach { font-size: 11px; font-style: italic; fill: var(--fg-2); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.pattern-reach { font-size: 11px; font-style: italic; fill: var(--fg-2); paint-order: stroke; stroke: var(--pattern-bg, var(--surface)); stroke-width: 3px; }
+/* A bend as charts print it: the arrow up, how far it goes, the arrow down. */
+.pattern-tip { fill: var(--fg-2); }
+.pattern-bend text { font-size: 13px; font-weight: 600; fill: var(--fg); paint-order: stroke; stroke: var(--pattern-bg, var(--surface)); stroke-width: 3px; }
 .pattern-stroke { color: var(--fg-2); }
 .pattern-stroke-letter { font-size: 13px; font-weight: 600; font-style: italic; fill: var(--fg-2); }
 .pattern-finger { font-family: var(--font-readout); font-size: 13px; fill: var(--muted); }
@@ -138,8 +144,28 @@
 /* The root's colour, in the shade that small text can use. */
 .pattern-degree.root { fill: var(--warn); }
 .pattern-dot { fill: var(--fg-2); }
+.pattern-dot.lit { fill: var(--accent); }
+.pattern-slur.lit { stroke: var(--accent); }
 .pattern-mark text { font-size: 12px; font-style: italic; fill: var(--muted); }
 .pattern-mark path { fill: none; stroke: var(--muted); }
+
+/* In a question a pattern sits on the page; in the stage it grows to --pattern-most, which QuestionPattern works out from the pane. */
+.question-pattern { width: 100%; --pattern-bg: var(--bg); }
+.question-pattern .pattern { --pattern-scale: 1; --pattern-scale-max: var(--pattern-most, 1.2); }
+/* In a lesson, one alone or two to compare, each named underneath. */
+.lesson-pattern { width: 100%; }
+.lesson-body .lesson-pattern { --pattern-bg: var(--bg); }
+.lesson-pattern .pattern { --pattern-scale: 1; --pattern-scale-max: 1.3; }
+.lesson-panel .lesson-pattern .pattern { --pattern-scale: 1.1; --pattern-scale-max: 1.7; }
+.pattern-compare { width: 100%; display: flex; flex-direction: column; gap: var(--s5); }
+.pattern-compare figure { width: 100%; margin: 0; display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
+.pattern-compare figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; font-size: var(--t-1); font-weight: 500; color: var(--muted); }
+/* Two or three drawings, one under the other, leave each less height. */
+.lesson-panel .pattern-compare .pattern { --pattern-scale-max: 1.25; }
+@media (max-height: 800px) {
+  .lesson-panel .pattern-compare { gap: var(--s4); }
+  .lesson-panel .pattern-compare .pattern { --pattern-scale: 1; --pattern-scale-max: 1.05; }
+}
 
 /* The controls stay at the bottom of the window while the pattern scrolls. */
 .practice-transport {

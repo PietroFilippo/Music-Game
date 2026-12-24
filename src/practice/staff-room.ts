@@ -2,7 +2,7 @@ import { OPEN_STRING_MIDI, writtenVexKey } from '../music/guitar';
 import { signatureSign } from '../music/keys';
 import type { LetterNote } from '../music/notes';
 import { staffStep } from '../music/staff-place';
-import { beamed, type Bar, type PatternEvent, type PatternNote } from './pattern';
+import { beamed, slurred, type Bar, type PatternEvent, type PatternNote } from './pattern';
 
 // How the staff over a tab writes its notes and how tall it is: kept apart from
 // the drawing, so the page can leave its room before VexFlow has loaded.
@@ -74,23 +74,27 @@ const STAFF = 40;
 const STEM = 36;
 /** A slanted beam makes some stems of its group longer. */
 const SLOPE = 4;
+/** How far a chart's slur arches beyond the heads it covers. */
+const SLUR = 15;
 /** The staff's middle line, in steps from its lowest. */
 const MIDDLE = 4;
 const PAD = 7;
 
-/** The room the staff needs for the highest and lowest notes of a pattern, the same on every line. */
-export function staffHeight(events: readonly PatternEvent[], bars: readonly Bar[]): StaffRoom {
+/** The room the staff needs for the highest and lowest notes of a pattern, the same on every line. `chart`: with a chart's slurs (see PatternView). */
+export function staffHeight(events: readonly PatternEvent[], bars: readonly Bar[], chart = false): StaffRoom {
   // The treble clef reaches a little above and below the staff.
   let above = 14;
   let below = 18;
   const y = (step: number) => (8 - step) * HALF_LINE;
   const signs = neededSigns(events, bars);
   const signed = new Set(events.filter((_, i) => signs[i].some(Boolean)));
+  const arched = new Set(chart ? slurred(events, ['h', 'p', 's', 'r']).flat() : []);
   const stepsOf = (event: PatternEvent) => writtenKeys(event, bars).map(staffStep);
   const leave = (event: PatternEvent, up: boolean, stem: number) => {
     const steps = stepsOf(event);
-    // On the other side of the heads, a staccato dot may follow.
-    const heads = Math.max(event.short ? 3 * HALF_LINE : HALF_LINE, signed.has(event) ? SIGN : 0);
+    // On the other side of the heads, a staccato dot or a tenuto's dash may follow, and an accent beyond them.
+    const marks = (event.short || event.tenuto ? 2 : 0) + (event.accent ? 3 : 0);
+    const heads = Math.max((1 + marks) * HALF_LINE + (arched.has(event) ? SLUR : 0), signed.has(event) ? SIGN : 0);
     above = Math.max(above, (up ? Math.max(stem, heads) : heads) - y(Math.max(...steps)));
     below = Math.max(below, y(Math.min(...steps)) + (up ? heads : Math.max(stem, heads)) - STAFF);
   };

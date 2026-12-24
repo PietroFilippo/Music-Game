@@ -12,12 +12,15 @@ export interface LoopVoice {
   ticks: number;
   midi: number;
   gain: number;
-  /** An open sound, one muted with the palm, or only the click of the pick on a muted string. */
-  tone: 'open' | 'mute' | 'dead';
+  /** An open sound, one that rings on for longer, one muted with the palm, or only the click of the pick on a muted string. */
+  tone: 'open' | 'long' | 'mute' | 'dead';
   /** Seconds after its tick, for the strings of a strum. */
   delay?: number;
-  /** Changes of pitch while it sounds: where they start, in ticks from the note's, and how far from its fret they arrive. */
-  bends?: { tick: number; semitones: number }[];
+  /**
+   * Changes of pitch while it sounds: where they start, in ticks from the note's, how far from its fret they arrive,
+   * and the seconds they take when that is not the time of a bend: a hammer-on is there at once.
+   */
+  bends?: { tick: number; semitones: number; glide?: number }[];
   vibrato?: boolean;
 }
 
@@ -41,6 +44,8 @@ export interface LoopOptions {
   /** Whether the notes are heard, or the clicks alone. */
   notes?: boolean;
   countIn?: boolean;
+  /** How loud the clicks are: 1 as Listen has them, under the notes; louder by default, to be heard over a guitar. */
+  clickGain?: number;
   onEnd?: (end: LoopEnd) => void;
 }
 
@@ -79,6 +84,7 @@ const CLICK_GAIN = 3;
 /** How each tone is plucked: the string's damping, the longest it sounds in seconds, and its level. */
 const TONES: Record<LoopVoice['tone'], { damping: number; hold: number; gain: number }> = {
   open: { damping: 0.996, hold: Infinity, gain: 1 },
+  long: { damping: 0.9994, hold: Infinity, gain: 1 },
   mute: { damping: 0.972, hold: 0.24, gain: 1.4 },
   dead: { damping: 0.75, hold: 0.06, gain: 1.5 },
 };
@@ -92,7 +98,7 @@ const BENT = 1.3;
 const ratio = (semitones: number) => 2 ** (semitones / 12);
 
 /** Starts a plan; null where there is no audio. It replaces whatever Listen is playing. */
-export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn = true, onEnd }: LoopOptions): LoopHandle | null {
+export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn = true, clickGain = CLICK_GAIN, onEnd }: LoopOptions): LoopHandle | null {
   const ctx = audioContext();
   if (!ctx) return null;
   const secondsPerTick = (bpm: number) => 60 / (bpm * plan.beat);
@@ -140,7 +146,7 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
   const sound = (item: Item, at: number) => {
     if (item.click) {
       const { midi, gain } = CLICKS[item.click.level];
-      const source = pluck(ctx, out, pluckBuffer(ctx, midi, CLICK.damping, CLICK.length), at, gain * CLICK_GAIN, CLICK.length);
+      const source = pluck(ctx, out, pluckBuffer(ctx, midi, CLICK.damping, CLICK.length), at, gain * clickGain, CLICK.length);
       playing.push({ source, ends: at + 1 });
     }
     if (item.voice && notes) {
@@ -155,7 +161,7 @@ export function startLoop(plan: LoopPlan, { tempo, laps, notes = true, countIn =
         // One change arrives before the next one starts.
         const room = ((bends[i + 1]?.tick ?? voice.ticks) - bend.tick) * rate;
         source.playbackRate.setValueAtTime(ratio(from), at);
-        source.playbackRate.linearRampToValueAtTime(ratio(bend.semitones), at + Math.min(GLIDE, room * 0.8, voice.ticks * rate / 3));
+        source.playbackRate.linearRampToValueAtTime(ratio(bend.semitones), at + Math.min(bend.glide ?? GLIDE, room * 0.8, voice.ticks * rate / 3));
         from = bend.semitones;
       });
       if (voice.vibrato) {
