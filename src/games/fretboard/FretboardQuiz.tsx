@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import { AnswerBank } from '../../components/AnswerBank';
+import { chartLayout } from '../../components/chart-layout';
+import { ChartNotation } from '../../components/ChartNotation';
 import { Fretboard, type FretMarker } from '../../components/Fretboard';
 import { GuitarTab } from '../../components/GuitarTab';
 import { HearButton } from '../../components/HearButton';
 import { Said } from '../../components/Said';
 import { MeasureNotation, RhythmChoice } from '../../components/MeasureNotation';
 import { lineLayout, openLineWidth, STAFF_ONLY_HEIGHT } from '../../components/notation';
+import { PlayableChart } from '../../components/PlayableChart';
 import { PositionNotation } from '../../components/PositionNotation';
 import { RhythmFigure } from '../../components/RhythmFigure';
 import { BoardSlot, StageNotation, useStage } from '../../components/Stage';
@@ -31,8 +34,9 @@ const ASKED_MARKS = 5;
 /** Up to four notes on one staff, with room for the numbers or names under it. */
 const NOTES_SIZE = { width: 340, height: 165 };
 
-/** The share of the stage pane a line of measures may take. */
+/** The share of the stage pane a line of measures may take, and a chart. */
 const RHYTHM_SHARE = 0.85;
+const CHART_SHARE = 0.92;
 
 // In the two-pane stage notation is drawn larger, keeping room for the neck
 // that is or will be shown under it.
@@ -96,6 +100,17 @@ function QuestionIllustration({ visual, board }: { visual: QuestionVisual; board
         <HearButton rhythm={visual.rhythm} keepPlaying />
       </div>
     );
+    case 'chart': {
+      // Laid out for the pane, as a line of measures is, and no wider than four measures to a line need.
+      const available = wide && pane ? Math.min(900, Math.floor((pane * CHART_SHARE) / 10) * 10) : undefined;
+      const size = chartLayout(visual.chart, available);
+      const { kind: _, tempo, order, ...drawing } = visual;
+      return (
+        <StageNotation width={size.width} height={size.height + (tempo ? 110 : 0)} max={1000} board={board} share={CHART_SHARE}>
+          {tempo ? <PlayableChart {...drawing} available={available} tempo={tempo} showOrder={order} /> : <ChartNotation {...drawing} available={available} />}
+        </StageNotation>
+      );
+    }
     case 'text': return <div className="note-sequence question-text">{visual.text}</div>;
     case 'board': return <Fretboard frets={NECK_FRETS} {...visual.board} />;
   }

@@ -44,6 +44,9 @@ export interface ChartMeasure {
   jump?: Jump;
 }
 
+/** What is written on a measure besides its notes, for a question that rings one of them. */
+export type ChartSign = 'start' | 'end' | 'ending' | 'segno' | 'coda' | 'toCoda' | 'fine' | 'jump' | 'same' | 'chord' | 'slashes' | 'strums';
+
 export interface Chart {
   meter: Meter;
   key?: KeyId;
@@ -122,9 +125,10 @@ export interface Played { index: number; pass: number }
  * played as often as its closing sign says, each time through its own ending;
  * a repeat with no opening sign goes back to the start, or to the last repeat's
  * end. After D.C. or D.S. repeats are not taken again: the last ending is
- * played, and Fine and "To Coda", passed over until then, count.
+ * played, and Fine and "To Coda", passed over until then, count. (`again`
+ * takes them all once more, as a reader who does not know that would.)
  */
-export function playOrder(chart: Chart): Played[] {
+export function playOrder(chart: Chart, { again = false } = {}): Played[] {
   const { measures } = chart;
   const order: Played[] = [];
   let from = 0;
@@ -142,17 +146,20 @@ export function playOrder(chart: Chart): Played[] {
     const m = measures[i];
     if (order.length > 400) throw new Error('A chart that never ends');
     if (m.start && from !== i) { from = i; pass = 1; }
-    if (m.ending && !m.ending.includes(jumped ? lastEnding(i) : pass)) { i++; continue; }
-    order.push({ index: i, pass: jumped ? 1 : pass });
+    const once = !!jumped && !again;
+    if (m.ending && !m.ending.includes(once ? lastEnding(i) : pass)) { i++; continue; }
+    order.push({ index: i, pass: once ? 1 : pass });
     if (jumped?.until === 'fine' && m.fine) break;
     if (jumped?.until === 'coda' && m.toCoda) {
       i = measures.findIndex(c => c.coda);
       continue;
     }
-    if (m.end && !jumped && pass < m.end) { pass++; i = from; continue; }
+    if (m.end && !once && pass < m.end) { pass++; i = from; continue; }
     if (m.jump && !jumped) {
       jumped = m.jump;
       i = m.jump.to === 'start' ? 0 : measures.findIndex(c => c.segno);
+      from = i;
+      pass = 1;
       continue;
     }
     i++;
@@ -211,16 +218,17 @@ export const VOICINGS: Record<string, string> = {
   Cmaj7: 'x32000', Dmaj7: 'xx0222', Fmaj7: 'xx3210', Gmaj7: '320002', Amaj7: 'x02120', Bbmaj7: 'x13231',
   'C/E': '032010', 'C/G': '332010', 'C/B': 'x2x010', 'D/F#': '200232', 'D/A': 'x00232', 'G/B': 'x20003', 'G/D': 'xx0003', 'Am/G': '302210', 'Am/C': 'x32210',
   'A/C#': 'x42220', 'A/E': '002220', 'E/G#': '422100', 'F/A': 'x03211', 'F/C': 'x33211', 'Dm/C': 'x30231', 'Em/B': 'x22000', 'Dm/F': '100231',
+  E5: '022xxx', A5: 'x022xx', G5: '355xxx', D5: 'xx023x',
 };
 
-const QUALITIES: Record<string, number[]> = { '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11] };
+const QUALITIES: Record<string, number[]> = { '5': [0, 7], '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11] };
 
 const spelledFrom = (name: string): SpelledNote => ({ letter: name[0] as LetterNote, accidental: name.slice(1) as Accidental });
 export const pitchClassOf = ({ letter, accidental }: SpelledNote) => (PITCH_CLASS[letter] + (accidental === '#' ? 1 : accidental === 'b' ? 11 : 0)) % 12;
 
 export interface ParsedChord {
   root: SpelledNote;
-  /** What follows the root: "m", "7", "maj7"… */
+  /** What follows the root: "m", "7", "maj7", "5"… */
   quality: string;
   /** The note after the slash, which the chord stands on; its root without one. */
   bass: SpelledNote;
@@ -230,7 +238,7 @@ export interface ParsedChord {
 
 /** A chord symbol taken apart. "N.C." is no chord and throws. */
 export function parseSymbol(symbol: string): ParsedChord {
-  const match = symbol.match(/^([A-G][#b]?)(m7|maj7|m|7|)(?:\/([A-G][#b]?))?$/);
+  const match = symbol.match(/^([A-G][#b]?)(m7|maj7|m|7|5|)(?:\/([A-G][#b]?))?$/);
   if (!match) throw new Error(`Unknown chord "${symbol}"`);
   const root = spelledFrom(match[1]);
   return { root, quality: match[2], bass: match[3] ? spelledFrom(match[3]) : root, tones: QUALITIES[match[2]].map(semitones => (pitchClassOf(root) + semitones) % 12) };
@@ -241,7 +249,8 @@ export function spelledTones(symbol: string): SpelledNote[] {
   const { root, tones } = parseSymbol(symbol);
   const from = LETTERS.indexOf(root.letter);
   return tones.map((tone, i) => {
-    const letter = LETTERS[(from + 2 * i) % 7];
+    // A power chord has no third: its second tone is the fifth.
+    const letter = LETTERS[(from + (tones.length === 2 ? 4 : 2) * i) % 7];
     const off = (tone - PITCH_CLASS[letter] + 12) % 12;
     return { letter, accidental: (off === 1 ? '#' : off === 11 ? 'b' : '') as Accidental };
   });

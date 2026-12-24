@@ -606,6 +606,7 @@ const pt = {
   'lesson.stepN': 'Passo {n}',
   'lesson.done': 'concluído',
   // Redesign: quiz and results
+  'chart.order': 'Ordem dos compassos',
   'tap.start': 'Começar',
   'tap.again': 'Tentar de novo',
   'tap.ready': 'Prepare-se…',
@@ -1234,6 +1235,7 @@ const en: Record<keyof typeof pt, string> = {
   'lesson.stepN': 'Step {n}',
   'lesson.done': 'done',
   // Redesign: quiz and results
+  'chart.order': 'Order of the measures',
   'tap.start': 'Start',
   'tap.again': 'Try again',
   'tap.ready': 'Get ready…',

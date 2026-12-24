@@ -98,7 +98,7 @@ describe('chord symbols', () => {
     const allowed = new Set([...tones, pitchClassOf(bass)]);
     expect([...played].filter(pc => !allowed.has(pc))).toEqual([]);
     // The fifth may be left out, never the root, the third or the seventh.
-    expect(tones.filter((_, i) => i !== 2).filter(pc => !played.has(pc))).toEqual([]);
+    expect(tones.filter((_, i) => tones.length < 3 || i !== 2).filter(pc => !played.has(pc))).toEqual([]);
     expect(bassOf(symbol) % 12).toBe(pitchClassOf(bass));
   });
 

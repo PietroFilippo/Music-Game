@@ -31,5 +31,5 @@ const SYMBOLS: [RegExp, Text][] = [
 /** A chord's name as its language writes it: "Amaj7" is A7M in Portuguese. */
 export function chordText(name: string, language: Language): string {
   const symbol = SYMBOLS.find(([pattern]) => pattern.test(name));
-  return (symbol ? name.replace(symbol[0], symbol[1][language]) : name).replace(/^([A-G])b/, '$1♭').replace(/^([A-G])#/, '$1♯');
+  return (symbol ? name.replace(symbol[0], symbol[1][language]) : name).replace(/(^|\/)([A-G])b/g, '$1$2♭').replace(/(^|\/)([A-G])#/g, '$1$2♯');
 }

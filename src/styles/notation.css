@@ -6,6 +6,17 @@
 .vex-staff svg { max-width: min(100%, 720px); }
 .vex-diagram svg { max-width: min(100%, 748px); }
 .vex-measure svg { max-width: min(100%, 850px); }
+/* A chart, with lights over the measure a question starts from and the one being played. */
+.chart { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+.chart .vex-stave, .chart svg { display: block; max-width: 100%; }
+.chart-measure { position: absolute; border-radius: 6px; pointer-events: none; }
+/* A chart to hear: the order its measures are played in, then Listen. */
+.playable-chart { display: flex; flex-direction: column; align-items: center; gap: var(--s3); max-width: 100%; }
+.chart-order { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 0; padding: 0; font-weight: 600; color: var(--fg-2); }
+.chart-order li { min-width: 26px; padding: 2px 6px; border-radius: 6px; text-align: center; background: var(--elevated); }
+.chart-order .on { background: var(--accent-strong); color: var(--on-accent); }
+.chart-measure.marked { border: 2px dashed var(--accent); }
+.chart-measure.playing { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .notation-pair { --notation-scale: 1; }
 @media (min-width: 1600px) {
   .notation-pair { --notation-scale: 1.3; }
@@ -26,6 +37,9 @@
 /* A line of several measures stays on one line in the panel, as in the quiz. */
 .lesson-panel .vex-line-multi { --notation-scale: 1.25; }
 .lesson-panel .vex-line-keyed { --notation-scale: 1.15; }
+/* So does a line of a chart, with its four measures. */
+.lesson-panel .chart { --notation-scale: 1.1; }
+.lesson-body .chart { --notation-scale: 1; }
 .fret-cell { fill: transparent; cursor: pointer; outline: none; }
 /* The hovered position: a light tint (ALPHA.cellHover in src/theme/palette.ts),
    which also covers the fret, so frets keep 3 : 1 under it. */

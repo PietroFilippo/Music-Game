@@ -7,6 +7,7 @@ import {
 } from '../../music/notes';
 import { shuffle } from '../../music/theory';
 import type { Language, Notation } from '../../types';
+import type { Chart, ChartSign } from '../../music/chart';
 import type { KeyId } from '../../music/keys';
 import type { MeasureNote } from '../../music/measure';
 import type { RhythmId } from '../../music/rhythm';
@@ -65,6 +66,15 @@ export type QuestionVisual =
    * `label` says what is heard (the meter and length), never the rhythm itself.
    */
   | { kind: 'listen'; rhythm: RhythmTiming; label: string }
+  /**
+   * A guitar chart. `ringed`: a slash or note to ring; `ringedSign`: a sign; `marked`: a measure in a dashed frame.
+   * With `tempo` it has a Listen button that plays it, repeats and jumps included, with a light on the measure being
+   * played; `order` writes the order of the measures under it.
+   */
+  | {
+    kind: 'chart'; chart: Chart; label: string; ringed?: { measure: number; event: number }; ringedSign?: { measure: number; sign: ChartSign };
+    marked?: number; tempo?: number; order?: boolean;
+  }
   /** `asked` marks text the prompt points at ("this triad"), which the results repeat; other text only helps to answer. */
   | { kind: 'text'; text: string; asked?: boolean };
 

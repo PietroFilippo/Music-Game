@@ -295,7 +295,7 @@ function spaceValues(events: readonly PlacedEvent[], notes: readonly StaveNote[]
  * The 3 over each triplet, with a bracket where its notes are not under one beam. VexFlow shortens the notes when
  * it is made, so it is made before they are laid out. It goes on the stems' side, or `above` whatever the stems do.
  */
-function tripletMarks(line: RhythmLine, events: readonly PlacedEvent[], notes: readonly StemmableNote[], above = false): Tuplet[] {
+export function tripletMarks(line: RhythmLine, events: readonly Pick<PlacedEvent, 'event' | 'flat'>[], notes: readonly StemmableNote[], above = false): Tuplet[] {
   const at = new Map(events.map((p, i) => [p.flat, notes[i]]));
   return tripletsOf(line).triplets.filter(({ flats }) => at.has(flats[0])).map(({ flats, joined }) => {
     const inside = flats.map(flat => at.get(flat)!);
@@ -373,7 +373,7 @@ function drawPlaceholder(ctx: DrawingContext, stave: Stave, note: StaveNote) {
  * scale the layout applies to notation. Undefined until measured, and where
  * ResizeObserver is missing (tests).
  */
-function useAvailableUnits(ref: RefObject<HTMLDivElement | null>, enabled: boolean): number | undefined {
+export function useAvailableUnits(ref: RefObject<HTMLDivElement | null>, enabled: boolean): number | undefined {
   const [units, setUnits] = useState<number>();
   // Measured before the first paint, so a phone does not see the drawing redrawn at another size.
   useLayoutEffect(() => {
