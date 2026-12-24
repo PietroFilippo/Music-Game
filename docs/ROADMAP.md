@@ -13,7 +13,7 @@ The README at commit `09d4ca7` planned **four modules**: complete the remaining 
 | 3 | Triads, chord shapes and triad arpeggios | Four bilingual lesson/quiz pairs available |
 | 4 | Tetrads/seventh chords, four-note arpeggios and harmonic application | Four bilingual lesson/quiz pairs available |
 | 5 | Reading on the guitar: notes above and below the staff, positions, rests, counting, meters and key signatures | Ten bilingual lesson/quiz pairs available, built in three phases; see [Module 5](#module-5-reading-on-the-guitar) |
-| 6 | Reading real charts: sixteenths, triplets, technique marks, chord symbols and road maps | Proposed; see [Module 6](#module-6-reading-real-charts-proposed) |
+| 6 | Reading real charts: sixteenths, triplets, technique marks, chord symbols and road maps | Proposed; see [Module 6](#module-6-reading-real-charts) |
 
 All five sections can be expanded or collapsed independently, and the browser remembers the selection. In one column, only the module of the suggested topic starts open. Learner and real-instrument testing is pending for every module.
 
@@ -203,18 +203,32 @@ Planned 2026-12-08. Module 1 reads natural notes on the staff (E4–G5) and coun
 - **Review.** Two reviewers (music and teaching, code) checked the phase; the first recomputed all 311 questions from the drawings and found no wrong answers, and the points of both are fixed.
 - **First visit.** Home now greets a learner with no finished quiz: what the app is, the first lesson as the main button and a note on the staff beside its place on the neck. The app starts in the browser's language when that is Portuguese or English. See [REDESIGN.md, 7.1](design/REDESIGN.md).
 
-**Next:** [Module 6](#module-6-reading-real-charts-proposed); learner and real-instrument testing of all five modules.
+**Next:** [Module 6](#module-6-reading-real-charts); learner and real-instrument testing of all five modules.
 
-## Module 6: reading real charts (proposed)
+## Module 6: reading real charts
 
-What is too much for Module 5:
+Planned 2026-12-24. Module 5 ends with melodies in two positions, in keys, with eighths, dots and ties. What still separates the learner from a printed guitar chart is finer rhythm, the marks that say how a note is played, and the signs that say what to play next. Nine topics, alternating as Module 5 does, this time between rhythm and marks, and ending on whole charts.
 
-- sixteenths and the dotted eighth;
-- triplets and swing;
-- technique marks: a slur as hammer-on or pull-off, slides, bends, palm muting, accents;
-- chord symbols and rhythm slashes;
-- repeats, first and second endings, D.C. and D.S.;
-- answering rhythm questions by tapping the rhythm (on screen, or with the space bar).
+| # | Topic | What is new | Quiz questions |
+| --- | --- | --- | --- |
+| 1 | Counting sixteenths | "1 i e a" ("1 e & a" in English); four in a beat, an eighth with two sixteenths, sixteenth rests | On which count a ringed note starts; listen and pick the notation; tap the rhythm |
+| 2 | Dotted eighths and syncopation | The dotted eighth with its sixteenth, both ways round; sixteenth–eighth–sixteenth; ties across the beat | The same three |
+| 3 | Accents, staccato and muting | Accent, staccato, tenuto, palm muting, muted notes, let ring | What a mark asks for; which notes a P.M. line covers; listen and pick the marks |
+| 4 | Triplets | "1 tri pla" ("1 trip let"); eighth triplets, with a rest or a longer note inside; quarter triplets | On which count; listen and pick; tap the rhythm |
+| 5 | Swing and shuffle | The swing mark; written eighths played long and short; how it differs from a dotted eighth and from triplets written out | Where the ringed note sounds; what you heard, straight or swung; tap it as marked |
+| 6 | Slurs, slides and bends | Hammer-on and pull-off under a slur, slides, bends of a half and a whole step, release, vibrato | How many times you pick; name the mark; which fret a bend must sound like |
+| 7 | Chord symbols and slashes | A symbol lasts until the next one; slashes for free strumming, rhythm slashes for a written rhythm; slash chords; N.C. | Which chord sounds here; how many times you strum; which note is in the bass |
+| 8 | Repeats and jumps | Repeat signs, 1st and 2nd endings, D.C., D.S., Fine, Coda, repeated measures (%) | The order of the measures; how many you play; what comes next |
+| 9 | Reading a whole chart | All of it on one page, eight to twelve measures long | What sounds, where to go next, where to put the finger |
+
+**Decisions (2026-12-24).**
+
+- **Tapping the rhythm** is an answer of its own, in the rhythm topics: a measure of clicks counts in, the learner taps the rhythm on the screen or with the space bar, and sees each tap early, late or on its note. A steady delay is forgiven, since phones and Bluetooth speakers add one; two tries, and one good one is enough. It is offered in Module 6 only for now, so the scores and answer history of the earlier topics stay comparable.
+- **Rhythm keeps to 4/4, 3/4 and 2/4** in Module 6. Sixteenths in 6/8 and swung sixteenths are left out.
+- **Marks are drawn with the tab under the staff**, by the drawing the practice section uses, since that is where a guitarist meets them.
+- **Home suggests Module 6 last**, after Modules 3 to 5: its charts use the chords of the first two and the reading of the third.
+
+**How it is built.** Shared groundwork first (timing with triplets, sixteenths and swing; their drawing and wording; the tapped answer), then the topics in three groups: rhythm (1, 2, 4, 5), marks (3, 6) and charts (7, 8, 9).
 
 ## Practice sessions: warm-ups and exercises
 

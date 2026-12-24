@@ -15,6 +15,17 @@ describe('rhythm values in words', () => {
     expect(valueName({ duration: 'h', dot: true }, 'pt', 2)).toBe('mínimas pontuadas');
   });
 
+  it('names the values of a triplet', () => {
+    expect(valueName({ duration: '8', triplet: true }, 'en')).toBe('triplet eighth note');
+    expect(valueName({ duration: 'q', triplet: true, rest: true }, 'pt')).toBe('pausa de semínima de tercina');
+  });
+
+  it('writes quarters and thirds of a beat', () => {
+    expect([0.25, 0.75, 1 / 3, 2 / 3, 1.25, 1 + 2 / 3].map(b => beatsText(b, 'en')))
+      .toEqual(['a quarter of a beat', 'three quarters of a beat', 'a third of a beat', 'two thirds of a beat', '1¼ beats', '1⅔ beats']);
+    expect([0.25, 1 / 3, 1.25, 2 + 1 / 3].map(b => beatsText(b, 'pt'))).toEqual(['um quarto de tempo', 'um terço de tempo', '1 tempo e um quarto', '2 tempos e um terço']);
+  });
+
   it('writes lengths in beats', () => {
     expect([0.5, 1, 2, 3.5].map(b => beatsText(b, 'en'))).toEqual(['half a beat', '1 beat', '2 beats', '3½ beats']);
     expect([0.5, 1, 2, 3.5].map(b => beatsText(b, 'pt'))).toEqual(['meio tempo', '1 tempo', '2 tempos', '3 tempos e meio']);
@@ -45,5 +56,11 @@ describe('rests and lines for screen readers', () => {
     expect(describeLine(buildLine('4/4', 'h q 8 8', Array(4).fill('b/4')), 'en', { placeholder: 3 }))
       .toBe('Staff alone, in 4/4, one measure: 1) a hollow notehead with a stem; 2) a filled notehead with a stem; '
         + '3) a filled notehead with a stem and a flag; 4) a dashed box with a question mark.');
+  });
+
+  it('says which value of a triplet each is, and that a line is swung', () => {
+    const line = buildLine('2/4', '8t 8t 8t q', Array(4).fill('b/4'), undefined, { swing: true });
+    expect(describeLine(line, 'en')).toMatch(/^Staff alone, in 2\/4, one measure, marked swing at the start: 1\) .*, 1st of 3 values marked with a 3; 2\) .*, 2nd of 3/);
+    expect(describeLine(line, 'pt')).toContain('3ª de 3 figuras marcadas com um 3; 4) cabeça cheia, com haste.');
   });
 });

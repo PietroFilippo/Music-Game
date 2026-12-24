@@ -27,29 +27,36 @@ const VALUE_NAMES: Record<Duration, { pt: string; en: string }> = {
 };
 
 /**
- * A note or rest by name, in lower case: "semínima", "pausa de mínima", "dotted quarter note", "eighth rest".
+ * A note or rest by name, in lower case: "semínima", "pausa de mínima", "dotted quarter note", "eighth rest",
+ * "colcheia de tercina", "triplet eighth note".
  * With a `count` above 1, the plural: "semínimas", "pausas de mínima", "quarter notes".
  */
-export function valueName(event: Pick<RhythmEvent, 'duration' | 'dot' | 'rest'>, language: Language, count = 1): string {
+export function valueName(event: Pick<RhythmEvent, 'duration' | 'dot' | 'rest' | 'triplet'>, language: Language, count = 1): string {
   const value = VALUE_NAMES[event.duration][language];
   const s = count > 1 ? 's' : '';
   if (language === 'pt') {
     const name = event.rest ? `pausa${s} de ${value}` : `${value}${s}`;
-    return event.dot ? `${name} pontuada${s}` : name;
+    return `${name}${event.dot ? ` pontuada${s}` : ''}${event.triplet ? ' de tercina' : ''}`;
   }
   const name = `${value} ${event.rest ? 'rest' : 'note'}${s}`;
-  return event.dot ? `dotted ${name}` : name;
+  return `${event.dot ? 'dotted ' : ''}${event.triplet ? 'triplet ' : ''}${name}`;
 }
 
-/** A length in beats, in words: "half a beat", "1 beat", "3½ beats"; "meio tempo", "1 tempo", "3 tempos e meio". */
+/** The parts of a beat that lengths have, by what is left over in twelfths: quarters, a half and thirds. */
+const PARTS: Record<number, { pt: string; en: string; sign: string }> = {
+  3: { pt: 'um quarto', en: 'a quarter', sign: '¼' }, 4: { pt: 'um terço', en: 'a third', sign: '⅓' }, 6: { pt: 'meio', en: 'half', sign: '½' },
+  8: { pt: 'dois terços', en: 'two thirds', sign: '⅔' }, 9: { pt: 'três quartos', en: 'three quarters', sign: '¾' },
+};
+
+/** A length in beats, in words: "half a beat", "a third of a beat", "3½ beats"; "meio tempo", "um terço de tempo", "3 tempos e meio". */
 export function beatsText(beats: number, language: Language): string {
-  const whole = Math.floor(beats);
-  const half = beats - whole === 0.5;
+  const whole = Math.floor(beats + 1e-9);
+  const part = PARTS[Math.round((beats - whole) * 12)];
   if (language === 'pt') {
-    if (whole === 0) return 'meio tempo';
+    if (whole === 0) return part.pt === 'meio' ? 'meio tempo' : `${part.pt} de tempo`;
     const count = `${whole} ${whole === 1 ? 'tempo' : 'tempos'}`;
-    return half ? `${count} e meio` : count;
+    return part ? `${count} e ${part.pt}` : count;
   }
-  if (whole === 0) return 'half a beat';
-  return `${whole}${half ? '½' : ''} ${beats === 1 ? 'beat' : 'beats'}`;
+  if (whole === 0) return part.en === 'half' ? 'half a beat' : `${part.en} of a beat`;
+  return `${whole}${part?.sign ?? ''} ${beats === 1 ? 'beat' : 'beats'}`;
 }

@@ -3,16 +3,17 @@ import { GUITAR_WRITTEN_OFFSET, soundingMidi, vexKeyToMidi, writtenVexKey, type 
 import type { KeyId } from './keys';
 
 // When each note and rest of a line of music starts and how long it lasts,
-// for Module 5's rhythm topics (rests, eighths, dots and ties, meters). Time
-// is counted in integer ticks, 48 to a quarter note, so sixteenths, dots and
-// later triplets add up exactly; quarter notes are a derived view for display.
+// for the rhythm topics of Module 5 (rests, eighths, dots and ties, meters)
+// and Module 6 (sixteenths, triplets, swing). Time is counted in integer
+// ticks, 48 to a quarter note, so sixteenths, dots and triplets add up
+// exactly; quarter notes are a derived view for display.
 
 export type Duration = 'w' | 'h' | 'q' | '8' | '16';
 
 /** Ticks in a quarter note: divisible by 2, 3, 4, 8 and 16. */
 export const TICKS_PER_QUARTER = 48;
 
-/** Each value's length in ticks, before any dot. Sixteenths exist for later modules. */
+/** Each value's length in ticks, before any dot or triplet. */
 export const DURATION_TICKS: Record<Duration, number> = { w: 192, h: 96, q: 48, '8': 24, '16': 12 };
 
 /** Ticks as quarter notes, for display: 72 ticks are 1.5 quarters. */
@@ -27,6 +28,8 @@ interface Timed {
   duration: Duration;
   /** A dot adds half the value. */
   dot?: boolean;
+  /** One of a triplet: three in the time of two, so two thirds of its value. */
+  triplet?: boolean;
 }
 
 /** A note: played at a place on the neck (its staff pitch follows), or written at `pitch` for a rhythm-only line. */
@@ -63,6 +66,8 @@ export interface RhythmLine {
    * with a sign only where it needs it (see drawnSigns); without one, every sharp or flat is drawn on its note.
    */
   key?: KeyId;
+  /** Marked "swing" above its first measure: eighths are written even and played long and short. */
+  swing?: boolean;
 }
 
 export interface MeterInfo {
@@ -97,8 +102,8 @@ export const METERS: Record<Meter, MeterInfo> = {
 
 export const isRest = (event: RhythmEvent): event is RestEvent => event.rest === true;
 
-/** An event's written length in ticks, dot included. */
-export const eventTicks = (event: RhythmEvent) => (DURATION_TICKS[event.duration] * (event.dot ? 3 : 2)) / 2;
+/** An event's written length in ticks, dot and triplet included. */
+export const eventTicks = (event: RhythmEvent) => (DURATION_TICKS[event.duration] * (event.dot ? 3 : 2) * (event.triplet ? 2 : 3)) / 6;
 
 /** An event's written length in quarter notes, dot included. */
 export const eventQuarters = (event: RhythmEvent) => toQuarters(eventTicks(event));
@@ -224,7 +229,7 @@ function restProblem(measure: Measure, meter: Meter, i: number, onsets: number[]
   const length = eventTicks(event);
   const groupStart = Math.floor(onset / info.group) * info.group;
   if (onset + length > groupStart + info.group) return `${where}: crosses the group at ${quartersText(groupStart + info.group)}`;
-  if ((onset - groupStart) % DURATION_TICKS[event.duration] !== 0) return `${where}: starts off its own value`;
+  if ((onset - groupStart) % eventTicks({ ...event, dot: false }) !== 0) return `${where}: starts off its own value`;
   // A dotted rest stands for a whole beat of compound time, so it starts on one.
   if (event.dot && onset % info.beat !== 0) return `${where}: a dotted rest starts on a beat`;
   // Two quarter rests on beats 1–2 or 3–4 of a 4/4 measure are a half rest. (In 3/4 they stay two, one per beat.)
@@ -270,6 +275,7 @@ export function lineProblems(line: RhythmLine): string[] {
     });
     problems.push(...silentBeatProblems(measure, line.meter, onsets, m));
   });
+  problems.push(...tripletsOf(line).broken.map(p => `measure ${p.measure + 1}, value ${p.index + 1}: outside a whole triplet`));
   // A tie joins two notes of the same written pitch, wherever each is played on the neck
   // (B4 on the open 2nd string and on the 3rd string, fret 4); F♯ tied to G♭ is not a tie.
   placed.forEach(({ event, measure, index }, i) => {
@@ -282,15 +288,59 @@ export function lineProblems(line: RhythmLine): string[] {
   return problems;
 }
 
+/** A triplet: three equal parts of one beat, or of two (three quarters in the time of a half). */
+export interface Triplet {
+  /** Its events, by their places in the line: three, or fewer when one lasts two parts. */
+  flats: number[];
+  /** What it fills, in ticks: a beat, or two. */
+  ticks: number;
+  /** All its notes under one beam, which needs no bracket over the 3. */
+  joined: boolean;
+}
+
+/** The triplets of a line, in order, and the triplet values that do not make up a whole one. */
+export function tripletsOf(line: RhythmLine): { triplets: Triplet[]; broken: PlacedEvent[] } {
+  const { beat, compound } = METERS[line.meter];
+  const triplets: Triplet[] = [];
+  const broken: PlacedEvent[] = [];
+  let open: PlacedEvent[] = [];
+  const total = () => open.reduce((sum, p) => sum + p.lengthTicks, 0);
+  const drop = () => { broken.push(...open); open = []; };
+  for (const p of placeEvents(line)) {
+    if (!p.event.triplet) { drop(); continue; }
+    if (open.length && open[0].measure !== p.measure) drop();
+    open.push(p);
+    // It fills one beat as soon as it can; otherwise two, which start where a half note would.
+    const { onsetTicks } = open[0];
+    const ticks = total();
+    if (compound || beat !== Q || onsetTicks % Q !== 0 || ticks > 2 * Q) { drop(); continue; }
+    if (ticks !== Q && !(ticks === 2 * Q && onsetTicks % (2 * Q) === 0)) continue;
+    const short = (e: RhythmEvent) => !isRest(e) && (e.duration === '8' || e.duration === '16');
+    triplets.push({ flats: open.map(o => o.flat), ticks, joined: open.every(o => short(o.event)) });
+    open = [];
+  }
+  drop();
+  return { triplets, broken };
+}
+
+/** The syllables inside a beat of a quarter note, by its ticks: its quarters ("1 e & a") and its thirds ("1 trip let"). */
+const INSIDE_BEAT: Record<number, Record<Language, string>> = {
+  12: { pt: 'i', en: 'e' }, 24: { pt: 'e', en: '&' }, 36: { pt: 'a', en: 'a' },
+  16: { pt: 'tri', en: 'trip' }, 32: { pt: 'pla', en: 'let' },
+};
+
 /**
  * The syllable counted at an onset (ticks into the measure): "1"…, or halfway
- * between counts "e" in Portuguese and "&" in English; null off that grid. In
- * ¢ the half is counted, so quarters are "1 & 2 &" and eighths have no
- * syllable yet (¢ material keeps to halves and quarters).
+ * between counts "e" in Portuguese and "&" in English. Where a quarter note is
+ * counted, sixteenths are "1 i e a" ("1 e & a") and triplets "1 tri pla"
+ * ("1 trip let"); null off those grids. In ¢ the half is counted, so quarters
+ * are "1 & 2 &" and eighths have no syllable (¢ material keeps to halves and
+ * quarters).
  */
 export function countSyllable(onsetTicks: number, meter: Meter, language: Language): string | null {
   const { count } = METERS[meter];
   if (onsetTicks % count === 0) return String(onsetTicks / count + 1);
+  if (count === Q) return INSIDE_BEAT[onsetTicks % Q]?.[language] ?? null;
   if (onsetTicks % (count / 2) === 0) return language === 'pt' ? 'e' : '&';
   return null;
 }
@@ -299,15 +349,16 @@ export function countSyllable(onsetTicks: number, meter: Meter, language: Langua
 export const isMainBeat = (onsetTicks: number, meter: Meter) => onsetTicks % METERS[meter].beat === 0;
 
 /**
- * The eighth notes drawn under one beam, by their places in the line: eighth
- * notes next to each other in one main beat of their measure (a quarter, a
- * dotted quarter in 6/8, a half in ¢), two or more. A rest, a longer value or
- * the next beat breaks the beam, as VexFlow's beaming does for a full
- * measure; a pickup is grouped by where it falls in its measure.
+ * The notes drawn under one beam, by their places in the line: eighths and
+ * sixteenths (dotted or in triplets too) next to each other in one main beat
+ * of their measure (a quarter, a dotted quarter in 6/8, a half in ¢), two or
+ * more. A rest, a longer value or the next beat breaks the beam, as VexFlow's
+ * beaming does for a full measure; a pickup is grouped by where it falls in
+ * its measure.
  */
 export function beamGroups(line: RhythmLine): number[][] {
   const { beat } = METERS[line.meter];
-  const eighth = (p: PlacedEvent) => !isRest(p.event) && p.event.duration === '8' && !p.event.dot;
+  const eighth = (p: PlacedEvent) => !isRest(p.event) && (p.event.duration === '8' || p.event.duration === '16');
   const groups: number[][] = [];
   let current: PlacedEvent[] = [];
   const close = () => {
@@ -388,7 +439,7 @@ export function countLine(line: RhythmLine, language: Language): string {
  * "1 (2) 3 4 | 1" becomes "1, 2 silent, 3, 4, bar line, 1" ("1, 2 em
  * silêncio, 3, 4, barra de compasso, 1"). In Portuguese the offbeat is said
  * "e do 2", as the explanations write it, since a bare "e" reads as the word
- * "and". Given the line, each offbeat takes its beat from where it falls, so a
+ * "and"; so are the other syllables of a beat. Given the line, each offbeat takes its beat from where it falls, so a
  * line that opens on one (a pickup on the "e" of 4) says "e do 4"; given only
  * the written count, an offbeat with no beat before it is a bare "e".
  */
@@ -396,7 +447,7 @@ export function spokenCounts(counts: string | RhythmLine, language: Language): s
   const pt = language === 'pt';
   const bar = pt ? 'barra de compasso' : 'bar line';
   const say = (syllable: string, beat: string | null, silent: boolean) => {
-    const said = /^\d+$/.test(syllable) ? syllable : pt ? (beat ? `e do ${beat}` : 'e') : 'and';
+    const said = /^\d+$/.test(syllable) ? syllable : pt ? (beat ? `${syllable} do ${beat}` : syllable) : syllable === '&' ? 'and' : syllable;
     return silent ? `${said} ${pt ? 'em silêncio' : 'silent'}` : said;
   };
   if (typeof counts !== 'string') {
@@ -406,7 +457,7 @@ export function spokenCounts(counts: string | RhythmLine, language: Language): s
       .map(k => say(k.text, String(Math.floor(k.onsetTicks / count) + 1), k.silent)).join(', ')).join(`, ${bar}, `);
   }
   let beat: string | null = null;
-  return counts.trim().split(/\s+/).map(token => {
+  return counts.trim().split(/\s+|-/).map(token => {
     if (token === '|') {
       beat = null;
       return bar;
@@ -417,11 +468,21 @@ export function spokenCounts(counts: string | RhythmLine, language: Language): s
   }).join(', ');
 }
 
+/** A syllable of a beat split in four or in three, which an eighth's count does not have. */
+const SPLIT_BEAT: Record<Language, RegExp> = { pt: /^\(?(i|a|tri|pla)\)?$/, en: /^\(?(e|a|trip|let)\)?$/ };
+
 /**
- * A written count line for prose: in Portuguese the offbeat syllable is quoted,
- * "1 “e” 2 (“e”)", so it does not read as the word "e" (and).
+ * A written count line for prose. Where a beat is split in four or in three,
+ * its syllables are joined to its number, "1-i-e-a 2 (3)-e", so that they
+ * read as one beat and never as words. Otherwise, in Portuguese, the offbeat
+ * syllable is quoted, "1 “e” 2 (“e”)", so it does not read as the word "e" (and).
  */
 export function proseCounts(text: string, language: Language): string {
+  const tokens = text.split(' ');
+  if (tokens.some(token => SPLIT_BEAT[language].test(token))) {
+    // A number or a bar line stands apart, and so does what comes right after a bar line.
+    return tokens.map((token, i) => (i === 0 ? '' : /^\(?\d|^\|/.test(token) || tokens[i - 1] === '|' ? ' ' : '-') + token).join('');
+  }
   if (language !== 'pt') return text;
   return text.split(' ').map(token => token.replace(/^(\(?)e(\)?)$/, '$1“e”$2')).join(' ');
 }
@@ -445,6 +506,16 @@ export interface RhythmTiming {
   clicks: TimedClick[];
 }
 
+/**
+ * Where a moment of a swung line falls: the first half of each beat takes two
+ * thirds of it and the second half one, so a pair of written eighths sounds as
+ * a quarter and an eighth of a triplet. Triplets written out stay as they are.
+ */
+export function swungTick(tick: number): number {
+  const into = tick % Q;
+  return tick - into + (into <= Q / 2 ? (into * 4) / 3 : ((into + Q / 2) * 2) / 3);
+}
+
 const clickLevel = (onsetTicks: number, meter: Meter): 0 | 1 | 2 =>
   (onsetTicks === 0 ? 2 : isMainBeat(onsetTicks, meter) ? 1 : 0);
 
@@ -460,14 +531,19 @@ export function lineSound(line: RhythmLine, options: { tempo?: number; clicks?: 
   const placed = placeEvents(line);
   // A pickup comes in on its own beat after the count-in measure, so the clicks keep the measure's shape.
   const lead = countIn ? info.measure + (placed[0]?.onsetTicks ?? 0) : 0;
+  // A swung line starts and ends its notes on the swung beat, but for those of a triplet, which are thirds already.
+  const swung = (tick: number, i: number) => (line.swing && !placed[i]?.event.triplet ? swungTick(tick) : tick);
   const notes: TimedNote[] = [];
   let held = false;
-  for (const { event, startTicks, lengthTicks } of placed) {
-    if (isRest(event)) { held = false; continue; }
+  placed.forEach((p, i) => {
+    const { event } = p;
+    const startTicks = swung(p.startTicks, i);
+    const lengthTicks = swung(p.startTicks + p.lengthTicks, i + 1) - startTicks;
+    if (isRest(event)) { held = false; return; }
     if (held) notes[notes.length - 1].length += lengthTicks;
     else notes.push({ midi: noteMidi(event), start: lead + startTicks, length: lengthTicks });
     held = !!event.tie;
-  }
+  });
   const timed: TimedClick[] = [];
   if (clicks) {
     for (let tick = 0; tick < lead; tick += info.count) timed.push({ start: tick, level: clickLevel(tick % info.measure, line.meter) });
@@ -502,25 +578,25 @@ export function playbackSchedule(line: RhythmLine, tempo: number, options: { cli
   return timingInSeconds(lineSound(line, { tempo, ...options }));
 }
 
-/** A rhythm written as text: values w h q 8 16, then d (dotted), r (rest), ~ (tied); measures split by "|". E.g. "q qr h | hd~ q". */
-export interface RhythmToken { duration: Duration; dot: boolean; rest: boolean; tie: boolean }
+/** A rhythm written as text: values w h q 8 16, then d (dotted), t (triplet), r (rest), ~ (tied); measures split by "|". E.g. "q qr h | hd~ q", "8t 8tr 8t". */
+export interface RhythmToken { duration: Duration; dot: boolean; triplet: boolean; rest: boolean; tie: boolean }
 
 export function parseRhythm(text: string): RhythmToken[][] {
   return text.split('|').map((measure, m) => {
     const tokens = measure.trim().split(/\s+/).filter(Boolean);
     if (!tokens.length) throw new Error(`Rhythm "${text}" has an empty measure ${m + 1}`);
     return tokens.map(token => {
-      const match = token.match(/^(w|h|q|8|16)(d?)(r?)(~?)$/);
+      const match = token.match(/^(w|h|q|8|16)(d?)(t?)(r?)(~?)$/);
       if (!match) throw new Error(`Unknown rhythm token "${token}"`);
-      if (match[3] && match[4]) throw new Error(`Rhythm "${text}" ties a rest ("${token}")`);
-      return { duration: match[1] as Duration, dot: !!match[2], rest: !!match[3], tie: !!match[4] };
+      if (match[4] && match[5]) throw new Error(`Rhythm "${text}" ties a rest ("${token}")`);
+      return { duration: match[1] as Duration, dot: !!match[2], triplet: !!match[3], rest: !!match[4], tie: !!match[5] };
     });
   });
 }
 
 /** A stable name for a rhythm: tokens joined by "." and measures by "_", e.g. "q.qr.h_hd~.q". */
 export const rhythmId = (text: string) => parseRhythm(text)
-  .map(measure => measure.map(t => `${t.duration}${t.dot ? 'd' : ''}${t.rest ? 'r' : ''}${t.tie ? '~' : ''}`).join('.')).join('_');
+  .map(measure => measure.map(t => `${t.duration}${t.dot ? 'd' : ''}${t.triplet ? 't' : ''}${t.rest ? 'r' : ''}${t.tie ? '~' : ''}`).join('.')).join('_');
 
 /** Where a note is written: a place on the neck, or a written pitch for a rhythm-only line. */
 export type NotePlace = { position: FretPosition; pitch?: string } | { position?: undefined; pitch: string };
@@ -532,11 +608,11 @@ export type NotePlace = { position: FretPosition; pitch?: string } | { position?
  * too, where the spelling matters). `key` gives the line a key signature.
  */
 export function buildLine(meter: Meter, rhythm: string, pitches: readonly string[],
-  place: (pitch: string) => NotePlace = pitch => ({ pitch }), { pickup = false, key }: { pickup?: boolean; key?: KeyId } = {}): RhythmLine {
+  place: (pitch: string) => NotePlace = pitch => ({ pitch }), { pickup = false, key, swing = false }: { pickup?: boolean; key?: KeyId; swing?: boolean } = {}): RhythmLine {
   let next = 0;
   let tiedFrom: NotePlace | null = null;
   const measures = parseRhythm(rhythm).map(tokens => tokens.map((t): RhythmEvent => {
-    const timed: Timed = t.dot ? { duration: t.duration, dot: true } : { duration: t.duration };
+    const timed: Timed = { duration: t.duration, ...(t.dot && { dot: true }), ...(t.triplet && { triplet: true }) };
     if (t.rest) {
       if (tiedFrom) throw new Error(`Rhythm "${rhythm}" ties a note to a rest`);
       return { ...timed, rest: true };
@@ -550,5 +626,5 @@ export function buildLine(meter: Meter, rhythm: string, pitches: readonly string
     return t.tie ? { ...timed, ...where, tie: true } : { ...timed, ...where };
   }));
   if (next !== pitches.length) throw new Error(`Rhythm "${rhythm}" has ${next} attacks for ${pitches.length} pitches`);
-  return { meter, measures, ...(pickup ? { pickup: true } : {}), ...(key ? { key } : {}) };
+  return { meter, measures, ...(pickup ? { pickup: true } : {}), ...(key ? { key } : {}), ...(swing ? { swing: true } : {}) };
 }

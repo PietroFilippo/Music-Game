@@ -3,14 +3,14 @@ import { describeLine } from '../../music/staff-place';
 import { shuffle } from '../../music/theory';
 import {
   beamGroups, buildLine, countLine, countSyllable, eventTicks, isRest, lineSound, METERS, parseRhythm, placeEvents, proseCounts, rhythmId, spokenCounts, TICKS_PER_QUARTER,
-  timingInSeconds, toQuarters, type Duration, type NoteEvent, type PlacedEvent, type RhythmEvent, type RhythmLine,
+  timingInSeconds, tripletsOf, toQuarters, type Duration, type NoteEvent, type PlacedEvent, type RhythmEvent, type RhythmLine,
 } from '../../music/timing';
 import type { Language } from '../../types';
 import type { Choice, Copy, FretboardQuestion, QuestionSound, QuestionVisual } from '../fretboard/model';
 import { firstPositionOf } from './common';
 
-// Shared by Module 1's beat and melody topics and Module 5's eighths and
-// dots-and-ties topics (docs/ROADMAP.md): 4/4 lines of first-position notes, the count
+// Shared by Module 1's beat and melody topics, Module 5's eighths and
+// dots-and-ties topics and Module 6's rhythm topics (docs/ROADMAP.md): 4/4 lines of first-position notes, the count
 // positions of a measure, the rhythm in words, and count-line choices built
 // from real misreadings. Every answer comes from the timing model.
 
@@ -29,13 +29,19 @@ export const countingSound = (line: RhythmLine): QuestionSound => ({ rhythm: lin
 
 // Count positions ------------------------------------------------------------
 
-/** A count position's choice value, the same in every language: "2" on beat 2, "2&" on its offbeat. */
-export const positionValue = (onsetTicks: number) => `${Math.floor(onsetTicks / Q) + 1}${onsetTicks % Q ? '&' : ''}`;
+/** The syllable at an onset inside its beat of a quarter note; it throws where none is counted. */
+function syllableAt(onsetTicks: number, language: Language): string {
+  const syllable = countSyllable(onsetTicks, '4/4', language);
+  if (syllable === null) throw new Error(`No count at ${onsetTicks} ticks`);
+  return syllable;
+}
+
+/** A count position's choice value, the same in every language: "2" on beat 2, "2&" on its offbeat, "2e", "2a", "2trip", "2let". */
+export const positionValue = (onsetTicks: number) => `${Math.floor(onsetTicks / Q) + 1}${onsetTicks % Q ? syllableAt(onsetTicks, 'en') : ''}`;
 
 /** Where an onset falls, as the counts write it with its beat: "2", or "2 e" / "2 &". */
 export function countAt(onsetTicks: number, language: Language): string {
-  const syllable = countSyllable(onsetTicks, '4/4', language);
-  if (syllable === null) throw new Error(`No count at ${onsetTicks} ticks`);
+  const syllable = syllableAt(onsetTicks, language);
   return onsetTicks % Q === 0 ? syllable : `${Math.floor(onsetTicks / Q) + 1} ${syllable}`;
 }
 
@@ -43,14 +49,16 @@ export function countAt(onsetTicks: number, language: Language): string {
 export function spokenCountAt(onsetTicks: number, language: Language): string {
   const beat = Math.floor(onsetTicks / Q) + 1;
   if (onsetTicks % Q === 0) return String(beat);
-  return language === 'pt' ? `e do ${beat}` : `and of ${beat}`;
+  const syllable = syllableAt(onsetTicks, language);
+  return language === 'pt' ? `${syllable} do ${beat}` : `${syllable === '&' ? 'and' : syllable} of ${beat}`;
 }
 
 /** In prose: "no 2", "no “e” do 2"; "on 2", "on the “&” of 2". */
 export function atCount(onsetTicks: number, language: Language): string {
   const beat = Math.floor(onsetTicks / Q) + 1;
   if (onsetTicks % Q === 0) return language === 'pt' ? `no ${beat}` : `on ${beat}`;
-  return language === 'pt' ? `no “e” do ${beat}` : `on the “&” of ${beat}`;
+  const syllable = syllableAt(onsetTicks, language);
+  return language === 'pt' ? `no “${syllable}” do ${beat}` : `on the “${syllable}” of ${beat}`;
 }
 
 /** Four neighboring count positions from `startTicks`, an eighth apart, e.g. "2", "2 e", "3", "3 e". */
@@ -132,7 +140,9 @@ const NUMBERS = { pt: ['', '', 'duas', 'três', 'quatro'], en: ['', '', 'two', '
  * A rhythm in words, value by value, for a drawn choice's name: "Semínima,
  * duas colcheias unidas por barra de ligação, mínima"; "Quarter note, two
  * beamed eighth notes, half note". Every written value is named once, in order: eighths
- * under one beam together ("three beamed eighth notes" in a beat of 6/8), a
+ * under one beam together ("three beamed eighth notes" in a beat of 6/8), or a beam's
+ * values one by one where they differ ("under one beam: dotted eighth note and sixteenth
+ * note"), a triplet as one thing ("triplet: quarter note and eighth note"), a
  * tie on the value it starts from ("half note tied to the next note"; in a
  * beamed group "the second tied to the next note", or "the first tied to the
  * second"), and "bar line" between measures. `bars` says the bar lines at
@@ -154,12 +164,34 @@ export function rhythmInWords(line: RhythmLine, language: Language, { bars }: { 
     return pt ? `ligada à nota seguinte${over ? ', depois da barra de compasso' : ''}` : `tied to the next note${over ? ', over the bar line' : ''}`;
   };
   const beams = new Map(beamGroups(line).map(group => [group[0], group.length]));
+  const triplets = new Map(tripletsOf(line).triplets.map(({ flats }) => [flats[0], flats.length]));
+  const named = (i: number) => `${valueName({ ...p(i), triplet: false }, language)}${tied(i) ? ` ${toNext(i)}` : ''}`;
+  const p = (i: number) => placed[i].event;
+  const listed = (from: number, size: number) => {
+    const names = Array.from({ length: size }, (_, k) => named(from + k));
+    return `${names.slice(0, -1).join(', ')} ${pt ? 'e' : 'and'} ${names[size - 1]}`;
+  };
   const parts: string[] = [];
   for (let i = 0; i < placed.length; i++) {
-    const p = placed[i];
     if (i > 0 && barBefore(i)) parts.push(pt ? 'barra de compasso' : 'bar line');
     // Eighth notes in one beat share a beam (an eighth rest breaks it): two, or three in a beat of 6/8.
     const size = beams.get(i);
+    const three = triplets.get(i);
+    if (three) {
+      const plain = three === 3 && [0, 1, 2].every(k => !isRest(p(i + k)) && p(i + k).duration === p(i).duration && !tied(i + k));
+      parts.push(plain ? (pt ? `tercina de ${valueName({ duration: p(i).duration }, language, 2)}` : `${valueName({ duration: p(i).duration }, language).replace(' note', '-note')} triplet`)
+        : `${pt ? 'tercina' : 'triplet'}: ${listed(i, three)}`);
+      i += three - 1;
+      continue;
+    }
+    // Under one beam, sixteenths beside eighths: each is named.
+    if (size && !Array.from({ length: size }, (_, k) => p(i + k)).every(e => e.duration === '8' && !e.dot)) {
+      const same = Array.from({ length: size }, (_, k) => p(i + k)).every((e, k) => e.duration === '16' && !e.dot && !tied(i + k));
+      parts.push(same ? (pt ? `${NUMBERS.pt[size]} semicolcheias unidas por barras de ligação` : `${NUMBERS.en[size]} beamed sixteenth notes`)
+        : `${pt ? 'sob uma barra de ligação' : 'under one beam'}: ${listed(i, size)}`);
+      i += size - 1;
+      continue;
+    }
     if (size) {
       const ord = ORDINALS[language];
       const ties = Array.from({ length: size }, (_, k) => {
@@ -172,7 +204,7 @@ export function rhythmInWords(line: RhythmLine, language: Language, { bars }: { 
       i += size - 1;
       continue;
     }
-    parts.push(tied(i) ? `${valueName(p.event, language)} ${toNext(i)}` : valueName(p.event, language));
+    parts.push(named(i));
   }
   return capitalize(parts.join(parts.some(part => part.includes(',')) ? '; ' : ', '));
 }

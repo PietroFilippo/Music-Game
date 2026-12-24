@@ -1,7 +1,7 @@
 import { Accidental, Formatter, Renderer, Stave, StaveNote, TabStave, Voice } from 'vexflow/bravura';
 import { drawnSigns, KEY_SIGNATURES, type KeyId } from '../music/keys';
 import { staffStep } from '../music/staff-place';
-import { countMarks, eventTicks, isRest, TICKS_PER_QUARTER, writtenKey, type Measure, type RhythmLine } from '../music/timing';
+import { countMarks, eventTicks, isRest, TICKS_PER_QUARTER, writtenKey, type Measure, type RhythmEvent, type RhythmLine } from '../music/timing';
 
 // Notation is drawn in the app's own colours instead of on a paper card
 // (docs/design/REDESIGN.md, section 10): lines a step quieter than the
@@ -160,6 +160,62 @@ export function drawLoco(ctx: DrawingContext, stave: Stave, note: StaveNote) {
   ctx.restore();
 }
 
+/** How far above the staff's top line the swing mark's baseline sits, and how tall the mark is. */
+export const SWING_ABOVE = 34;
+const SWING_HEIGHT = 20;
+
+/**
+ * The swing mark as charts print it: "Swing", then a pair of eighths = a
+ * quarter and an eighth under a 3. Drawn by hand, since VexFlow's tempo mark
+ * holds single notes only. `x`, `y`: where the word's baseline starts.
+ */
+export function drawSwingMark(ctx: DrawingContext, x: number, y: number) {
+  ctx.save();
+  ctx.setFillStyle(INK.glyph);
+  ctx.setStrokeStyle(INK.glyph);
+  ctx.setFont(TEXT_FONT, 14, 700);
+  ctx.fillText('Swing', x, y);
+  let at = x + ctx.measureText('Swing').width + 9;
+  ctx.setFont(TEXT_FONT, 14, 400);
+  const word = (text: string, gap: number) => { ctx.fillText(text, at, y); at += ctx.measureText(text).width + gap; };
+  ctx.setLineWidth(1.2);
+  const line = (x1: number, y1: number, x2: number, y2: number) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+  /** A small note with its stem; returns where the stem is. */
+  const note = () => {
+    ctx.beginPath();
+    ctx.arc(at + 3, y - 2, 3, 0, Math.PI * 2, false);
+    ctx.fill();
+    line(at + 5.6, y - 3, at + 5.6, y - 15);
+    return at + 5.6;
+  };
+  word('(', 1);
+  const first = note();
+  at += 11;
+  const second = note();
+  ctx.fillRect(first - 0.6, y - 16, second - first + 1.2, 2.6);
+  at += 11;
+  word('=', 6);
+  const long = note();
+  at += 13;
+  const short = note();
+  ctx.beginPath();
+  ctx.moveTo(short, y - 15);
+  ctx.bezierCurveTo(short + 1, y - 11, short + 6, y - 10, short + 4, y - 5);
+  ctx.stroke();
+  // The 3, in a gap of its bracket.
+  const middle = (long + short) / 2 - 1;
+  line(long - 5, y - 18, long - 5, y - 21);
+  line(long - 5, y - 21, middle - 5, y - 21);
+  line(middle + 5, y - 21, short + 3, y - 21);
+  line(short + 3, y - 21, short + 3, y - 18);
+  ctx.setFont(OTTAVA_FONT, 11, 700, 'italic');
+  ctx.fillText('3', middle - ctx.measureText('3').width / 2, y - 17);
+  ctx.setFont(TEXT_FONT, 14, 400);
+  at = short + 9;
+  word(')', 0);
+  ctx.restore();
+}
+
 /** The height of a measure drawn on the staff alone, with room for three ledger lines below it. */
 export const STAFF_ONLY_HEIGHT = 165;
 
@@ -230,6 +286,8 @@ const LINE_PAD = 6;
 const TOP_LINE = 40;
 const STAFF_HEIGHT = 40;
 const STEM = 35;
+/** Room for a triplet's 3 beyond the stems. */
+const TRIPLET_ROOM = 16;
 
 const hasTab = (line: RhythmLine, tab: boolean) => tab && line.measures.flat().every(e => isRest(e) || !!e.position);
 
@@ -248,8 +306,19 @@ export function measureWidths(line: RhythmLine): number[] {
   });
 }
 
+/**
+ * Sixteenths, triplets and dotted eighths: the timing model's groups beam a measure with any of them, and it is
+ * spaced by time. VexFlow beams and spaces the plainer measures, as it always did.
+ */
+export const isFineValue = (event: RhythmEvent) =>
+  !!event.triplet || event.duration === '16' || (event.duration === '8' && !!event.dot);
+
+/** The least room a value of a fine measure takes: for itself, and more by its length, since the counts under a long note need it. */
+export const valueRoom = (event: RhythmEvent) => (event.triplet ? 25 : 15) + eventTicks(event) / 4;
+
 /** How wide a measure's notes are drawn when the measures share a line. */
 export function contentWidth(measure: Measure, pickup: boolean) {
+  if (measure.some(isFineValue)) return Math.max(pickup ? 0 : 240, 20 + 1.2 * measure.reduce((sum, e) => sum + valueRoom(e), 0));
   if (pickup) return 50 + 45 * measure.length;
   return Math.min(420, 260 + 30 * Math.max(0, measure.length - 4));
 }
@@ -314,7 +383,8 @@ const tiedIn = (line: RhythmLine, m: number) => {
  */
 function reach(line: RhythmLine, measures: number[]) {
   const half = line.key ? 14 : 7;
-  let above = CLEF_ABOVE;
+  // The swing mark stands above the first line.
+  let above = line.swing && measures[0] === 0 ? SWING_ABOVE + SWING_HEIGHT : CLEF_ABOVE;
   let below = CLEF_BELOW;
   for (const m of measures) {
     for (const event of line.measures[m]) {
@@ -322,7 +392,7 @@ function reach(line: RhythmLine, measures: number[]) {
       const key = writtenKey(event);
       const y = (8 - staffStep(key)) * 5; // from the top line down
       const stemUp = staffStep(key) < 4;
-      const stem = event.duration === 'w' ? 0 : STEM + (event.duration === '8' || event.duration === '16' ? 4 : 0);
+      const stem = event.duration === 'w' ? 0 : STEM + (event.duration === '8' || event.duration === '16' ? 4 : 0) + (event.triplet ? TRIPLET_ROOM : 0);
       const top = Math.min(y - half, stemUp ? y - stem : y);
       const bottom = Math.max(y + half, stemUp ? y : y + stem);
       above = Math.max(above, -top);
@@ -356,8 +426,11 @@ export function lineLayout(line: RhythmLine, { available, tab = true, counts = f
   if (oneLine) {
     // A single measure keeps the single measure's 500 units where there is room, and takes the room there is on
     // a phone (never under 320), so its staff is drawn at about the size of a wrapped line's.
+    // A measure of sixteenths or triplets that needs more is drawn wider and scaled down, as a line of measures is.
     const single = line.measures.length === 1 && !line.pickup;
-    const singleWidth = available === undefined ? 500 : Math.max(MIN_LINE_WIDTH, Math.min(500, available));
+    const needed = line.measures[0].some(isFineValue) ? natural(all) : 0;
+    const singleWidth = available === undefined ? 500
+      : Math.max(MIN_LINE_WIDTH, Math.min(500, available), Math.min(needed, available / MIN_SHRINK));
     drawingWidth = width ?? (single ? singleWidth : natural(all));
   } else {
     groups = [];

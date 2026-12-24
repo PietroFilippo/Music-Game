@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
-  BarNote, Barline, Beam, Curve, Dot, Formatter, Fraction, Stave, StaveNote, StaveTie, TabNote, TabStave, Voice, type Tickable,
+  BarNote, Barline, Beam, Curve, Dot, Formatter, Fraction, Stave, StaveNote, StaveTie, StemmableNote, TabNote, TabStave, Tuplet, Voice, type Tickable,
 } from 'vexflow/bravura';
 import { useI18n } from '../hooks/useI18n';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -8,13 +8,13 @@ import { writtenVexKey } from '../music/guitar';
 import { drawnSigns, splitKey, type DrawnSign } from '../music/keys';
 import type { MeasureNote } from '../music/measure';
 import {
-  beamGroups, countMarks, eventTicks, isMeasureRest, isRest, lineTicks, markText, METERS, placeEvents, TICKS_PER_QUARTER, writtenKey,
+  beamGroups, countMarks, eventTicks, isMeasureRest, isRest, lineTicks, markText, METERS, placeEvents, TICKS_PER_QUARTER, tripletsOf, writtenKey,
   type NoteEvent, type PlacedEvent, type RhythmEvent, type RhythmLine,
 } from '../music/timing';
 import {
-  CLEF_ROOM, drawHalo, drawLoco, drawOttava, drawStrings, fitDrawing, hideTabLines, INK, inkNote, keyRoom, lineLayout,
-  openLineWidth, READOUT_FONT, SIGNATURE_ROOM, STAFF_AND_TAB_HEIGHT, STAFF_ONLY_HEIGHT, startDrawing, STRING_NAMES_WIDTH, styleStave, TAB_FONT,
-  TIED_IN_ROOM, measureRooms, measureWidths, type DrawingContext, type LineLayout,
+  CLEF_ROOM, drawHalo, drawLoco, drawOttava, drawStrings, drawSwingMark, fitDrawing, hideTabLines, INK, inkNote, keyRoom, lineLayout,
+  openLineWidth, READOUT_FONT, SIGNATURE_ROOM, STAFF_AND_TAB_HEIGHT, STAFF_ONLY_HEIGHT, startDrawing, STRING_NAMES_WIDTH, styleStave, SWING_ABOVE, TAB_FONT,
+  TIED_IN_ROOM, isFineValue, measureRooms, measureWidths, valueRoom, type DrawingContext, type LineLayout,
 } from './notation';
 import { useStringNames } from './useStringNames';
 import { usePaletteVersion } from '../theme/useTheme';
@@ -233,6 +233,7 @@ function drawTabDot(ctx: DrawingContext, note: TabNote, color: string) {
 }
 
 const centerX = (note: StaveNote) => (note.getNoteHeadBeginX() + note.getNoteHeadEndX()) / 2;
+const isFine = (events: readonly PlacedEvent[]) => events.some(p => isFineValue(p.event));
 
 /** A dashed outline, with a gap every few units, around a box. */
 function dashedRect(ctx: DrawingContext, left: number, top: number, right: number, bottom: number) {
@@ -273,10 +274,45 @@ function drawSignatureBox(ctx: DrawingContext, stave: Stave, x: number) {
   ctx.restore();
 }
 
-/** Beams over the eighths of each beat, as the timing model groups them, in the glyph color. */
-function beamsOf(placed: PlacedEvent[], groups: number[][], notes: StaveNote[]): Beam[] {
+/**
+ * Puts a fine measure's values between `from` and `to`, each with room for itself and more by its length, so that
+ * neither sixteenths nor the counts under a long note crowd. VexFlow's own spacing gives a half note after a run of
+ * triplets hardly more room than one of them. The tab shares its notes' places.
+ */
+function spaceValues(events: readonly PlacedEvent[], notes: readonly StaveNote[], from: number, to: number) {
+  const rooms = events.map(p => valueRoom(p.event));
+  const scale = (to - from) / rooms.reduce((sum, room) => sum + room, 0);
+  let x = from;
+  notes.forEach((note, i) => {
+    const context = note.checkTickContext();
+    // From where the context puts the middle of the head to where it should be.
+    context.setX(context.getX() + x - centerX(note));
+    x += rooms[i] * scale;
+  });
+}
+
+/**
+ * The 3 over each triplet, with a bracket where its notes are not under one beam. VexFlow shortens the notes when
+ * it is made, so it is made before they are laid out. It goes on the stems' side, or `above` whatever the stems do.
+ */
+function tripletMarks(line: RhythmLine, events: readonly PlacedEvent[], notes: readonly StemmableNote[], above = false): Tuplet[] {
+  const at = new Map(events.map((p, i) => [p.flat, notes[i]]));
+  return tripletsOf(line).triplets.filter(({ flats }) => at.has(flats[0])).map(({ flats, joined }) => {
+    const inside = flats.map(flat => at.get(flat)!);
+    // A rest has no stem to go by.
+    const stemmed = inside.find((_, i) => !isRest(events.find(p => p.flat === flats[i])!.event)) ?? inside[0];
+    return new Tuplet(inside, {
+      num_notes: 3, notes_occupied: 2, ratioed: false, bracketed: !joined,
+      location: above || stemmed.getStemDirection() > 0 ? Tuplet.LOCATION_TOP : Tuplet.LOCATION_BOTTOM,
+    });
+  });
+}
+
+/** Beams over the short notes of each beat, as the timing model groups them, in the glyph color. */
+function beamsOf(placed: PlacedEvent[], groups: number[][], notes: StemmableNote[], stems?: 1): Beam[] {
   const at = new Map(placed.map((p, i) => [p.flat, notes[i]]));
-  return groups.map(group => new Beam(group.map(flat => at.get(flat)!), true)
+  if (stems) for (const group of groups) for (const flat of group) at.get(flat)!.setStemDirection(stems);
+  return groups.map(group => new Beam(group.map(flat => at.get(flat)!), !stems)
     .setStyle({ fillStyle: INK.glyph, strokeStyle: INK.glyph }) as Beam);
 }
 
@@ -468,18 +504,21 @@ function LineNotation({
         // A pickup is beamed by where it falls in its measure (VexFlow would group it from its first note);
         // full measures keep VexFlow's beaming, which groups them the same way.
         const pickupMeasure = !!data.pickup && m === 0;
+        const fine = isFine(events);
+        const beamed = beamGroups(data).filter(group => events.some(p => p.flat === group[0]));
+        // The triplets take the beamed stems' side, so the beams come first; the notes' lengths are set before the layout.
         const beams = [
-          ...(pickupMeasure
-            ? beamsOf(events, beamGroups(data).filter(group => events.some(p => p.flat === group[0])), notes)
-            : Beam.generateBeams(notes, { groups })),
-          ...(tabStave ? Beam.generateBeams(tabs as TabNote[], { stem_direction: 1, groups }) : []),
+          ...(pickupMeasure || fine ? beamsOf(events, beamed, notes) : Beam.generateBeams(notes, { groups })),
+          ...(!tabStave ? [] : fine ? beamsOf(events, beamed, tabs as TabNote[], 1) : Beam.generateBeams(tabs as TabNote[], { stem_direction: 1, groups })),
         ];
+        const tuplets = [...tripletMarks(data, events, notes), ...(tabStave ? tripletMarks(data, events, tabs as TabNote[], true) : [])];
         beams.forEach(beam => beam.setStyle({ fillStyle: INK.glyph, strokeStyle: INK.glyph }));
         const formatter = new Formatter().joinVoices([voice]);
         if (tabVoice) formatter.joinVoices([tabVoice]);
         formatter.format(tabVoice ? [voice, tabVoice] : [voice], Math.max(40, staff.getNoteEndX() - start - 14));
         voice.setStave(staff);
         notes.forEach(note => note.setStave(staff));
+        if (fine) spaceValues(events, notes, start + 9, staff.getNoteEndX() - 4);
         // Rings go behind what they mark, so they are drawn first.
         events.forEach((p, k) => {
           if (p.flat !== highlightIndex || p.flat === placeholder) return;
@@ -497,11 +536,15 @@ function LineNotation({
           });
         }
         beams.forEach(beam => beam.setContext(ctx).draw());
+        ctx.setFillStyle(INK.glyph);
+        tuplets.forEach(tuplet => tuplet.setContext(ctx).draw());
         events.forEach((p, k) => { if (p.flat === placeholder) drawPlaceholder(ctx, staff, notes[k]); });
         staffNotes.push(...notes);
         x += w;
       });
     });
+
+    if (data.swing) drawSwingMark(ctx, staves[0].getX() + 4, staves[0].getYForLine(0) - SWING_ABOVE);
 
     // Ties, also over the barline. Across two lines, the first half runs to the end of its line
     // and the second starts just after the next line clef, in the room left before the note.
@@ -528,27 +571,42 @@ function LineNotation({
     }
 
     if (counts) {
-      for (const mark of countMarks(data, lang)) {
+      const marks = countMarks(data, lang).map(mark => {
         const staff = staves[mark.measure];
         const here = placed[mark.flat];
-        const note = staffNotes[mark.flat];
-        let x: number;
         if (isMeasureRest(data.measures[mark.measure])) {
           // A whole-measure rest sits in the middle; its counts spread across the measure.
           const from = staff.getNoteStartX() + 12;
           const to = staff.getNoteEndX() - 12;
-          x = from + (to - from) * ((mark.onsetTicks + info.count / 2) / info.measure);
-        } else {
-          // A count inside a value sits between it and the next one, in proportion to time.
-          const after = placed[mark.flat + 1];
-          const nextX = after && after.measure === here.measure ? centerX(staffNotes[mark.flat + 1]) : staff.getNoteEndX() - 6;
-          x = centerX(note) + (nextX - centerX(note)) * ((mark.onsetTicks - here.onsetTicks) / here.lengthTicks);
+          return { ...mark, x: from + (to - from) * ((mark.onsetTicks + info.count / 2) / info.measure) };
         }
+        // A count inside a value sits between it and the next one, in proportion to time.
+        const x = centerX(staffNotes[mark.flat]);
+        const after = placed[mark.flat + 1];
+        const nextX = after && after.measure === here.measure ? centerX(staffNotes[mark.flat + 1]) : staff.getNoteEndX() - 6;
+        return { ...mark, x: x + (nextX - x) * ((mark.onsetTicks - here.onsetTicks) / here.lengthTicks) };
+      });
+      // The syllables inside a beat are smaller where the beat is split in three or four, and smaller still on a
+      // phone, where two of them would touch.
+      const inside = data.measures.map((_, m) => {
+        const own = marks.filter(mark => mark.measure === m);
+        if (!isFine(placed.filter(p => p.measure === m))) return 14;
+        const widths = (size: number) => own.map(mark => {
+          ctx.setFont(READOUT_FONT, mark.onsetTicks % info.count === 0 ? 14 : size, mark.attack ? 700 : 500);
+          return ctx.measureText(markText(mark)).width;
+        });
+        const fits = (size: number) => {
+          const wide = widths(size);
+          return own.every((mark, i) => i === 0 || mark.x - own[i - 1].x >= (wide[i] + wide[i - 1]) / 2 + 2.5);
+        };
+        return [12, 11, 10].find(fits) ?? 9.5;
+      });
+      for (const mark of marks) {
         const text = markText(mark);
         ctx.save();
-        ctx.setFont(READOUT_FONT, 14, mark.attack ? 700 : 500);
+        ctx.setFont(READOUT_FONT, mark.onsetTicks % info.count === 0 ? 14 : inside[mark.measure], mark.attack ? 700 : 500);
         ctx.setFillStyle(mark.silent ? INK.muted : mark.attack ? INK.glyph : INK.label);
-        ctx.fillText(text, x - ctx.measureText(text).width / 2, systems[systemOf(mark.measure)].countsY);
+        ctx.fillText(text, mark.x - ctx.measureText(text).width / 2, systems[systemOf(mark.measure)].countsY);
         ctx.restore();
       }
     }
@@ -719,11 +777,18 @@ function MeasureChoice({ line }: { line: RhythmLine }) {
     const wholeMeasure = isMeasureRest(data.measures[0]);
     const notes = placed.map(p => staffTickable(p.event, { highlighted: false, hidden: false, wholeMeasure }));
     const voice = new Voice({ num_beats: info.measure / (TICKS_PER_QUARTER / 4), beat_value: 16 }).setMode(Voice.Mode.SOFT).addTickables(notes);
-    const beams = Beam.generateBeams(notes, { groups: [new Fraction(info.beat / (TICKS_PER_QUARTER / 2), 8)] });
+    const beams = isFine(placed) ? beamsOf(placed, beamGroups(data), notes)
+      : Beam.generateBeams(notes, { groups: [new Fraction(info.beat / (TICKS_PER_QUARTER / 2), 8)] });
     beams.forEach(beam => beam.setStyle({ fillStyle: INK.glyph, strokeStyle: INK.glyph }));
+    const tuplets = tripletMarks(data, placed, notes, true);
     new Formatter().joinVoices([voice]).format([voice], staff.getNoteEndX() - staff.getNoteStartX() - 14);
+    if (isFine(placed)) {
+      notes.forEach(note => note.setStave(staff));
+      spaceValues(placed, notes, staff.getNoteStartX() + 9, staff.getNoteEndX() - 4);
+    }
     voice.draw(ctx, staff);
     beams.forEach(beam => beam.setContext(ctx).draw());
+    tuplets.forEach(tuplet => tuplet.setContext(ctx).draw());
     placed.forEach((p, i) => {
       if (isRest(p.event) || !p.event.tie || !notes[i + 1]) return;
       new StaveTie({ first_note: notes[i], last_note: notes[i + 1], first_indices: [0], last_indices: [0] }).setContext(ctx).draw();

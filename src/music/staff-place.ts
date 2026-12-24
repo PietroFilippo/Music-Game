@@ -1,6 +1,6 @@
 import type { Language } from '../types';
 import { drawnSigns, KEY_SIGNATURES, signaturePlaces, splitKey, type KeyId } from './keys';
-import { beamGroups, isRest, METERS, placeEvents, writtenKey, type Duration, type RhythmEvent, type RhythmLine } from './timing';
+import { beamGroups, isRest, METERS, placeEvents, tripletsOf, writtenKey, type Duration, type RhythmEvent, type RhythmLine } from './timing';
 
 // Where a written note sits on the treble staff, in words, without naming the
 // note: for explanations ("on the 2nd ledger line below the staff") and for
@@ -229,7 +229,8 @@ export function describeLine(line: RhythmLine, language: Language, options: Line
     ? (pt ? 'sem barras de compasso antes da barra final' : 'with no bar lines before the final one')
     : pt ? `${count === 1 ? 'um compasso' : `${count} compassos`}${line.pickup ? ', o primeiro incompleto' : ''}`
       : `${count === 1 ? 'one measure' : `${count} measures`}${line.pickup ? ', the first one partial' : ''}`;
-  const head = `${pt ? 'Pauta sem tablatura' : 'Staff alone'}, ${signature}, ${length}`;
+  const swing = line.swing ? (pt ? ', com a indicação de swing no começo' : ', marked swing at the start') : '';
+  const head = `${pt ? 'Pauta sem tablatura' : 'Staff alone'}, ${signature}, ${length}${swing}`;
   const short = (e: RhythmEvent) => !isRest(e) && (e.duration === '8' || e.duration === '16');
   // An eighth shares a beam with a neighbor in the same beat.
   const beamed = (i: number) => {
@@ -239,6 +240,8 @@ export function describeLine(line: RhythmLine, language: Language, options: Line
     return short(event) && i !== placeholder && [placed[i - 1], placed[i + 1]]
       .some(p => p && p.flat !== placeholder && p.measure === measure && short(p.event) && beat(p.onsetTicks) === beat(onsetTicks));
   };
+  // A triplet says which of its values this is; the 3 over it is what a reader sees.
+  const inTriplet = new Map(tripletsOf(line).triplets.flatMap(({ flats }) => flats.map((flat, k): [number, [number, number]] => [flat, [k, flats.length]])));
   const inBeam = new Map<number, [number, number]>();
   if (groups) for (const group of beamGroups(line)) group.forEach((flat, k) => inBeam.set(flat, [k, group.length]));
   const item = (i: number) => {
@@ -246,7 +249,9 @@ export function describeLine(line: RhythmLine, language: Language, options: Line
     const ringed = i === highlight ? (pt ? ', circulada' : ', ringed') : '';
     const place = inBeam.get(i);
     const drawn = place ? groupedEighth(place[0], place[1], language) : describeEvent(placed[i].event, language, beamed(i));
-    return `${i + 1}) ${drawn}${ringed}`;
+    const three = inTriplet.get(i);
+    const marked = three ? (pt ? `, ${three[0] + 1}ª de ${three[1]} figuras marcadas com um 3` : `, ${ordinal(three[0] + 1, language)} of ${three[1]} values marked with a 3`) : '';
+    return `${i + 1}) ${drawn}${marked}${ringed}`;
   };
   if (!bars) return `${head}: ${placed.map(p => item(p.flat)).join('; ')}.`;
   const measures = line.measures.map((_, m) => placed.filter(p => p.measure === m).map(p => item(p.flat)).join('; '));

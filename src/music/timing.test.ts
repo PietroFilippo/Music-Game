@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   attackCount, beamGroups, buildLine, countLine, countMarks, countSyllable, DURATION_TICKS, eventQuarters, eventTicks, fillsMeter, isMainBeat,
   lineProblems, lineSound, measureQuarters, METERS, parseRhythm, placeEvents, playbackSchedule, proseCounts, rhythmId, spokenCounts,
-  LISTEN_TEMPO, TICKS_PER_QUARTER, timingInSeconds, type Meter, type RhythmLine,
+  LISTEN_TEMPO, swungTick, TICKS_PER_QUARTER, timingInSeconds, tripletsOf, type Meter, type RhythmLine,
 } from './timing';
 
 const Q = TICKS_PER_QUARTER;
@@ -128,8 +128,8 @@ describe('counting', () => {
     expect(countSyllable(t(0.25), '6/8', 'pt')).toBe('e');
     expect([0, 1, 2, 3].map(q => countSyllable(t(q), '¢', 'en'))).toEqual(['1', '&', '2', '&']);
     expect([0, 2].map(q => countSyllable(t(q), 'C', 'en'))).toEqual(['1', '3']);
-    // Sixteenths, and eighths in ¢, have no syllable yet.
-    expect(countSyllable(t(0.25), '4/4', 'en')).toBeNull();
+    // Eighths in ¢ have no syllable, nor does anything between a beat's quarters and thirds.
+    expect(countSyllable(6, '4/4', 'en')).toBeNull();
     expect(countSyllable(t(0.5), '¢', 'en')).toBeNull();
   });
 
@@ -352,8 +352,8 @@ describe('Listen tempo by meter', () => {
 describe('writing rhythms as text', () => {
   it('reads values, dots, rests and ties, measure by measure', () => {
     expect(parseRhythm('qd~ 8r | wr')).toEqual([
-      [{ duration: 'q', dot: true, rest: false, tie: true }, { duration: '8', dot: false, rest: true, tie: false }],
-      [{ duration: 'w', dot: false, rest: true, tie: false }],
+      [{ duration: 'q', dot: true, triplet: false, rest: false, tie: true }, { duration: '8', dot: false, triplet: false, rest: true, tie: false }],
+      [{ duration: 'w', dot: false, triplet: false, rest: true, tie: false }],
     ]);
     expect(() => parseRhythm('q x')).toThrow('Unknown rhythm token "x"');
     expect(rhythmId(' q  qr h |  hd~ q ')).toBe('q.qr.h_hd~.q');
@@ -369,5 +369,74 @@ describe('writing rhythms as text', () => {
   it('needs exactly one pitch per attack', () => {
     expect(() => buildLine('4/4', 'q q h', ['e/4'])).toThrow('more notes than pitches');
     expect(() => buildLine('4/4', 'w', ['e/4', 'f/4'])).toThrow('1 attacks for 2 pitches');
+  });
+});
+
+describe('sixteenths and triplets', () => {
+  it('counts a beat in four and in three', () => {
+    expect([0, 12, 24, 36].map(tick => countSyllable(48 + tick, '4/4', 'en'))).toEqual(['2', 'e', '&', 'a']);
+    expect([0, 12, 24, 36].map(tick => countSyllable(48 + tick, '3/4', 'pt'))).toEqual(['2', 'i', 'e', 'a']);
+    expect([0, 16, 32].map(tick => countSyllable(tick, '4/4', 'en'))).toEqual(['1', 'trip', 'let']);
+    expect([0, 16, 32].map(tick => countSyllable(tick, '2/4', 'pt'))).toEqual(['1', 'tri', 'pla']);
+    expect(countLine(line('4/4', '16 16 16 16 8 16 16 8d 16 q'), 'en')).toBe('1 e & a 2 & a 3 a 4');
+    expect(countLine(line('4/4', '16 16r 8 8t 8tr 8t h'), 'pt')).toBe('1 (i) e 2 (tri) pla 3 4');
+  });
+
+  it('writes and says a split beat as one', () => {
+    const l = line('4/4', '16 16r 8 8t 8tr 8t h');
+    expect(proseCounts(countLine(l, 'pt'), 'pt')).toBe('1-(i)-e 2-(tri)-pla 3 4');
+    expect(proseCounts(countLine(line('2/4', '8d 16 q | 8 16 16 q'), 'en'), 'en')).toBe('1-a 2 | 1-&-a 2');
+    expect(spokenCounts(l, 'pt')).toBe('1, i do 1 em silêncio, e do 1, 2, tri do 2 em silêncio, pla do 2, 3, 4');
+    expect(spokenCounts(l, 'en')).toBe('1, e silent, and, 2, trip silent, let, 3, 4');
+    expect(spokenCounts('1-i-e 2', 'pt')).toBe('1, i do 1, e do 1, 2');
+    // An eighth's count is written as it always was.
+    expect(proseCounts('1 e 2 (e)', 'pt')).toBe('1 “e” 2 (“e”)');
+    expect(proseCounts('1 & 2', 'en')).toBe('1 & 2');
+  });
+
+  it('gives each value of a triplet two thirds of its length', () => {
+    const l = line('4/4', '8t 8t 8t qt 8t qt qt qt');
+    expect(placeEvents(l).map(p => [p.onsetTicks, p.lengthTicks])).toEqual([[0, 16], [16, 16], [32, 16], [48, 32], [80, 16], [96, 32], [128, 32], [160, 32]]);
+    expect(lineProblems(l)).toEqual([]);
+    expect(tripletsOf(l)).toEqual({
+      triplets: [{ flats: [0, 1, 2], ticks: 48, joined: true }, { flats: [3, 4], ticks: 48, joined: false }, { flats: [5, 6, 7], ticks: 96, joined: false }],
+      broken: [],
+    });
+    expect(tripletsOf(line('4/4', '8t 8tr 8t hd')).triplets).toEqual([{ flats: [0, 1, 2], ticks: 48, joined: false }]);
+  });
+
+  it('finds triplets that are not whole, off the beat or in 6/8', () => {
+    expect(lineProblems(line('4/4', '8t 8t q h'))[0]).toMatch(/measure 1: /);
+    expect(tripletsOf(line('4/4', '8t 8t q h')).broken).toHaveLength(2);
+    // Three quarters of a triplet fill two beats: they start on 1 or 3.
+    expect(tripletsOf(line('4/4', 'q qt qt qt q')).broken).toHaveLength(3);
+    expect(tripletsOf(line('4/4', '8 8t 8t 8t 8 h')).broken).toHaveLength(3);
+    expect(lineProblems(line('6/8', '8t 8t 8t 8t 8t 8t 8 8'))).toContain('measure 1, value 1: outside a whole triplet');
+  });
+
+  it('beams what is shorter than a quarter within its beat', () => {
+    expect(beamGroups(line('4/4', '16 16 16 16 8 16 16 8d 16 q'))).toEqual([[0, 1, 2, 3], [4, 5, 6], [7, 8]]);
+    expect(beamGroups(line('4/4', '16 8 16 16r 16 8 8t 8t 8t qt 8t'))).toEqual([[0, 1, 2], [4, 5], [6, 7, 8]]);
+  });
+
+  it('checks sixteenth rests and rests in triplets', () => {
+    expect(lineProblems(line('4/4', '16r 16 16r 16 8t 8tr 8t h'))).toEqual([]);
+    // An eighth rest from the second sixteenth of a beat hides its middle.
+    expect(lineProblems(line('4/4', '16 8r 16 q h'))).toEqual(['measure 1, value 2 (a rest): starts off its own value']);
+  });
+});
+
+describe('swing', () => {
+  it('gives the first eighth of a beat two thirds of it and the second one', () => {
+    expect([0, 24, 48, 72, 96].map(swungTick)).toEqual([0, 32, 48, 80, 96]);
+    expect(swungTick(36)).toBe(40);
+    const swung = { ...line('4/4', '8 8 q 8r 8 q'), swing: true };
+    expect(lineSound(swung).notes.map(n => [n.start, n.length])).toEqual([[0, 32], [32, 16], [48, 48], [128, 16], [144, 48]]);
+    expect(lineSound(swung, { clicks: true }).clicks.map(c => c.start)).toEqual([0, 48, 96, 144, 192, 240, 288, 336]);
+  });
+
+  it('leaves triplets written out as they are, and ties across the beat whole', () => {
+    const swung = { ...line('4/4', '8t 8t 8t 8 8~ 8 8 q'), swing: true };
+    expect(lineSound(swung).notes.map(n => [n.start, n.length])).toEqual([[0, 16], [16, 16], [32, 16], [48, 32], [80, 48], [128, 16], [144, 48]]);
   });
 });
