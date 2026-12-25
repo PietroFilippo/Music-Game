@@ -61,10 +61,16 @@ export function atCount(onsetTicks: number, language: Language): string {
   return language === 'pt' ? `no “${syllable}” do ${beat}` : `on the “${syllable}” of ${beat}`;
 }
 
-/** Four neighboring count positions from `startTicks`, an eighth apart, e.g. "2", "2 e", "3", "3 e". */
-export function positionChoices(startTicks: number, language: Language): Choice[] {
-  return [0, 1, 2, 3].map(i => {
-    const onset = startTicks + i * HALF;
+/** The places of a 4/4 measure split in eighths, in ticks: the grid of Module 5's onset questions. */
+const EIGHTHS: readonly number[] = Array.from({ length: MEASURE / HALF }, (_, i) => i * HALF);
+
+/**
+ * Four neighboring count positions from `startTicks`, e.g. "2", "2 e", "3", "3 e": an eighth apart, or the next ones
+ * of another `grid` of places in the measure (every sixteenth, or thirds beside halves).
+ */
+export function positionChoices(startTicks: number, language: Language, grid: readonly number[] = EIGHTHS): Choice[] {
+  const from = grid.indexOf(startTicks);
+  return grid.slice(from, from + 4).map(onset => {
     const label = countAt(onset, language);
     const spoken = spokenCountAt(onset, language);
     return spoken === label ? { value: positionValue(onset), label } : { value: positionValue(onset), label, spoken };
@@ -484,36 +490,61 @@ export const attacksIn = (rhythm: string) => parseRhythm(rhythm).flat()
 export const onePitchLine = (rhythm: string, pitch: string): RhythmLine =>
   readingLine(rhythm, Array<string>(attacksIn(rhythm)).fill(pitch));
 
+/** A rhythm offered by a listening question: its drawing, its choice value, its name where the rhythm in words does not say it all, and why it is wrong. */
+export interface HeardLine {
+  line: RhythmLine;
+  value: string;
+  label?: string;
+  why?: string;
+}
+
+interface HearWords { prompt: string; lead: string; after?: string }
+interface HearOptions {
+  /** Main beats a minute. */
+  tempo?: number;
+  /** The rhythm told in words, for the explanation: value by value unless given. */
+  told?: (line: RhythmLine) => string;
+}
+
 /**
  * A "listen and pick the notation" question: Listen in the question area
  * plays the right rhythm on one note after a measure of clicks; the four
  * choices are drawn, named by their rhythm in words. Shared by Module 1's
- * beat topic and Module 5's counting topics.
+ * beat topic, Module 5's counting topics and Module 6's rhythm topics.
  */
-export function hearQuestion(c: Copy, item: HearItem, words: { prompt: string; lead: string; after?: string }): FretboardQuestion {
+export function hearQuestion(c: Copy, item: HearItem, words: HearWords, options: HearOptions = {}): FretboardQuestion {
+  const lines = item.rhythms.map((r): HeardLine => ({ line: onePitchLine(r, item.pitch), value: rhythmId(r) }));
+  return hearLines(c, `hear-${rhythmId(item.rhythms[0])}`, lines, words, options);
+}
+
+/** The same for lines made elsewhere, the right one first. */
+export function hearLines(c: Copy, id: string, lines: readonly HeardLine[], words: HearWords,
+  { tempo = COUNTING_TEMPO, told = line => walkLine(line, c.language, false) }: HearOptions = {}): FretboardQuestion {
   const { text, language } = c;
-  const lines = item.rhythms.map(r => onePitchLine(r, item.pitch));
-  const [right] = lines;
-  const choices: Choice[] = lines.map((line, i) => ({ value: rhythmId(item.rhythms[i]), label: rhythmInWords(line, language), notation: line }));
+  const [{ line: right }] = lines;
+  const choices: Choice[] = lines.map(({ line, value, label, why }) => ({
+    value, label: label ?? rhythmInWords(line, language), notation: line, ...(why && { why }),
+  }));
+  const rhythm = lineSound(right, { tempo, clicks: true });
   return {
-    id: `hear-${rhythmId(item.rhythms[0])}`,
+    id,
     prompt: words.prompt,
     answer: {
       kind: 'choice',
       visual: {
-        kind: 'listen', rhythm: lineSound(right, { tempo: COUNTING_TEMPO, clicks: true }),
+        kind: 'listen', rhythm,
         label: text('Um compasso em 4/4, numa nota só, depois de um compasso de cliques para contar.',
           'One measure of 4/4 on a single note, after a measure of clicks to count you in.'),
       },
       choices: shuffle(choices),
       correct: choices[0].value,
     },
-    ...explainWithCounts(right, language, `${words.lead} ${walkLine(right, language, false)}`, words.after),
+    ...explainWithCounts(right, language, `${words.lead} ${told(right)}`, words.after),
     feedbackVisual: countedDrawing(right, language),
-    sound: countingSound(right),
+    sound: { rhythm },
     // Four drawings to compare take half again the base time, and hearing the measure twice (each time
     // after a measure of clicks) is added at every difficulty.
     timeScale: 1.5,
-    extraSeconds: Math.round(2 * timingInSeconds(lineSound(right, { tempo: COUNTING_TEMPO, clicks: true })).duration),
+    extraSeconds: Math.round(2 * timingInSeconds(rhythm).duration),
   };
 }

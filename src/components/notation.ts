@@ -216,6 +216,15 @@ export function drawSwingMark(ctx: DrawingContext, x: number, y: number) {
   ctx.restore();
 }
 
+/** The swing mark in a word, as some charts print it: for a staff too small for the whole mark, such as an answer's. */
+export function drawSwingWord(ctx: DrawingContext, x: number, y: number) {
+  ctx.save();
+  ctx.setFillStyle(INK.glyph);
+  ctx.setFont(TEXT_FONT, 13, 700);
+  ctx.fillText('Swing', x, y);
+  ctx.restore();
+}
+
 /** The height of a measure drawn on the staff alone, with room for three ledger lines below it. */
 export const STAFF_ONLY_HEIGHT = 165;
 
@@ -286,8 +295,8 @@ const LINE_PAD = 6;
 const TOP_LINE = 40;
 const STAFF_HEIGHT = 40;
 const STEM = 35;
-/** Room for a triplet's 3 beyond the stems. */
-const TRIPLET_ROOM = 16;
+/** Room for a triplet's 3 beyond the stems, clear of the counts under it. */
+const TRIPLET_ROOM = 22;
 
 const hasTab = (line: RhythmLine, tab: boolean) => tab && line.measures.flat().every(e => isRest(e) || !!e.position);
 
