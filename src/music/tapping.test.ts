@@ -26,6 +26,10 @@ describe('where a rhythm is tapped', () => {
     const [first, second, third] = attackTicks(pickup);
     expect([second - first, third - second]).toEqual([16, 32]);
     expect(lineSound(pickup).notes.slice(0, 3).map(n => n.length)).toEqual([16, 32, 16]);
+    // Every note on a beat sounds with its click.
+    const { notes, clicks } = lineSound(pickup, { clicks: true });
+    const beats = clicks.map(click => click.start);
+    expect(notes.map(n => beats.includes(n.start))).toEqual([false, true, false, true, true]);
   });
 
   it('clicks every beat, after a measure to count in, or two of 2/4', () => {
@@ -89,18 +93,23 @@ describe('judging taps', () => {
     const late = (taps: number[], by: number) => taps.map(tap => tap + by);
     // Without a rival, the delay that is forgiven lets one pass for the other.
     expect(judgeTaps(swung, line(0.55)).ok).toBe(true);
-    for (const by of [-0.04, 0, 0.05, 0.1]) {
+    for (const by of [-0.04, 0, 0.05, 0.1, 0.16]) {
       for (const part of [0.5, 0.54, 0.57]) {
         expect(judgeTaps(swung, late(line(part), by), straight).ok, `${part} ${by}`).toBe(false);
-        expect(judgeTaps(straight, late(line(part), by), swung).ok, `${part} ${by}`).toBe(true);
+        if (by <= 0.1) expect(judgeTaps(straight, late(line(part), by), swung).ok, `${part} ${by}`).toBe(true);
       }
       for (const part of [0.6, 0.66, 0.7]) {
-        expect(judgeTaps(swung, late(line(part), by), straight).ok, `${part} ${by}`).toBe(true);
+        if (by <= 0.1) expect(judgeTaps(swung, late(line(part), by), straight).ok, `${part} ${by}`).toBe(true);
         expect(judgeTaps(straight, late(line(part), by), swung).ok, `${part} ${by}`).toBe(false);
       }
     }
     // The notes that tell the two apart are the ones shown as missed.
-    expect(tapScore(judgeTaps(swung, straight, straight))).toBe('3/5+2');
+    const mistaken = judgeTaps(swung, late(straight, 0.05), straight);
+    expect(tapScore(mistaken)).toBe('3/5+2');
+    // Shown with the delay of the rhythm that was tapped, so what is on the beat stands on it.
+    expect(mistaken.lag).toBeCloseTo(0.05);
+    for (const offset of mistaken.offsets) if (offset !== null) expect(offset).toBeCloseTo(0);
+    expect(mistaken.extra[0]).toBeCloseTo(beat / 2);
   });
 
   it('gives one long note a window of its own', () => {

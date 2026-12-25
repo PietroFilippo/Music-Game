@@ -87,7 +87,9 @@ describe('chords and measures', () => {
   });
 
   it('puts a new chord over the strum that is pushed ahead of the bar line, not over what is tied to it', () => {
-    expect(chartProblems(chart(m('Em', strums('q q q 8 8~')), m('C', strums('h h'))))).toEqual(['measure 2: C over a note held from before']);
+    expect(chartProblems(chart(m('Em', strums('q q q 8 8~')), m('C', strums('h h'))))).toEqual(['measure 2: C over a strum held from before']);
+    expect(chartProblems(chart(m('Em', strums('q q q q~')), m('Em@1 C@2', strums('h h'))))).toHaveLength(2);
+    expect(chartProblems(chart(m('Em', strums('q q q q~')), m('', 'same'), m('C', strums('h h'))))).toEqual(['measure 3: C over a strum held from before']);
     const pushed = chart(m('Em@1 C@4.5', strums('q q q 8 8~')), m('', strums('h h')));
     expect(chartProblems(pushed)).toEqual([]);
     expect(chordAt(pushed, 1, 0)).toBe('C');

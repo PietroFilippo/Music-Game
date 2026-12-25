@@ -182,16 +182,19 @@ export function chartProblems(chart: Chart): string[] {
       if (length !== METERS[chart.meter].measure) problems.push(`${where}: ${length} ticks in ${chart.meter}`);
     }
     if (m.content === 'same' && (i === 0 || m.start || m.ending)) problems.push(`${where}: a % needs the measure before it in the same passage`);
-    // A new chord is struck, so its symbol stands over a strum, a note, or a beat inside one: over a pushed strum before
-    // the bar line, not over the value tied to it after.
-    if (typeof m.content === 'object') {
-      const events = 'notes' in m.content ? m.content.notes : m.content.strums;
-      const before = i > 0 && typeof measures[i - 1].content === 'object' ? eventsOf(chart, i - 1) : [];
+    // Where strums are written out, a new chord is struck: its symbol stands over a strum or a rest, over the one that is
+    // pushed ahead of the bar line too, and never inside a value or over one that is only held. (Under a melody's held
+    // note the chord may change: someone else plays it.)
+    if (typeof m.content === 'object' && 'strums' in m.content) {
+      const events = m.content.strums;
       const onsets = onsetsOf(events);
+      const before = i > 0 ? eventsOf(chart, i - 1) : [];
       for (const { symbol, beat } of m.chords) {
-        const at = onsets.indexOf((beat - 1) * METERS[chart.meter].beat);
-        const previous = at > 0 ? events[at - 1] : at === 0 ? before[before.length - 1] : undefined;
-        if (previous && !isRest(previous) && previous.tie) problems.push(`${where}: ${symbol} over a note held from before`);
+        const tick = (beat - 1) * METERS[chart.meter].beat;
+        const over = onsets.filter(onset => onset <= tick).length - 1;
+        if (isRest(events[over])) continue;
+        const previous = over > 0 ? events[over - 1] : before[before.length - 1];
+        if (onsets[over] !== tick || (previous && !isRest(previous) && previous.tie)) problems.push(`${where}: ${symbol} over a strum held from before`);
       }
     }
     // A reader who comes back here must find a chord.

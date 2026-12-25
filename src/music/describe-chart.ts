@@ -3,7 +3,7 @@ import { chordText } from '../practice/text';
 import { chartLine, eventsOf, jumpText, type Chart, type ChartSign } from './chart';
 import { drawnSigns } from './keys';
 import { accidentalWords, describeEvent, describeSignature, staffPlace } from './staff-place';
-import { beamGroups, isRest, tripletsOf, writtenKey } from './timing';
+import { beamGroups, countSyllable, isRest, METERS, tripletsOf, writtenKey } from './timing';
 
 // A chart in words, for screen readers: measure by measure, what is written on
 // the staff, over it and under it. Signs are told by their look where naming
@@ -31,6 +31,14 @@ export function describeChart(chart: Chart, language: Language, { ringed, ringed
   const { measures } = chart;
   const sign = (kind: ChartSign, m: number, words: string) => (ringedSign?.measure === m && ringedSign.sign === kind ? `${words} (${text('circulado', 'ringed')})` : words);
 
+  /** Where a symbol comes in: "on beat 3", or "on the “&” of 4" for a chord that is pushed. */
+  const onBeat = (beat: number) => {
+    const whole = Math.floor(beat);
+    if (beat === whole) return text(`no tempo ${whole}`, `on beat ${whole}`);
+    const syllable = countSyllable(Math.round((beat - 1) * METERS[chart.meter].beat), chart.meter, language);
+    return text(`no “${syllable}” do ${whole}`, `on the “${syllable}” of ${whole}`);
+  };
+
   const measureText = (m: number): string => {
     const data = measures[m];
     const parts: string[] = [];
@@ -45,7 +53,7 @@ export function describeChart(chart: Chart, language: Language, { ringed, ringed
     }
     const events = data.content === 'same' ? [] : eventsOf(chart, m);
     if (data.chords.length) {
-      const chords = data.chords.map((c, i) => `${chordText(c.symbol, language)}${i === 0 && c.beat === 1 ? '' : text(` no tempo ${c.beat}`, ` on beat ${c.beat}`)}`);
+      const chords = data.chords.map((c, i) => `${chordText(c.symbol, language)}${i === 0 && c.beat === 1 ? '' : ` ${onBeat(c.beat)}`}`);
       parts.push(sign('chord', m, `${text(chords.length > 1 ? 'cifras' : 'cifra', chords.length > 1 ? 'chord symbols' : 'chord symbol')} ${chords.join(', ')}`));
     } else if (measures.some(c => c.chords.length)) parts.push(text('sem cifra', 'no chord symbol'));
     const at = (i: number) => (ringed?.measure === m && ringed.event === i ? text(', circulada', ', ringed') : '');
@@ -58,7 +66,7 @@ export function describeChart(chart: Chart, language: Language, { ringed, ringed
       const strummed = 'strums' in data.content;
       // A 3 over some values changes their lengths, so it is told as part of each.
       const three = new Map(tripletsOf({ meter: chart.meter, measures: [events] }).triplets.flatMap(({ flats }) =>
-        flats.map((flat, k): [number, string] => [flat, text(`, ${k + 1}ª de ${flats.length} figuras marcadas com um 3`, `, ${k + 1}${['st', 'nd', 'rd'][k]} of ${flats.length} values marked with a 3`)])));
+        flats.map((flat, k): [number, string] => [flat, text(`, ${k + 1}ª de ${flats.length} figuras marcadas com um 3`, `, ${k + 1}${['st', 'nd', 'rd'][k] ?? 'th'} of ${flats.length} values marked with a 3`)])));
       if (strummed || !detail || detail.includes(m)) {
         const first = line.measures.slice(0, m).reduce((sum, e) => sum + e.length, 0);
         const values = events.map((event, i) => {

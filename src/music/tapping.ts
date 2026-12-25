@@ -20,6 +20,8 @@ export function attackTicks(line: RhythmLine): number[] {
 const TOLERANCE = { share: 0.4, least: 0.07, most: 0.14 };
 /** The most a steady delay (or a steady hurry) may be, in seconds and as a share of the shortest time between two notes. */
 const LAG = { late: 0.12, early: 0.05, share: 0.35 };
+/** The delay a rival rhythm is allowed, longer than the line's own: more of it must not turn the one into the other. */
+const RIVAL_LAG = { late: 0.25, early: 0.12, share: 0.6 };
 /** A second tap this soon after another, in seconds, is one finger bouncing. */
 const BOUNCE = 0.06;
 
@@ -63,13 +65,13 @@ const mean = ({ offsets }: Pick<TapResult, 'offsets'>) => {
 const complete = ({ offsets, extra }: Pick<TapResult, 'offsets' | 'extra'>) => offsets.every(o => o !== null) && extra.length === 0;
 
 /** The steady delay that puts the most taps on notes with the fewest left over, and among those the one that puts them closest. */
-function fitTaps(notes: readonly number[], taps: readonly number[], tolerance: number, shortest: number): Fit {
+function fitTaps(notes: readonly number[], taps: readonly number[], tolerance: number, shortest: number, lag: { late: number; early: number; share: number } = LAG): Fit {
   const cost = (fit: Fit) => (fit.offsets.filter(o => o === null).length + fit.extra.length) * 10 + mean(fit);
-  const steps = (limit: number) => Math.floor(Math.min(limit, shortest * LAG.share) / 0.005);
+  const steps = (limit: number) => Math.floor(Math.min(limit, shortest * lag.share) / 0.005);
   let best: Fit = { ...matchTaps(notes, taps, 0, tolerance), lag: 0 };
-  for (let step = -steps(LAG.early); step <= steps(LAG.late); step++) {
-    const lag = step * 0.005;
-    const fit = { ...matchTaps(notes, taps, lag, tolerance), lag };
+  for (let step = -steps(lag.early); step <= steps(lag.late); step++) {
+    const by = step * 0.005;
+    const fit = { ...matchTaps(notes, taps, by, tolerance), lag: by };
     if (cost(fit) < cost(best) - 1e-9) best = fit;
   }
   return best;
@@ -93,11 +95,15 @@ export function judgeTaps(notes: readonly number[], tapped: readonly number[], r
   const fit = fitTaps(notes, taps, tolerance, shortest);
   // ...nor all of them, once each rhythm has the steady delay that suits it best.
   if (complete(fit) && rival.length) {
-    const other = fitTaps(rival, taps, toleranceOf(shortestGap(rival)), shortestGap(rival));
+    const other = fitTaps(rival, taps, toleranceOf(shortestGap(rival)), shortestGap(rival), RIVAL_LAG);
     if (complete(other) && mean(other) <= mean(fit)) {
       const shared = notes.map(note => rival.some(r => Math.abs(r - note) < 0.001));
-      const offsets = fit.offsets.map((offset, i) => (shared[i] ? offset : null));
-      return { offsets, extra: notes.flatMap((note, i) => (shared[i] ? [] : [note + fit.offsets[i]!])), lag: other.lag, tolerance, ok: false };
+      // Where each tap fell with the delay of the rhythm that was tapped.
+      const from = fit.offsets.map(offset => offset! + fit.lag - other.lag);
+      return {
+        offsets: from.map((offset, i) => (shared[i] ? offset : null)),
+        extra: notes.flatMap((note, i) => (shared[i] ? [] : [note + from[i]])), lag: other.lag, tolerance, ok: false,
+      };
     }
   }
   return { ...fit, tolerance, ok: complete(fit) };

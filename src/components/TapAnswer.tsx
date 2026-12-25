@@ -191,7 +191,7 @@ export function TapAnswer({ line, tempo, rival, disabled, paused, onHold, onAnsw
           }}>
           {running && <span key={hits} className={hits ? 'tap-ripple' : ''} aria-hidden="true" />}
           <span className="tap-label">{!running && <Icon name="play" size={18} />}{t(pad)}</span>
-          <span className="tap-hint">{t(running ? 'tap.howNow' : 'tap.how')}</span>
+          <span className="tap-hint">{t(running ? 'tap.howNow' : 'tap.how')}{running && <span className="key-hint"> {t('tap.escape')}</span>}</span>
         </button>
       )}
       <div role="status" className="tap-result">

@@ -196,9 +196,9 @@ export const PART_ITEMS: readonly SignItem[] = [
   {
     id: 'seventh', chart: chords('Dm7', 'G7', 'Cmaj7', ''), measure: 2, sign: 'chord',
     right: ['Tocar C maior com a sétima maior, a nota B', 'Play C major with its major seventh, the note B'],
-    wrong: [{ say: ['Tocar C maior com a sétima menor, a nota B♭', 'Play C major with a minor seventh, the note B♭'], why: ['Isso se escreve C7.', 'That is written C7.'] }, { say: ['Tocar C menor com sétima', 'Play C minor with a seventh'], why: ['O acorde menor tem um m minúsculo logo depois da letra.', 'A minor chord has a small m right after the letter.'] },
+    wrong: [{ say: ['Tocar C maior com a sétima menor, a nota B♭', 'Play C major with a minor seventh, the note B♭'], why: ['Isso se escreve C7.', 'That is written C7.'] }, { say: ['Tocar C menor com sétima', 'Play C minor with a seventh'], why: ['O acorde menor é um m minúsculo sozinho: Cm7. O M maiúsculo, ou “maj”, fala da sétima.', 'A minor chord is an m on its own: Cm7. The “maj” here is about the seventh.'] },
       { say: ['Tocar C maior sete vezes', 'Play C major seven times'] }],
-    more: ['Você montou este acorde no Módulo 4. Outras partituras o escrevem Cmaj7, C7M ou CΔ.', 'You built this chord in Module 4. Other charts write it Cmaj7, C7M or CΔ.'],
+    more: ['Você montou este acorde no Módulo 4. Outras partituras o escrevem Cmaj7 ou CΔ.', 'You built this chord in Module 4. Other charts write it C7M or CΔ.'],
   },
 ];
 

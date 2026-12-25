@@ -230,8 +230,8 @@ function restProblem(measure: Measure, meter: Meter, i: number, onsets: number[]
   const groupStart = Math.floor(onset / info.group) * info.group;
   if (onset + length > groupStart + info.group) return `${where}: crosses the group at ${quartersText(groupStart + info.group)}`;
   const own = eventTicks({ ...event, dot: false });
-  // A rest in a triplet starts on a third of its beat, or of its two beats.
-  if ((onset - groupStart) % own !== 0 && !(event.triplet && (onset % Q) % own === 0)) return `${where}: starts off its own value`;
+  // A rest in a triplet starts on a third of its beat.
+  if (event.triplet ? (onset % Q) % (Q / 3) !== 0 : (onset - groupStart) % own !== 0) return `${where}: starts off its own value`;
   // A dotted rest stands for a whole beat of compound time, so it starts on one.
   if (event.dot && onset % info.beat !== 0) return `${where}: a dotted rest starts on a beat`;
   // Two quarter rests on beats 1–2 or 3–4 of a 4/4 measure are a half rest. (In 3/4 they stay two, one per beat.)
@@ -523,12 +523,13 @@ export function swungTick(tick: number): number {
 
 /**
  * Where a moment of a line sounds, in ticks from its first event: swung by the beats of its measures where the line
- * is marked, and as written otherwise. A pickup may start between two beats.
+ * is marked, and as written otherwise. A pickup may start between two beats, and then sounds a little after its
+ * written place, as every "&" does.
  */
 export function swingAt(line: RhythmLine): (tick: number) => number {
   if (!line.swing) return tick => tick;
   const from = placeEvents(line)[0]?.onsetTicks ?? 0;
-  return tick => swungTick(tick + from) - swungTick(from);
+  return tick => swungTick(tick + from) - from;
 }
 
 const clickLevel = (onsetTicks: number, meter: Meter): 0 | 1 | 2 =>

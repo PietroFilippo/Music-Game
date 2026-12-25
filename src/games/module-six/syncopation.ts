@@ -136,6 +136,9 @@ export const SYNCOPATED_MISPLACINGS: Record<'reversed' | 'dotIgnored' | 'tiedSki
   },
 };
 
+/** Whether a sixteenth rest comes after a note, which could be held over it instead; a rest that opens the line has none before it. */
+const cutsNote = (rhythm: string) => /(^|\s)(8|16) 16r/.test(rhythm);
+
 export function syncopationQuestions(c: Copy): QuizQuestion[][] {
   const { text } = c;
   const { reversed, dotIgnored, tiedSkipped } = SYNCOPATED_MISPLACINGS;
@@ -143,7 +146,7 @@ export function syncopationQuestions(c: Copy): QuizQuestion[][] {
   return [
     onsetQuestions(c, SYNCOPATED_RING_LINES, [reversed, dotIgnored, tiedSkipped, longSixteenths, shortEighths, restsSkipped], { grid: sixteenthGrid }),
     SYNCOPATED_HEAR_ITEMS.map(item => hearFine(c, item, {
-      after: !hasTwin(item.rhythms[0]) ? undefined : item.rhythms[0].includes('16r') ? text(
+      after: !hasTwin(item.rhythms[0]) ? undefined : cutsNote(item.rhythms[0]) ? text(
         'As mesmas entradas também se escrevem sem a pausa, com a nota segurada até a seguinte. Aqui só uma das duas escritas é oferecida.',
         'The same attacks can also be written without the rest, with the note held until the next one. Only one of the two is offered here.',
       ) : text(

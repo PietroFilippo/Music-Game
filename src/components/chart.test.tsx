@@ -68,6 +68,9 @@ describe('a chart in words', () => {
     const chart: Chart = { meter: '4/4', measures: [m('Cmaj7@1 D/F#@3'), m('', 'same'), m('G', strums('q 8 8~ h'))] };
     expect(describeChart(chart, 'pt', { ringed: { measure: 0, event: 2 } })).toMatch(/cifras C7M, D\/F♯ no tempo 3; quatro barras inclinadas sem haste, uma por tempo, a 3ª circulada\. Compasso 2: sem cifra; repete o compasso anterior\./);
     expect(describeChart(chart, 'en')).toContain('slashes with stems: 1) a filled notehead with a stem;');
+    const pushed: Chart = { meter: '4/4', measures: [m('Em@1 C@4.5', strums('q q q 8 8~')), m('', strums('h h'))] };
+    expect(describeChart(pushed, 'en')).toContain('chord symbols Em, C on the “&” of 4;');
+    expect(describeChart(pushed, 'pt')).toContain('cifras Em, C no “e” do 4;');
   });
 
   it('reads the notes of the measures asked about, and only counts the others’', () => {
