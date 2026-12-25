@@ -382,13 +382,14 @@ describe('sixteenths and triplets', () => {
     expect(countLine(line('4/4', '16 16r 8 8t 8tr 8t h'), 'pt')).toBe('1 (i) e 2 (tri) pla 3 4');
   });
 
-  it('writes and says a split beat as one', () => {
+  it('writes and says a split beat as one, which no line of text breaks', () => {
+    const joined = (text: string) => text.replace(/-/g, '\u2011');
     const l = line('4/4', '16 16r 8 8t 8tr 8t h');
-    expect(proseCounts(countLine(l, 'pt'), 'pt')).toBe('1-(i)-e 2-(tri)-pla 3 4');
-    expect(proseCounts(countLine(line('2/4', '8d 16 q | 8 16 16 q'), 'en'), 'en')).toBe('1-a 2 | 1-&-a 2');
+    expect(proseCounts(countLine(l, 'pt'), 'pt')).toBe(joined('1-(i)-e 2-(tri)-pla 3 4'));
+    expect(proseCounts(countLine(line('2/4', '8d 16 q | 8 16 16 q'), 'en'), 'en')).toBe(joined('1-a 2 | 1-&-a 2'));
     expect(spokenCounts(l, 'pt')).toBe('1, i do 1 em silêncio, e do 1, 2, tri do 2 em silêncio, pla do 2, 3, 4');
     expect(spokenCounts(l, 'en')).toBe('1, e silent, and, 2, trip silent, let, 3, 4');
-    expect(spokenCounts('1-i-e 2', 'pt')).toBe('1, i do 1, e do 1, 2');
+    expect(spokenCounts(joined('1-i-e 2'), 'pt')).toBe('1, i do 1, e do 1, 2');
     // An eighth's count is written as it always was.
     expect(proseCounts('1 e 2 (e)', 'pt')).toBe('1 “e” 2 (“e”)');
     expect(proseCounts('1 & 2', 'en')).toBe('1 & 2');

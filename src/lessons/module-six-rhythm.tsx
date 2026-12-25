@@ -121,7 +121,7 @@ export function FineRhythmLesson({ id, onExit, onPractice }: LessonProps & { id:
   /** Counts in prose: a line's, or a beat's as written here ("1 e & a"), its syllables joined so that they read as one beat, which no line of text breaks. */
   const counted = (counts: RhythmLine | string) => {
     const written = typeof counts === 'string' ? proseCounts(counts, lang).replace(/ /g, '\u00a0') : proseCounts(countLine(counts, lang), lang);
-    return <Said text={written.replace(/-/g, '\u2011')} spoken={spokenCounts(counts, lang)} />;
+    return <Said text={written} spoken={spokenCounts(counts, lang)} />;
   };
   /** Where a line's notes are on the neck, one after another; a repeated one is named once, with how many times. */
   const route = (names: string) => {

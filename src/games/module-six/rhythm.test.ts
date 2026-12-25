@@ -43,7 +43,7 @@ describe('a rhythm to tap', () => {
     const q = tapQuestion(createCopy('en', 'letter'), { rhythm: '8 16 16 q', meter: '2/4', pitches: ['g/4', 'a/4', 'b/4', 'c/5'] });
     expect(q.id).toBe('tap-8.16.16.q');
     expect(q.answer).toMatchObject({ kind: 'tap', tempo: 60, line: { meter: '2/4' }, visual: { kind: 'rhythm', tab: false } });
-    expect(q.explanation).toBe('Beat 1: eighth note and two sixteenth notes; beat 2: quarter note. Counted: 1-&-a 2.');
+    expect(q.explanation).toBe('Beat 1: eighth note and two sixteenth notes; beat 2: quarter note. Counted: 1\u2011&\u2011a 2.');
     expect(q.feedbackVisual).toMatchObject({ kind: 'rhythm', counts: true });
   });
 

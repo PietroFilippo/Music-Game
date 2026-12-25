@@ -2,13 +2,13 @@
 
 Sight-reading practice for electric guitar, built with React, TypeScript, Vite and VexFlow. The first version of Module 1 followed the topics of [jogosdemusica.com.br](https://jogosdemusica.com.br); on 2026-12-22 it was replaced by a sequence of its own, built around the guitar. Lessons and questions in this repository are written for this app.
 
-The course has five module sections. On phones and narrow windows each can be expanded independently, and the menu remembers the selection; until then only the suggested topic's module is open. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4, and records Module 5, reading on the guitar, whose ten topics were built in three phases.
+The course has six module sections. On phones and narrow windows each can be expanded independently, and the menu remembers the selection; until then only the suggested topic's module is open. The [guitar curriculum roadmap](docs/ROADMAP.md) distinguishes the original four-module plan from the topics proposed for modules 2–4, and records Module 5, reading on the guitar, whose ten topics were built in three phases, and Module 6, reading real charts.
 
 ## Interface
 
 The layout follows [docs/design/REDESIGN.md](docs/design/REDESIGN.md). From 1000 px wide, quizzes, lessons and results use two panes; narrower windows and phones get one column.
 
-- **Home** is a course board. On a first visit, before any quiz is finished, the band on top says what the app is and leads to the first lesson. After that it recommends the most recent topic if its last score was under 80%, otherwise the next unplayed topic, otherwise the weakest one: a topic not played yet offers its lesson first, one already played its quiz. Unplayed topics come in order (`nextUnplayed` in `src/curriculum.ts`): Modules 1 and 2 first; then Module 5's reading topics alongside those of Modules 3 and 4, taking the next one from whichever side was not played most recently (reading first). Below it, every module has a progress ring, a due-for-review badge and its topics, each with Learn and Practice; topics still to come, when a module has any, are listed after them. On wide windows the modules sit side by side (two columns from 1000 px, three from 1600 px; a last card alone in its row spans two columns and lists its topics in two) with every topic listed; in one column, only the recommended topic's module starts open.
+- **Home** is a course board. On a first visit, before any quiz is finished, the band on top says what the app is and leads to the first lesson. After that it recommends the most recent topic if its last score was under 80%, otherwise the next unplayed topic, otherwise the weakest one: a topic not played yet offers its lesson first, one already played its quiz. Unplayed topics come in order (`nextUnplayed` in `src/curriculum.ts`): Modules 1 and 2 first; then Module 5's reading topics alongside those of Modules 3 and 4, taking the next one from whichever side was not played most recently (reading first), and Module 6 last. Below it, every module has a progress ring, a due-for-review badge and its topics, each with Learn and Practice; topics still to come, when a module has any, are listed after them. On wide windows the modules sit side by side (two columns from 1000 px, three from 1600 px; a last card alone in its row spans two columns and lists its topics in two) with every topic listed; in one column, only the recommended topic's module starts open.
 - **Review weak spots:** once a module has answer history, its card offers Review weak spots with the number of questions due, or says "Nothing to review today" and when the next review comes. A session takes up to ten due questions across the module's topics, missed ones first, and does not change scores. When a topic stops asking a question (Module 4 changed its voicings on 2026-12-07, and Module 1 was rebuilt on 2026-12-22), review counts, due dates and Stats leave that question's answers out; they appear a moment after start, once the question banks have loaded. The answers stay stored and exported, and count again if the question returns.
 - **The header** opens the Exercises, the Reference, Stats, the Tuner and Settings: icons with their names from 1000 px, icons alone below.
 - **Reference** is for looking things up rather than practicing, in three views:
@@ -120,6 +120,10 @@ Module 6, reading real charts, has nine topics in Portuguese and English ([roadm
 
 | Topic | Practice |
 | --- | --- |
+| Counting Sixteenths | On which count a ringed note starts ("2 e" is the second sixteenth of beat 2; in Portuguese, "2 i"); listen and pick the notation among four drawn measures; tap the rhythm. Four sixteenths, an eighth with two sixteenths both ways round, and sixteenth rests, in 4/4 and 2/4 |
+| Dotted Eighths and Syncopation | The same three kinds of question on the dotted eighth with its sixteenth, both ways round, sixteenth–eighth–sixteenth, and ties from the last sixteenth of a beat into the next |
+| Triplets | The same three on eighth triplets, with a rest or a longer note inside, and quarter triplets, against notes split in two and in four |
+| Swing and Shuffle | Where a ringed note sounds in a line with or without the swing mark; listen and pick the rhythm and whether it was swung; tap the line as it is marked |
 | Accents, Staccato and Muting | How the mark of a ringed note says to play it (accent, staccato, tenuto, palm mute, muted note, let ring); which notes of a line a mark covers, by their counts; listen and pick the marks among four drawings of the same notes |
 | Slurs, Slides and Bends | How many times the picking hand plays, with ties, hammer-ons, pull-offs and slides; how a ringed note is sounded, with the letters h and p left out so the direction has to be read; which fret a bend must sound like, tapped on the neck |
 | Chord Symbols and Slashes | Which chord sounds at a ringed slash, where a symbol lasts until the next one, over bar lines too; how many times a written rhythm is strummed, with ties and rests; the lowest note of a chord, slash chords among plain ones; what free slashes, written strums, N.C., % and a power chord ask for |
@@ -267,8 +271,9 @@ src/
   games/module-three/    Module 3 question banks
   games/module-four/     Module 4 question banks
   games/module-five/     Module 5 question banks (reading on the guitar)
+  games/module-six/      Module 6 question banks (reading real charts)
   lessons/index.ts       Lazy-loaded lesson registry
-  lessons/               Module 1–5 lessons
+  lessons/               Module 1–6 lessons
   review/                Review weak spots: topic registry, deck builder and session screen
   hooks/                 Quiz rounds, progress, timers, microphone pitch, translations, and the
                          current screen in the browser history (useRoute.ts), with its scroll
@@ -276,8 +281,10 @@ src/
   i18n/                  Shared UI strings
   music/                 Notes, rhythm, guitar positions, intervals, scales, chords,
                          chord shapes and harmonized scales
-    timing.ts            When notes and rests start and end: meters, onsets, counts, rest rules,
-                         playback schedules
+    timing.ts            When notes and rests start and end: meters, onsets, counts, triplets, swing,
+                         rest rules, playback schedules
+    tapping.ts           Judging a rhythm tapped along to clicks
+    chart.ts             Guitar charts: chords, repeats and jumps, the order they are played in, their sound
   practice/              Exercises and warm-ups: the pattern text and its tab, the pages, the
                          timed sessions, the metronome and free play
     library/             The exercises, one file per section
@@ -292,12 +299,13 @@ Games and lessons load on demand. VexFlow is imported with only its Bravura musi
 
 ## Current status
 
-All five modules are playable: 33 lesson/quiz pairs in Portuguese and English. Beside them, the [exercises and warm-ups](#exercises-and-warm-ups) have 44 exercises.
+All six modules are playable: 42 lesson/quiz pairs in Portuguese and English. Beside them, the [exercises and warm-ups](#exercises-and-warm-ups) have 44 exercises.
 - Module 1: nine first-steps topics, from sound to a first written melody.
 - Module 2: six fretboard topics, from the natural notes to staff, tab and rhythm.
 - Module 3: four triad topics.
 - Module 4: four seventh-chord topics.
 - Module 5: ten reading topics (low notes, first position, rests, counting eighths, dots and ties, time signatures, key signatures, accidentals in the measure, high notes with 8va and the clef with an 8, fifth position).
+- Module 6: nine topics on reading real charts (sixteenths, dotted eighths and syncopation, accents and muting, triplets, swing, slurs, slides and bends, chord symbols and slashes, repeats and jumps, a whole chart).
 
 Review weak spots (Leitner-scheduled, per module) and Review these N are implemented, and fretboard feedback can play its answer. Answering by playing into the microphone waits for the tuner to be tested on real guitars, and an accuracy map grouped by note is still open; see the [roadmap](docs/ROADMAP.md#practice-features-across-modules). A visible play-history view and syncing progress between devices are other possible extensions.
 

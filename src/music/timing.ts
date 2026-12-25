@@ -457,7 +457,7 @@ export function spokenCounts(counts: string | RhythmLine, language: Language): s
       .map(k => say(k.text, String(Math.floor(k.onsetTicks / count) + 1), k.silent)).join(', ')).join(`, ${bar}, `);
   }
   let beat: string | null = null;
-  return counts.trim().split(/\s+|-/).map(token => {
+  return counts.trim().split(/\s+|\u2011/).map(token => {
     if (token === '|') {
       beat = null;
       return bar;
@@ -471,6 +471,9 @@ export function spokenCounts(counts: string | RhythmLine, language: Language): s
 /** A syllable of a beat split in four or in three, which an eighth's count does not have. */
 const SPLIT_BEAT: Record<Language, RegExp> = { pt: /^\(?(i|a|tri|pla)\)?$/, en: /^\(?(e|a|trip|let)\)?$/ };
 
+/** Joins the syllables of a split beat: a hyphen that never ends a line, so "1-e-&-a" stays in one piece. */
+const SAME_BEAT = '\u2011';
+
 /**
  * A written count line for prose. Where a beat is split in four or in three,
  * its syllables are joined to its number, "1-i-e-a 2 (3)-e", so that they
@@ -481,7 +484,7 @@ export function proseCounts(text: string, language: Language): string {
   const tokens = text.split(' ');
   if (tokens.some(token => SPLIT_BEAT[language].test(token))) {
     // A number or a bar line stands apart, and so does what comes right after a bar line.
-    return tokens.map((token, i) => (i === 0 ? '' : /^\(?\d|^\|/.test(token) || tokens[i - 1] === '|' ? ' ' : '-') + token).join('');
+    return tokens.map((token, i) => (i === 0 ? '' : /^\(?\d|^\|/.test(token) || tokens[i - 1] === '|' ? ' ' : SAME_BEAT) + token).join('');
   }
   if (language !== 'pt') return text;
   return text.split(' ').map(token => token.replace(/^(\(?)e(\)?)$/, '$1“e”$2')).join(' ');
