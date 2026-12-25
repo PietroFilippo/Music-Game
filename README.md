@@ -295,7 +295,7 @@ src/
 
 To add a topic, register its ID in `src/types.ts`, its title in both i18n dictionaries, its game and lesson in their registries, and its question pool in `src/review/registry.ts` (one line), so its questions can be reviewed and redrawn when the language changes. Assign it to exactly one module in `src/curriculum.ts`; the menu uses that membership, while Stats lists all registered game IDs. Fretboard topics only need a question bank: `FretboardQuiz` shows any `FretboardQuestion` deck. Quizzes run on `DeckQuiz` and `useQuizRound`, which handle answers, timeouts, pausing, advancing, score recording and Review these N. Keep question generation independent from presentation, give every question a stable, language-independent ID, and add gameplay tests for new behavior.
 
-Games and lessons load on demand. VexFlow is imported with only its Bravura music font. It is the largest chunk, about 570 kB (160 kB gzipped), and is not part of the initial menu download; on a first visit it loads after Home is on screen, for the picture in the welcome band. Starting any quiz loads every question bank (about 170 kB, 52 kB gzipped), because review and mid-quiz language changes rebuild questions from their IDs.
+Games and lessons load on demand. VexFlow is imported with only its Bravura music font. It is the largest chunk, about 570 kB (160 kB gzipped), and is not part of the initial menu download; on a first visit it loads after Home is on screen, for the picture in the welcome band. Starting any quiz loads every question bank (about 370 kB, 126 kB gzipped), because review and mid-quiz language changes rebuild questions from their IDs.
 
 ## Current status
 
