@@ -3,7 +3,7 @@ import { chordText } from '../practice/text';
 import { chartLine, eventsOf, jumpText, type Chart, type ChartSign } from './chart';
 import { drawnSigns } from './keys';
 import { accidentalWords, describeEvent, describeSignature, staffPlace } from './staff-place';
-import { beamGroups, isRest, writtenKey } from './timing';
+import { beamGroups, isRest, tripletsOf, writtenKey } from './timing';
 
 // A chart in words, for screen readers: measure by measure, what is written on
 // the staff, over it and under it. Signs are told by their look where naming
@@ -56,10 +56,13 @@ export function describeChart(chart: Chart, language: Language, { ringed, ringed
     } else {
       const beams = new Set(beamGroups({ meter: chart.meter, measures: [events] }).flat());
       const strummed = 'strums' in data.content;
+      // A 3 over some values changes their lengths, so it is told as part of each.
+      const three = new Map(tripletsOf({ meter: chart.meter, measures: [events] }).triplets.flatMap(({ flats }) =>
+        flats.map((flat, k): [number, string] => [flat, text(`, ${k + 1}ª de ${flats.length} figuras marcadas com um 3`, `, ${k + 1}${['st', 'nd', 'rd'][k]} of ${flats.length} values marked with a 3`)])));
       if (strummed || !detail || detail.includes(m)) {
         const first = line.measures.slice(0, m).reduce((sum, e) => sum + e.length, 0);
         const values = events.map((event, i) => {
-          const figure = describeEvent(event, language, beams.has(i));
+          const figure = `${describeEvent(event, language, beams.has(i))}${three.get(i) ?? ''}`;
           if (isRest(event) || strummed) return `${i + 1}) ${figure}${at(i)}`;
           const key = writtenKey(event);
           const drawn = signs[first + i];

@@ -44,7 +44,7 @@ describe('answering a rhythm by tapping it', () => {
     render(pad());
     tapAt([0.02, 0.49, 1.04, 2]);
     expect(onAnswer.mock.calls).toEqual([['4/4+0', true]]);
-    expect(onHold.mock.calls).toEqual([[true], [false]]);
+    expect(onHold.mock.calls).toEqual([[true]]);
     expect(screen.getByText('4 of 4 notes in time')).toBeDefined();
   });
 
@@ -57,6 +57,29 @@ describe('answering a rhythm by tapping it', () => {
     wait(800);
     tapAt([0, 0.5, 1]);
     expect(onAnswer.mock.calls).toEqual([['3/4+0', false]]);
+  });
+
+  it('keeps the round from timing out between two tries, but not after one that did not count', () => {
+    render(pad());
+    tapAt([]);
+    expect(onHold).toHaveBeenLastCalledWith(false);
+    wait(800);
+    tapAt([0]);
+    expect(onHold).toHaveBeenLastCalledWith(true);
+  });
+
+  it('leaves the keys to another control that has the focus, and stops at Escape', () => {
+    const back = vi.fn();
+    render(<><button type="button" onKeyDown={back}>Back</button>{pad()}</>);
+    fireEvent.click(screen.getByRole('button', { name: /Start/ }));
+    wait(LEAD);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Back' }), { key: 'Enter' });
+    expect(back).toHaveBeenCalledTimes(1);
+    press();
+    press('Escape');
+    wait(6000);
+    expect(onAnswer).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /Start/ })).toBeDefined();
   });
 
   it('is right when the second try is', () => {

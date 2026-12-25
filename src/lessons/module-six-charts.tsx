@@ -32,7 +32,7 @@ const WRITTEN = chart(m('G', strums('q 8 8 q q')), m('C', strums('q 8 8~ 8 8 q')
 const BASS_WALK = chart(m('C'), m('G/B'), m('Am'), m('Am/G'), m('F'));
 const SIGNS = chart(m('E5'), m('', 'same'), m('N.C.', { strums: [{ duration: 'w', rest: true }] }), m('A5 E5'));
 const CHORD_EXERCISE = chart(
-  m('G', strums('q 8 8 8r 8 8 8'), { start: true }), m('D/F#', strums('q 8 8 8r 8 8 8')), m('Em', strums('q 8 8 8r 8 8 8')), m('C D', strums('q 8 8 q q'), { end: 2 }), m('G', strums('w')));
+  m('G', strums('q 8 8~ 8 8 8 8'), { start: true }), m('D/F#', strums('q 8 8~ 8 8 8 8')), m('Em', strums('q 8 8~ 8 8 8 8')), m('C D', strums('q 8 8 q q'), { end: 2 }), m('G', strums('w')));
 const EXERCISE_GRIPS: Grip[] = [
   { name: 'G', chart: '320003', fingers: '21---3' }, { name: 'D/F#', chart: '200232', fingers: 'T--132' }, { name: 'Em', chart: '022000', fingers: '-12---' },
   { name: 'C', chart: 'x32010', fingers: 'x32-1-' }, { name: 'D', chart: 'xx0232', fingers: 'xx-132' },
@@ -144,15 +144,16 @@ export function ChartLesson({ id, onExit, onPractice }: LessonProps & { id: Char
       step('No seu instrumento', 'On your guitar',
         <>
           Como na palhetada alternada, o braço desce em todo número e sobe em todo “e”, tocando ou não. Assim o ritmo já diz a
-          direção: baixo no 1, baixo e cima no 2, só cima no “e” do 3 (no 3 o braço desce sem tocar nas cordas), baixo e cima no 4. É
+          direção: baixo no 1, baixo e cima no 2, só cima no “e” do 3, baixo e cima no 4. No 3 o braço desce sem tocar nas cordas, porque a
+          ligadura deixa o acorde soando. É
           uma das levadas mais usadas para acompanhar canções. O baixo desce de {c.spelled({ letter: 'G', accidental: '' })} para {c.spelled({ letter: 'F', accidental: '#' })} e{' '}
           {c.spelled({ letter: 'E', accidental: '' })}. No D/F♯, o T é o polegar por cima do braço; se ele não alcançar, toque D. As barras com dois pontos
           mandam repetir o trecho: o próximo tópico trata disso.
         </>,
         <>
           As in alternate picking, the arm goes down on every number and up on every “&”, whether it plays or not. So the rhythm
-          already tells you the direction: down on 1, down and up on 2, only up on the “&” of 3 (on 3 the arm comes down without
-          touching the strings), down and up on 4. It is one of the most common strums for backing songs. The bass walks down
+          already tells you the direction: down on 1, down and up on 2, only up on the “&” of 3, down and up on 4. On 3 the arm
+          comes down without touching the strings, because the tie leaves the chord ringing. It is one of the most common strums for backing songs. The bass walks down
           from {c.spelled({ letter: 'G', accidental: '' })} to {c.spelled({ letter: 'F', accidental: '#' })} and {c.spelled({ letter: 'E', accidental: '' })}. In D/F♯, T is the thumb over the top of the neck; if it does not reach, play D. The bars
           with two dots say to repeat the passage: the next topic is about that.
         </>,

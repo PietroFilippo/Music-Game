@@ -422,6 +422,8 @@ describe('sixteenths and triplets', () => {
 
   it('checks sixteenth rests and rests in triplets', () => {
     expect(lineProblems(line('4/4', '16r 16 16r 16 8t 8tr 8t h'))).toEqual([]);
+    // Quarter rests of a triplet, on any beat.
+    expect(lineProblems(line('4/4', 'q qtr 8t q 8t qtr'))).toEqual([]);
     // An eighth rest from the second sixteenth of a beat hides its middle.
     expect(lineProblems(line('4/4', '16 8r 16 q h'))).toEqual(['measure 1, value 2 (a rest): starts off its own value']);
   });

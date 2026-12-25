@@ -75,6 +75,8 @@ describe('a chart in words', () => {
     expect(said).toContain('a key signature of one sharp');
     expect(said).toMatch(/Measure 7: chord symbol B7; notes: 1\) .*; 2\) a filled notehead with a stem, in the space just below the staff, with a sharp, ringed;/);
     expect(said).toContain('a melody of 8 notes');
+    // The 3 that shortens them is told with the notes under it.
+    expect(describeChart(WHOLE_CHARTS.triplets.chart, 'en', { ringed: { measure: 0, event: 2 }, detail: [0] })).toMatch(/3\) [^;]*, 3rd of 3 values marked with a 3, [^;]*, ringed;/);
     // Never a note's name.
     expect(said).not.toMatch(/D♯|D#/);
   });
@@ -92,7 +94,7 @@ describe('playing a chart', () => {
     const at = (to: number | null) => act(() => { tick = to; vi.advanceTimersByTime(60); });
     expect([...document.querySelectorAll('.chart-order li')].map(li => li.textContent)).toEqual(['1', '2', '3', '2', '3', '4']);
     fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
-    expect(started!.options).toMatchObject({ tempo: 120, laps: 1 });
+    expect(started!.options).toMatchObject({ tempo: 120, laps: 1, clickGain: 1 });
     at(-48);
     expect(screen.getByRole('img').textContent).toBe('playing null');
     at(10);

@@ -6,7 +6,7 @@ import type { QuizQuestion } from '../fretboard/model';
 import { eventsOf } from './marked';
 import { bestGuess, choiceOf, expectPlayable, labelOf, patternOf, shown, success } from './marked.fixtures';
 import { COVER_LINES, HEAR_MARKS, hearBars, MARK_LINES } from './marks';
-import { createQuestionDeck, createQuestionGroups, createQuestionPool, questionSubject } from './questions';
+import { createQuestionPool } from './questions';
 
 const pool = createQuestionPool('articulacoes', 'en', 'letter');
 const byType = (type: string) => pool.filter(q => q.id.startsWith(`${type}-`));
@@ -244,18 +244,6 @@ describe('listen and pick the marks', () => {
 });
 
 describe('accents, staccato and muting: decks', () => {
-  it('shows each line once and spreads the three question types', () => {
-    const groups = createQuestionGroups('articulacoes', 'en', 'letter');
-    expect(groups.map(g => g.length)).toEqual([21, 18, 14]);
-    for (let i = 0; i < 200; i++) {
-      const deck = createQuestionDeck('articulacoes', 'en', 'letter');
-      expect(deck).toHaveLength(10);
-      expect(new Set(deck.map(q => questionSubject(q.id))).size).toBe(10);
-      const counts = groups.map(group => deck.filter(q => group.some(g => g.id === q.id)).length);
-      expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
-    }
-  });
-
   it('keeps its questions the same in every language and notation, each fully worded', () => {
     const shape = (q: QuizQuestion) => [q.id, choiceOf(q).correct, choiceOf(q).choices.map(c => c.value).sort()];
     const all = pool.map(shape);

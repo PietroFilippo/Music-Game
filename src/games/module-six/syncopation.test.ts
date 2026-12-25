@@ -83,7 +83,9 @@ describe('dotted eighths and syncopation: listen and pick the notation', () => {
     checkHearing(heard, { tempo: 60, plain: 3 });
     for (const q of heard) {
       expect(new Set(choiceOf(q).choices.map(c => picks(c.value.replace(/\./g, ' ')).join())).size, q.id).toBe(4);
-      expect(q.explanation.includes('can also be written with a rest'), q.id).toBe(/8d|16\.8\.16|16r/.test(q.id));
+      // The other way to write the same attacks: with a rest, or without the one it has.
+      const twin = q.id.includes('16r') ? 'without the rest' : 'with a rest';
+      expect(q.explanation.includes(`can also be written ${twin}`), q.id).toBe(/8d|16\.8\.16|16r/.test(q.id));
     }
   });
 });

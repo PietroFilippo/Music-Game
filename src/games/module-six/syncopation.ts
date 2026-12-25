@@ -143,10 +143,13 @@ export function syncopationQuestions(c: Copy): QuizQuestion[][] {
   return [
     onsetQuestions(c, SYNCOPATED_RING_LINES, [reversed, dotIgnored, tiedSkipped, longSixteenths, shortEighths, restsSkipped], { grid: sixteenthGrid }),
     SYNCOPATED_HEAR_ITEMS.map(item => hearFine(c, item, {
-      after: hasTwin(item.rhythms[0]) ? text(
+      after: !hasTwin(item.rhythms[0]) ? undefined : item.rhythms[0].includes('16r') ? text(
+        'As mesmas entradas também se escrevem sem a pausa, com a nota segurada até a seguinte. Aqui só uma das duas escritas é oferecida.',
+        'The same attacks can also be written without the rest, with the note held until the next one. Only one of the two is offered here.',
+      ) : text(
         'As mesmas entradas também se escrevem com uma pausa, quando a nota é mais curta. Aqui só uma das duas escritas é oferecida.',
         'The same attacks can also be written with a rest, where the note is shorter. Only one of the two is offered here.',
-      ) : undefined,
+      ),
     })),
     SYNCOPATED_TAP_LINES.map(item => {
       const even = evened(item.rhythm);

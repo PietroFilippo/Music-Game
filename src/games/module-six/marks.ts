@@ -60,7 +60,7 @@ const askText = ({ text }: Copy): Record<Ask, string> => ({
   dead: text('Palhetar com os dedos só encostados na corda', 'Pick with the fretting fingers only touching the string'),
   rings: text('Deixar soando por cima das notas seguintes', 'Let it go on sounding over the next notes'),
   quieter: text('Palhetar mais fraco que as notas em volta', 'Pick it softer than the notes around it'),
-  longer: text('Aumentar a duração em metade', 'Make it last half as long again'),
+  longer: text('Aumentar a duração em metade', 'Make it longer by half its value'),
   silence: text('Não tocar: deixar um silêncio ali', 'Leave it out: a silence goes there'),
 });
 
@@ -81,7 +81,7 @@ function whyNot({ text }: Copy, right: Mark, picked: Ask): string {
       : text('Volume mais baixo é escrito com letras, como p (piano), ou com um sinal comprido embaixo de várias notas.', 'Playing softer is written with letters, such as p (piano), or with a long sign under several notes.');
     case 'longer': return right === 'short'
       ? text('O ponto que aumenta a duração fica à direita da cabeça da nota. Em cima ou embaixo dela, ele corta o som.', 'The dot that makes a note longer sits to the right of the head. Above or below it, a dot cuts the sound short.')
-      : text('Quem aumenta a duração em metade é um ponto à direita da cabeça da nota.', 'What makes a note half as long again is a dot to the right of the head.');
+      : text('Quem aumenta a duração em metade é um ponto à direita da cabeça da nota.', 'What makes a note longer by half its value is a dot to the right of the head.');
     case 'silence': return right === 'dead'
       ? text(
         'No diagrama de um acorde, o x em cima de uma corda diz para não tocá-la. No meio de uma linha, o x é tocado: ele marca um som abafado.',

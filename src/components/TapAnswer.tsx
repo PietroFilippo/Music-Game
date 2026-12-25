@@ -4,7 +4,7 @@ import { useI18n } from '../hooks/useI18n';
 import { usePageHidden } from '../hooks/usePageHidden';
 import { attackTicks, judgeTaps, tapPlan, tapScore, tickSeconds, type TapResult } from '../music/tapping';
 import { METERS, type RhythmLine } from '../music/timing';
-import { keyIsTaken } from './AnswerBank';
+import { keyIsTaken, ownsKey } from './AnswerBank';
 import { Icon } from './Icon';
 
 interface Props {
@@ -17,7 +17,7 @@ interface Props {
   disabled: boolean;
   /** Something covers the quiz: a try being played stops, and does not count. */
   paused: boolean;
-  /** Holds the round's timer while a try is played. */
+  /** Holds the round's timer from the first try that counts to the end of the round, and while any other is played. */
   onHold: (held: boolean) => void;
   /** The end of a good try, or of the last one: its score (see tapScore) and whether it was right. */
   onAnswer: (score: string, ok: boolean) => void;
@@ -48,9 +48,6 @@ function quietClock(plan: LoopPlan, tempo: number, onEnd: (end: Pick<LoopEnd, 'f
   return { stop: () => end(false), position: () => (ended || tick() >= plan.length ? null : { tick: tick(), lap: 0 }) };
 }
 
-/** A control that acts on Space or Enter itself. */
-const ownsKey = (target: EventTarget | null) => !!(target as HTMLElement | null)?.closest?.('button, a[href], summary, [role="button"], [role="switch"]');
-
 /**
  * Answers a rhythm by tapping it: a measure of clicks, then a tap where each
  * note starts, on the pad or with the space bar. After a try it shows where
@@ -73,18 +70,20 @@ export function TapAnswer({ line, tempo, rival, disabled, paused, onHold, onAnsw
   const clock = useRef<Clock | null>(null);
   const taps = useRef<number[]>([]);
   const endedAt = useRef(-Infinity);
-  const latest = useRef({ onHold, onAnswer, tries, best: null as string | null, disabled });
-  latest.current = { ...latest.current, onHold, onAnswer, tries, disabled };
+  const latest = useRef({ onHold, onAnswer, tries, disabled });
+  latest.current = { onHold, onAnswer, tries, disabled };
   const running = beat !== null;
 
   const finish = ({ finished }: Pick<LoopEnd, 'finished'>) => {
     clock.current = null;
     setBeat(null);
-    latest.current.onHold(false);
+    const counts = finished && taps.current.length > 0;
+    // Once a try has counted, the time was used to read: the next one is not a race.
+    if (!counts && !latest.current.tries) latest.current.onHold(false);
     if (!finished || latest.current.disabled) return;
     endedAt.current = performance.now();
-    setSilent(taps.current.length === 0);
-    if (!taps.current.length) return;
+    setSilent(!counts);
+    if (!counts) return;
     const wanted = notes.map(tick => tick * seconds);
     const others = rival && attackTicks(rival.line).map(tick => tick * seconds);
     const judged = judgeTaps(wanted, taps.current, others);
@@ -139,10 +138,13 @@ export function TapAnswer({ line, tempo, rival, disabled, paused, onHold, onAnsw
     const isKey = (event: KeyboardEvent) => event.key === ' ' || event.key === 'Enter';
     const take = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
     const onDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && clock.current) { take(event); clock.current.stop(); return; }
       if (!isKey(event)) return;
       if (settling()) { take(event); return; }
       if (clock.current) {
-        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        // Another control that has the focus, such as Back, keeps its keys.
+        const elsewhere = ownsKey(event.target) && !(event.target as HTMLElement).closest('.tap-pad');
+        if (event.ctrlKey || event.metaKey || event.altKey || elsewhere) return;
         take(event);
         if (!event.repeat) acts.current.tap(event.timeStamp);
       } else if (!latest.current.disabled && event.key === ' ' && !keyIsTaken(event) && !ownsKey(event.target)) {
@@ -151,7 +153,10 @@ export function TapAnswer({ line, tempo, rival, disabled, paused, onHold, onAnsw
       }
     };
     // A button is pressed by the space bar's way up.
-    const onUp = (event: KeyboardEvent) => { if (isKey(event) && (clock.current || settling())) take(event); };
+    const onUp = (event: KeyboardEvent) => {
+      const elsewhere = ownsKey(event.target) && !(event.target as HTMLElement).closest('.tap-pad');
+      if (isKey(event) && ((clock.current && !elsewhere) || settling())) take(event);
+    };
     const onClick = (event: MouseEvent) => { if (settling()) take(event); };
     window.addEventListener('keydown', onDown, true);
     window.addEventListener('keyup', onUp, true);
@@ -226,7 +231,7 @@ function TapTrack({ line, notes, seconds, result }: { line: RhythmLine; notes: n
         {result.extra.map(time => <span key={`x${time}`} className="tap-dot extra" style={{ left: left(time / seconds) }} />)}
       </div>
       <p className="tap-score">{tapText(t, { met, notes: notes.length, extra: result.extra.length })}</p>
-      <p className="tap-legend">{t('tap.legend')}</p>
+      <p className="tap-legend" aria-hidden="true">{t('tap.legend')}</p>
     </>
   );
 }

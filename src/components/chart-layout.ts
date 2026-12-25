@@ -19,6 +19,8 @@ const MIN_SHRINK = 0.85;
 const MAX_STRETCH = 1.35;
 const STAFF = 40;
 const STEM = 36;
+/** Room for a triplet's 3 beyond the stems, and air between it and a chord symbol. */
+const TRIPLET = 24;
 /** The least a chart is drawn in. */
 const MIN_WIDTH = 300;
 
@@ -85,15 +87,20 @@ function reach(chart: Chart, measures: readonly number[]) {
     const { content } = chart.measures[m];
     if (typeof content === 'string') continue;
     if ('strums' in content) { below = Math.max(below, STEM - STAFF / 2 + 3); continue; }
-    for (const event of content.notes) {
-      if (isRest(event)) continue;
-      const step = staffStep(writtenKey(event));
-      const y = (8 - step) * 5;
+    // Under one beam every stem goes the same way: away from the side of the staff where most of its notes are.
+    const beamed = beamGroups({ meter: chart.meter, measures: [content.notes] });
+    content.notes.forEach((event, i) => {
+      if (isRest(event)) return;
+      const steps = (beamed.find(group => group.includes(i)) ?? [i]).flatMap(k => { const e = content.notes[k]; return isRest(e) ? [] : [staffStep(writtenKey(e))]; });
+      const up = steps.reduce((sum, step) => sum + step - 4, 0) < 0;
+      // A beam lies level with its farthest note, or nearly, so the others' stems reach for it.
+      const y = (8 - staffStep(writtenKey(event))) * 5;
+      const [highest, lowest] = [(8 - Math.max(...steps)) * 5, (8 - Math.min(...steps)) * 5];
       const stem = event.duration === 'w' ? 0 : STEM;
-      const three = event.triplet ? 14 : 0;
-      above = Math.max(above, step < 4 ? stem + three - y : 6 - y);
-      below = Math.max(below, (step < 4 ? y + 6 : y + stem + three) - STAFF);
-    }
+      const three = event.triplet ? TRIPLET : 0;
+      above = Math.max(above, up ? stem + three - highest : 6 - y);
+      below = Math.max(below, (up ? y + 6 : lowest + stem + three) - STAFF);
+    });
   }
   return { above, below };
 }
@@ -132,7 +139,7 @@ export function chartLayout(chart: Chart, available?: number): ChartLayout {
     // The swing mark stands where the signs do.
     const over = Math.max(10, above + 8);
     const swing = !!chart.swing && k === 0;
-    const top = 6 + (signs || swing ? 24 : 0) + (symbols ? 20 : 0) + over;
+    const top = 6 + (swing ? 30 : signs ? 24 : 0) + (symbols ? 20 : 0) + over;
     const staffTop = y + top;
     const under = Math.max(20, below + 16);
     const line = {

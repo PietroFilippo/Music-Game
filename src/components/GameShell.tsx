@@ -7,7 +7,7 @@ import { focusIfLost, scrollPage } from '../hooks/screen';
 import type { QuizRound } from '../hooks/useQuizRound';
 import { useSettings } from '../SettingsContext';
 import { saveFailed } from '../store/storage';
-import { keyIsTaken } from './AnswerBank';
+import { keyIsTaken, ownsKey } from './AnswerBank';
 import { Icon } from './Icon';
 import { Said } from './Said';
 import { useQuizNav } from './QuizNav';
@@ -63,14 +63,6 @@ function TimerRing({ fraction, seconds }: { fraction: number; seconds: number })
       </svg>
       <span aria-hidden="true">{left}</span>
     </span>
-  );
-}
-
-// A focused control that acts on Enter and Space itself. Disabled controls,
-// such as the answered neck's cells, leave the keys to the quiz.
-function ownsKey(target: EventTarget | null) {
-  return !!(target as HTMLElement | null)?.closest?.(
-    'button:not(:disabled), a[href], summary, [role="button"]:not([aria-disabled="true"]), [role="link"], [role="switch"], [role="checkbox"], [role="radio"], [role="tab"]',
   );
 }
 

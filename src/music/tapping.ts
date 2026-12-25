@@ -1,4 +1,4 @@
-import { isRest, lineTicks, METERS, placeEvents, swungTick, type RhythmLine } from './timing';
+import { isRest, lineTicks, METERS, placeEvents, swingAt, type RhythmLine } from './timing';
 import type { LoopClick, LoopPlan } from '../audio/loop';
 
 // Judging a rhythm that the learner taps along to clicks (docs/ROADMAP.md,
@@ -9,10 +9,11 @@ import type { LoopClick, LoopPlan } from '../audio/loop';
 /** Where each note of a line is picked, in ticks from its start: tied notes once, swung where the line says so. */
 export function attackTicks(line: RhythmLine): number[] {
   const placed = placeEvents(line);
+  const swung = swingAt(line);
   return placed.filter(({ event }, i) => {
     const before = placed[i - 1]?.event;
     return !isRest(event) && !(before && !isRest(before) && before.tie);
-  }).map(p => (line.swing && !p.event.triplet ? swungTick(p.startTicks) : p.startTicks));
+  }).map(p => (p.event.triplet ? p.startTicks : swung(p.startTicks)));
 }
 
 /** The furthest a tap may be from its note, in seconds, and the least and most that the notes around it allow. */
@@ -54,29 +55,52 @@ function matchTaps(notes: readonly number[], taps: readonly number[], lag: numbe
   return { offsets, extra: taps.filter((_, i) => !used.has(i)).map(tap => tap - lag) };
 }
 
+type Fit = Pick<TapResult, 'offsets' | 'extra' | 'lag'>;
+const mean = ({ offsets }: Pick<TapResult, 'offsets'>) => {
+  const met = offsets.filter((o): o is number => o !== null);
+  return Math.sqrt(met.reduce((sum, o) => sum + o * o, 0) / Math.max(1, met.length));
+};
+const complete = ({ offsets, extra }: Pick<TapResult, 'offsets' | 'extra'>) => offsets.every(o => o !== null) && extra.length === 0;
+
+/** The steady delay that puts the most taps on notes with the fewest left over, and among those the one that puts them closest. */
+function fitTaps(notes: readonly number[], taps: readonly number[], tolerance: number, shortest: number): Fit {
+  const cost = (fit: Fit) => (fit.offsets.filter(o => o === null).length + fit.extra.length) * 10 + mean(fit);
+  const steps = (limit: number) => Math.floor(Math.min(limit, shortest * LAG.share) / 0.005);
+  let best: Fit = { ...matchTaps(notes, taps, 0, tolerance), lag: 0 };
+  for (let step = -steps(LAG.early); step <= steps(LAG.late); step++) {
+    const lag = step * 0.005;
+    const fit = { ...matchTaps(notes, taps, lag, tolerance), lag };
+    if (cost(fit) < cost(best) - 1e-9) best = fit;
+  }
+  return best;
+}
+
+const shortestGap = (notes: readonly number[]) => Math.min(Infinity, ...notes.slice(1).map((note, i) => note - notes[i]));
+const toleranceOf = (shortest: number) => Math.min(TOLERANCE.most, Math.max(TOLERANCE.least, shortest * TOLERANCE.share));
+
 /**
  * Compares the moments tapped with the moments the notes start, both in seconds and in order. `rival` is where the
- * notes would start in the rhythm this one is easily taken for (a swung line played straight): a tap then has to be
- * nearer to its note than halfway to the rival's.
+ * notes would start in the rhythm this one is easily taken for (a swung line played straight). Forgiving a steady
+ * delay would let one pass for the other, so taps that fit the rival as well or better are wrong: its notes that
+ * this rhythm does not have count as missed, with their taps as too many.
  */
 export function judgeTaps(notes: readonly number[], tapped: readonly number[], rival: readonly number[] = []): TapResult {
   const taps = tapped.filter((tap, i) => i === 0 || tap - tapped[i - 1] > BOUNCE);
-  const shortest = Math.min(Infinity, ...notes.slice(1).map((note, i) => note - notes[i]));
+  const shortest = shortestGap(notes);
+  // No tap may be nearer to the rival's note than to its own...
   const apart = rival.map(other => Math.min(...notes.map(note => Math.abs(note - other)))).filter(gap => gap > 0.001);
-  const tolerance = Math.min(TOLERANCE.most, Math.max(TOLERANCE.least, shortest * TOLERANCE.share), ...apart.map(gap => gap / 2));
-  // The delay that puts the most taps on notes with the fewest left over, then the one that puts them closest.
-  const steps = (limit: number) => Math.floor(Math.min(limit, shortest * LAG.share) / 0.005);
-  let best = { ...matchTaps(notes, taps, 0, tolerance), lag: 0 };
-  const cost = ({ offsets, extra }: Pick<TapResult, 'offsets' | 'extra'>) => {
-    const met = offsets.filter((o): o is number => o !== null);
-    return (offsets.length - met.length + extra.length) * 10 + Math.sqrt(met.reduce((sum, o) => sum + o * o, 0) / Math.max(1, met.length));
-  };
-  for (let step = -steps(LAG.early); step <= steps(LAG.late); step++) {
-    const lag = step * 0.005;
-    const match = { ...matchTaps(notes, taps, lag, tolerance), lag };
-    if (cost(match) < cost(best) - 1e-9) best = match;
+  const tolerance = Math.min(toleranceOf(shortest), ...apart.map(gap => gap / 2));
+  const fit = fitTaps(notes, taps, tolerance, shortest);
+  // ...nor all of them, once each rhythm has the steady delay that suits it best.
+  if (complete(fit) && rival.length) {
+    const other = fitTaps(rival, taps, toleranceOf(shortestGap(rival)), shortestGap(rival));
+    if (complete(other) && mean(other) <= mean(fit)) {
+      const shared = notes.map(note => rival.some(r => Math.abs(r - note) < 0.001));
+      const offsets = fit.offsets.map((offset, i) => (shared[i] ? offset : null));
+      return { offsets, extra: notes.flatMap((note, i) => (shared[i] ? [] : [note + fit.offsets[i]!])), lag: other.lag, tolerance, ok: false };
+    }
   }
-  return { ...best, tolerance, ok: best.offsets.every(o => o !== null) && best.extra.length === 0 };
+  return { ...fit, tolerance, ok: complete(fit) };
 }
 
 /** The clicks a line is tapped to: a measure to count in (two of 2/4), then one on every count, and nothing of the rhythm itself. */
@@ -94,7 +118,7 @@ export function tapPlan(line: RhythmLine): LoopPlan {
 /** Seconds a tick lasts at a tempo in the meter's beats. */
 export const tickSeconds = (line: RhythmLine, tempo: number) => 60 / (tempo * METERS[line.meter].beat);
 
-/** What the round records of the best try, "4/5+1": notes tapped in time, notes in all, taps too many. */
+/** What the round records of its last try, "4/5+1": notes tapped in time, notes in all, taps too many. */
 export const tapScore = ({ offsets, extra }: Pick<TapResult, 'offsets' | 'extra'>) =>
   `${offsets.filter(o => o !== null).length}/${offsets.length}+${extra.length}`;
 

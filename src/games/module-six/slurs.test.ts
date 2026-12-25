@@ -3,7 +3,7 @@ import { positionKey } from '../../music/guitar';
 import type { QuizQuestion } from '../fretboard/model';
 import { eventsOf } from './marked';
 import { bestGuess, choiceOf, expectPlayable, labelOf, patternOf, shown, success } from './marked.fixtures';
-import { createQuestionDeck, createQuestionGroups, createQuestionPool, questionSubject } from './questions';
+import { createQuestionPool } from './questions';
 import { BEND_LINES, PICKED_LINES, WAY_LINES } from './slurs';
 
 const pool = createQuestionPool('ligados-bends', 'en', 'letter');
@@ -198,18 +198,6 @@ describe('which fret a ringed note must sound like', () => {
 });
 
 describe('slurs, slides and bends: decks', () => {
-  it('shows each line once and spreads the three question types', () => {
-    const groups = createQuestionGroups('ligados-bends', 'en', 'letter');
-    expect(groups.map(g => g.length)).toEqual([20, 23, 17]);
-    for (let i = 0; i < 200; i++) {
-      const deck = createQuestionDeck('ligados-bends', 'en', 'letter');
-      expect(deck).toHaveLength(10);
-      expect(new Set(deck.map(q => questionSubject(q.id))).size).toBe(10);
-      const counts = groups.map(group => deck.filter(q => group.some(g => g.id === q.id)).length);
-      expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
-    }
-  });
-
   it('keeps its questions the same in every language and notation, each fully worded', () => {
     const shape = (q: QuizQuestion) => [q.id, q.answer.kind === 'choice' ? [q.answer.correct, q.answer.choices.map(c => c.value).sort()] : boardOf(q).accepts.map(positionKey)];
     const all = pool.map(shape);

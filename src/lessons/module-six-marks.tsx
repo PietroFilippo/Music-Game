@@ -94,7 +94,7 @@ export function MarkLesson({ id, onExit, onPractice }: LessonProps & { id: MarkL
           with a dot sounds like an eighth note followed by a rest, and the two lines here sound the same. The count does not
           change: the next note still comes in on its own beat. To cut a note, ease the finger without taking it off the
           string; on an open string, touch it. Do not mix it up with the dot to the right of the head, which makes a note
-          half as long again.
+          longer by half its value.
         </>,
         compare([
           { caption: text('Com o ponto', 'With the dot'), listen: text('Ouvir o staccato', 'Listen to the staccato'), bars: STACCATO },

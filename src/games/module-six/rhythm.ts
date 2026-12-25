@@ -294,7 +294,7 @@ export function tapQuestion(c: Copy, item: RhythmItem, { tempo = FINE_TEMPO, pro
   const line = rhythmLine(item);
   return {
     id: `tap-${rhythmId(item.rhythm)}`,
-    prompt: prompt ?? text('Toque este ritmo.', 'Tap this rhythm.'),
+    prompt: prompt ?? text('Bata este ritmo.', 'Tap this rhythm.'),
     answer: { kind: 'tap', visual: questionDrawing(line, language), line, tempo, ...(rival && { rival }) },
     ...explainWithCounts(line, language, walkBeats(line, language), after),
     feedbackVisual: countedDrawing(line, language),

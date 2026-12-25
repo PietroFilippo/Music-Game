@@ -33,7 +33,7 @@ export interface WholeChart {
 export const WHOLE_CHARTS = {
   // G major, two endings and a second part.
   walk: {
-    tempo: 92, where: [[2, 1], [5, 2], [6, 2]], chord: [[0, 3], [3, 0], [6, 2]], count: [[0, 3], [5, 3], [6, 3]],
+    tempo: 92, where: [[2, 1], [5, 2], [1, 0]], chord: [[0, 3], [3, 0], [6, 2]], count: [[0, 3], [5, 3], [6, 3]],
     chart: {
       meter: '4/4', key: 'G', measures: [
         m('G', four('q 8 8 q q', 'g/4 a/4 b/4 d/5 b/4'), { start: true }), m('C', four('qd 8 h', 'c/5 b/4 a/4')), m('D', four('8 8 8 8 h', 'a/4 f#/4 g/4 a/4 d/5')),
@@ -53,7 +53,7 @@ export const WHOLE_CHARTS = {
   },
   // F major, swung, D.S. al Coda.
   swing: {
-    tempo: 104, where: [[2, 0], [3, 0], [5, 0]], chord: [[2, 2], [5, 4], [7, 2]], count: [[1, 3], [5, 5], [5, 4]],
+    tempo: 104, where: [[2, 0], [1, 2], [3, 4]], chord: [[2, 2], [5, 4], [7, 2]], count: [[1, 3], [5, 5], [5, 4]],
     chart: {
       meter: '4/4', key: 'F', swing: true, measures: [
         m('F', four('q qr q qr', 'f/4 a/4')), m('F', four('8 8 8 8 h', 'a/4 c/5 d/5 c/5 a/4'), { segno: true }), m('Bb', four('q 8 8~ h', 'bb/4 d/5 c/5')),
@@ -63,7 +63,7 @@ export const WHOLE_CHARTS = {
   },
   // A waltz in D major.
   waltz: {
-    tempo: 104, where: [[0, 0], [2, 2], [5, 2]], chord: [[2, 1], [6, 2], [6, 1]], count: [[0, 1], [5, 2], [5, 3]],
+    tempo: 104, where: [[0, 0], [2, 2], [5, 0]], chord: [[2, 1], [6, 2], [6, 1]], count: [[0, 1], [5, 2], [5, 3]],
     chart: {
       meter: '3/4', key: 'D', measures: [
         m('D', three('h q', 'f#/4 a/4'), { start: true }, '3/4'), m('G', three('h q', 'b/4 a/4'), {}, '3/4'), m('A7', three('q q q', 'g/4 e/4 c#/4'), {}, '3/4'),
@@ -73,7 +73,7 @@ export const WHOLE_CHARTS = {
   },
   // E minor in triplets, with a D sharp the signature does not have.
   triplets: {
-    tempo: 76, where: [[2, 1], [6, 1], [6, 2]], chord: [[0, 6], [3, 0], [5, 1]], count: [[0, 2], [0, 5], [2, 3]],
+    tempo: 76, where: [[0, 1], [6, 1], [6, 3]], chord: [[0, 6], [3, 0], [5, 1]], count: [[0, 2], [0, 5], [2, 3]],
     chart: {
       meter: '4/4', key: 'G', measures: [
         m('Em', four('8t 8t 8t q 8t 8t 8t q', 'e/4 g/4 b/4 e/5 d/5 b/4 g/4 e/4'), { start: true }), m('Am', four('q q h', 'c/5 b/4 a/4')),
@@ -83,7 +83,7 @@ export const WHOLE_CHARTS = {
   },
   // A major with dotted eighths, D.C. al Coda.
   rock: {
-    tempo: 80, where: [[0, 2], [2, 1], [4, 1]], chord: [[1, 3], [2, 3], [6, 3]], count: [[0, 1], [0, 4], [1, 2]],
+    tempo: 80, where: [[0, 2], [2, 1], [0, 4]], chord: [[1, 3], [2, 3], [6, 3]], count: [[0, 1], [0, 4], [1, 2]],
     chart: {
       meter: '4/4', key: 'A', measures: [
         m('A', four('8d 16 q 8d 16 q', 'a/3 b/3 c#/4 e/4 f#/4 e/4')), m('D', four('8d 16 q h', 'f#/4 e/4 d/4 f#/4')), m('E', four('q 8 8 h', 'e/4 g#/4 b/4 e/4'), { toCoda: true }),
@@ -101,9 +101,9 @@ export const WHOLE_CHARTS = {
         m('F G', four('q q q qr', 'a/4 f/4 d/4'), { end: 2 }), m('C', four('w', 'c/4'))],
     },
   },
-  // B flat major, a tie over the bar line, the first part played three times.
+  // B flat major, the first part played three times.
   flats: {
-    tempo: 88, where: [[0, 0], [2, 1], [4, 2]], chord: [[2, 4], [5, 2], [3, 0]], count: [[0, 4], [2, 4], [4, 4]],
+    tempo: 88, where: [[0, 0], [2, 1], [5, 0]], chord: [[2, 4], [5, 2], [3, 0]], count: [[0, 4], [2, 4], [4, 4]],
     chart: {
       meter: '4/4', key: 'Bb', measures: [
         m('Bb', four('q q q 8 8', 'bb/3 d/4 f/4 g/4 f/4'), { start: true }), m('Gm', four('qd 8 h', 'g/4 f/4 d/4')), m('Cm', four('q 8 8 q q', 'c/4 eb/4 f/4 g/4 eb/4')),
@@ -153,7 +153,9 @@ export function countCandidates(chart: Chart, [measure, event]: readonly [number
   const { measure: length, beat } = METERS[chart.meter];
   const before = events.slice(0, event);
   const own = right - (right % beat);
-  const candidates = [before.length * beat, before.reduce((sum, e) => sum + eventTicks({ ...e, dot: false }), 0),
+  // Inside a triplet, its other places come first.
+  const thirds = events[event].triplet ? [own, own + beat / 3, own + (2 * beat) / 3] : [];
+  const candidates = [...thirds, before.length * beat, before.reduce((sum, e) => sum + eventTicks({ ...e, dot: false }), 0),
     own, own + beat / 2, right + beat / 2, right - beat / 2, right + beat, right - beat, own - beat / 2, own + 1.5 * beat, own - beat, own + 2 * beat];
   return { right, wrongs: [...new Set(candidates)].filter(t => t >= 0 && t < length && t !== right && countSyllable(t, '4/4', 'en') !== null) };
 }
@@ -204,7 +206,7 @@ export function wholeChartQuestions(c: Copy): QuizQuestion[][] {
     const onset = onsetsOf(eventsOf(chart, ring[0]))[ring[1]];
     const right = chordAt(chart, ring[0], onset)!;
     // The chords around the note, nearest first: those a reader who looks at the wrong symbol would give.
-    const around = chart.measures.flatMap((x, i) => x.chords.map(s => ({ symbol: s.symbol, far: Math.abs((i - ring[0]) * 192 + (s.beat - 1) * 48 - onset) })))
+    const around = chart.measures.flatMap((x, i) => x.chords.map(s => ({ symbol: s.symbol, far: Math.abs((i - ring[0]) * METERS[chart.meter].measure + (s.beat - 1) * METERS[chart.meter].beat - onset) })))
       .sort((a, b) => a.far - b.far).map(s => s.symbol);
     const choices = [...new Set([right, ...around])].slice(0, 4);
     const name = chordText(right, language);

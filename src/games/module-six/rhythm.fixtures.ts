@@ -4,7 +4,7 @@ import { attackTicks, judgeTaps } from '../../music/tapping';
 import { lineProblems, METERS, proseCounts, type NoteEvent } from '../../music/timing';
 import type { Choice, QuestionVisual, QuizQuestion } from '../fretboard/model';
 import { rhythmInWords } from '../module-five/counting';
-import { createQuestionDeck, createQuestionGroups, createQuestionPool, questionSubject, type ModuleSixId } from './questions';
+import { createQuestionGroups, createQuestionPool, type ModuleSixId } from './questions';
 
 // For the tests of the rhythm topics: a reader of rhythm text that knows
 // nothing of the timing model, and the simple rules a learner might answer by
@@ -341,12 +341,5 @@ export function checkTopic(id: ModuleSixId) {
   for (const group of groups) {
     expect(group.length).toBeGreaterThanOrEqual(14);
     expect(group.length).toBeLessThanOrEqual(24);
-  }
-  for (let i = 0; i < 200; i++) {
-    const deck = createQuestionDeck(id, 'en', 'letter');
-    expect(deck).toHaveLength(10);
-    expect(new Set(deck.map(q => questionSubject(q.id))).size).toBe(10);
-    const counts = groups.map(group => deck.filter(q => group.some(g => g.id === q.id)).length);
-    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
   }
 }

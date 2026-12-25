@@ -182,6 +182,18 @@ export function chartProblems(chart: Chart): string[] {
       if (length !== METERS[chart.meter].measure) problems.push(`${where}: ${length} ticks in ${chart.meter}`);
     }
     if (m.content === 'same' && (i === 0 || m.start || m.ending)) problems.push(`${where}: a % needs the measure before it in the same passage`);
+    // A new chord is struck, so its symbol stands over a strum, a note, or a beat inside one: over a pushed strum before
+    // the bar line, not over the value tied to it after.
+    if (typeof m.content === 'object') {
+      const events = 'notes' in m.content ? m.content.notes : m.content.strums;
+      const before = i > 0 && typeof measures[i - 1].content === 'object' ? eventsOf(chart, i - 1) : [];
+      const onsets = onsetsOf(events);
+      for (const { symbol, beat } of m.chords) {
+        const at = onsets.indexOf((beat - 1) * METERS[chart.meter].beat);
+        const previous = at > 0 ? events[at - 1] : at === 0 ? before[before.length - 1] : undefined;
+        if (previous && !isRest(previous) && previous.tie) problems.push(`${where}: ${symbol} over a note held from before`);
+      }
+    }
     // A reader who comes back here must find a chord.
     if ((i === 0 || m.start || m.segno || m.coda || m.ending) && m.chords[0]?.beat !== 1 && measures.some(c => c.chords.length)) problems.push(`${where}: no chord where a passage starts`);
     if (m.jump && i < measures.length - 1 && m.jump.until !== 'coda') problems.push(`${where}: nothing after ${jumpText(m.jump)} is ever played`);

@@ -86,6 +86,17 @@ describe('chords and measures', () => {
     expect(chartProblems(chart(m('G'), m('C', same, { jump: { to: 'start', until: 'end' } }), m('D')))).toContain('measure 2: nothing after D.C. is ever played');
   });
 
+  it('puts a new chord over the strum that is pushed ahead of the bar line, not over what is tied to it', () => {
+    expect(chartProblems(chart(m('Em', strums('q q q 8 8~')), m('C', strums('h h'))))).toEqual(['measure 2: C over a note held from before']);
+    const pushed = chart(m('Em@1 C@4.5', strums('q q q 8 8~')), m('', strums('h h')));
+    expect(chartProblems(pushed)).toEqual([]);
+    expect(chordAt(pushed, 1, 0)).toBe('C');
+    // It sounds from the "&" of 4 through the first half of the next measure.
+    const c = chartSound(pushed).plan.voices.filter(v => v.tick === 168);
+    expect(c).toHaveLength(5);
+    expect(c.every(v => v.ticks === 24 + 96)).toBe(true);
+  });
+
   it('writes jumps as charts print them', () => {
     expect([{ to: 'start', until: 'fine' }, { to: 'segno', until: 'coda' }, { to: 'segno', until: 'end' }].map(j => jumpText(j as never))).toEqual(['D.C. al Fine', 'D.S. al Coda', 'D.S.']);
   });

@@ -33,6 +33,16 @@ export function keyIsTaken(event: KeyboardEvent) {
     || !!document.querySelector('[aria-modal="true"]');
 }
 
+/**
+ * A focused control that acts on Enter and Space itself. Disabled controls,
+ * such as the answered neck's cells, leave the keys to the quiz.
+ */
+export function ownsKey(target: EventTarget | null) {
+  return !!(target as HTMLElement | null)?.closest?.(
+    'button:not(:disabled), a[href], summary, [role="button"]:not([aria-disabled="true"]), [role="link"], [role="switch"], [role="checkbox"], [role="radio"], [role="tab"]',
+  );
+}
+
 // Answer buttons in a two-column grid (one column for long labels), or in one
 // column with text on the left in the two-pane stage. After an answer, the
 // right choice and a wrong pick get an icon as well as a color, and the others

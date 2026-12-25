@@ -15,7 +15,7 @@ interface Props extends Omit<ComponentProps<typeof ChartNotation>, 'playing'> {
 
 /**
  * A chart with a Listen button that plays it as written, repeats and jumps
- * included, after a measure of clicks; a light follows the measure on the
+ * included, after a measure of clicks, as soft as Listen's elsewhere; a light follows the measure on the
  * page. A new Listen anywhere, a new round or leaving the screen stops it.
  */
 export function PlayableChart({ tempo, showOrder = false, ...chart }: Props) {
@@ -33,7 +33,7 @@ export function PlayableChart({ tempo, showOrder = false, ...chart }: Props) {
           {order.map(({ index }, i) => <li key={i} className={i === now ? 'on' : ''}>{index + 1}</li>)}
         </ol>
       )}
-      <button type="button" className="hear-button" onClick={() => (playing ? stop() : start(plan, { tempo, laps: 1 }))}>
+      <button type="button" className="hear-button" onClick={() => (playing ? stop() : start(plan, { tempo, laps: 1, clickGain: 1 }))}>
         <Icon name={playing ? 'stop' : 'sound'} size={18} /> {t(playing ? 'practice.stop' : 'lesson.listen')}
       </button>
     </div>

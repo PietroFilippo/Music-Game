@@ -2,7 +2,7 @@ import { lazy, memo, Suspense, useCallback, useImperativeHandle, useLayoutEffect
 import { useStringNames } from '../components/useStringNames';
 import { useI18n } from '../hooks/useI18n';
 import { KEY_SIGNATURES } from '../music/keys';
-import { TICKS_PER_QUARTER } from '../music/timing';
+import { countSyllable, TICKS_PER_QUARTER } from '../music/timing';
 import { describeBars, describeStaff } from './describe';
 import { fitScale, GAP, keyRoom, layoutPattern, middleOf, NAMES_ROOM, placeOf, SECOND_SIGN, staffBeat, STEM, STRINGS, tabRows, type Chunk } from './layout';
 import {
@@ -231,6 +231,12 @@ function TabLine({ events, bars, line, width, beatWidth, first, once, keySigns, 
   const attacks = played.filter(e => e.reach !== '=');
   const beats = line.flatMap(c => Array.from({ length: (c.to - c.from) / TICKS_PER_QUARTER }, (_, i) => c.from + i * TICKS_PER_QUARTER));
   const beams = beamed(inLine);
+  const syllableAt = (tick: number) => {
+    const syllable = countSyllable(tick % BAR_TICKS, '4/4', lang);
+    const halfway = tick % TICKS_PER_QUARTER === TICKS_PER_QUARTER / 2;
+    // "trip" and "let" need more room than the "e" and "a" of sixteenths.
+    return syllable && (halfway || (chart && (syllable.length === 1 || beatWidth >= 72))) ? syllable : '·';
+  };
   // What is written under a stretch of notes, with a dashed line to its end.
   const end = line[line.length - 1].end;
   const marks: { text: string; from: number; to: number; several: boolean }[] = ring ? [{ text: 'let ring', from: line[0].start, to: end - 12, several: true }] : [];
@@ -287,7 +293,7 @@ function TabLine({ events, bars, line, width, beatWidth, first, once, keySigns, 
         );
       })}
 
-      {/* The count: each beat's number, "e" or "&" halfway, and a dot for the notes in between. */}
+      {/* The count: each beat's number, "e" or "&" halfway, and between them a dot, or in a chart the syllable the lessons count. */}
       {beats.map(tick => {
         const beat = (tick / TICKS_PER_QUARTER) % BEATS + 1;
         const here = events.find(e => e.start <= tick && tick < e.start + e.length);
@@ -301,7 +307,7 @@ function TabLine({ events, bars, line, width, beatWidth, first, once, keySigns, 
       })}
       {attacks.filter(e => e.start % TICKS_PER_QUARTER !== 0).map(e => (
         <text key={e.start} x={at(e.start)} y={countsY} textAnchor="middle" className="pattern-count">
-          {e.start % TICKS_PER_QUARTER !== TICKS_PER_QUARTER / 2 ? '·' : lang === 'pt' ? 'e' : '&'}
+          {syllableAt(e.start)}
         </text>
       ))}
 

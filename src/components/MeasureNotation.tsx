@@ -162,7 +162,7 @@ function SingleMeasure({ notes, label, highlightIndex, tab: withTab = true, otta
 /** Room after the time signature before the first value. */
 const SIGNATURE_GAP = 8;
 /** How much farther from its note a ringed note's dot is drawn, so that the ring does not run into it. */
-const RING_CLEAR = 4;
+export const RING_CLEAR = 4;
 /** The room a hidden time signature's box takes after the clef: about what the signature would. */
 const SIGNATURE_BOX = 26;
 

@@ -242,10 +242,13 @@ describe('whole charts', () => {
       const { sign, place } = splitKey(real);
       if (sign) expect(choicesOf(q).choices.map(c => c.value), q.id).toContain(fretsForVexKey(place, 4).map(p => `${p.string}.${p.fret}`)[0]);
     }
-    // More than half of the ringed notes are changed by a sign; the others are left alone by it.
+    // No place is right often.
+    const places = where.map(q => choicesOf(q).correct);
+    expect(Math.max(...places.map(place => places.filter(other => other === place).length)) / places.length).toBeLessThanOrEqual(0.13);
+    // About half of the ringed notes are changed by a sign; the others are left alone by it.
     const changed = where.filter(q => { const { chart, measure, event } = ringed(q); return splitKey(writtenKey(eventsOf(chart, measure)[event] as NoteEvent)).sign; });
-    expect(changed.length / where.length).toBeGreaterThan(0.5);
-    expect(changed.length / where.length).toBeLessThan(0.8);
+    expect(changed.length / where.length).toBeGreaterThan(0.4);
+    expect(changed.length / where.length).toBeLessThan(0.6);
   });
 
   it('gives the chord of the last symbol at or before the ringed note', () => {

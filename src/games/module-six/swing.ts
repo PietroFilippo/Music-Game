@@ -227,7 +227,7 @@ export function swingQuestions(c: Copy): QuizQuestion[][] {
 
   const tapped = SWING_TAP_LINES.map(item => tapQuestion(c, item, {
     tempo: SWING_TEMPO,
-    prompt: text('Toque este ritmo. Antes, veja se a linha pede swing.', 'Tap this rhythm. Look first for a swing mark.'),
+    prompt: text('Bata este ritmo. Antes, veja se a linha pede swing.', 'Tap this rhythm. Look first for a swing mark.'),
     after: item.swing
       ? text('Com swing, o “e” soa no último terço do tempo.', 'With swing, the “&” sounds on the last third of the beat.')
       : text('Sem indicação de swing, o “e” fica bem no meio do tempo.', 'With no swing mark, the “&” is exactly halfway through the beat.'),

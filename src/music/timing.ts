@@ -229,7 +229,9 @@ function restProblem(measure: Measure, meter: Meter, i: number, onsets: number[]
   const length = eventTicks(event);
   const groupStart = Math.floor(onset / info.group) * info.group;
   if (onset + length > groupStart + info.group) return `${where}: crosses the group at ${quartersText(groupStart + info.group)}`;
-  if ((onset - groupStart) % eventTicks({ ...event, dot: false }) !== 0) return `${where}: starts off its own value`;
+  const own = eventTicks({ ...event, dot: false });
+  // A rest in a triplet starts on a third of its beat, or of its two beats.
+  if ((onset - groupStart) % own !== 0 && !(event.triplet && (onset % Q) % own === 0)) return `${where}: starts off its own value`;
   // A dotted rest stands for a whole beat of compound time, so it starts on one.
   if (event.dot && onset % info.beat !== 0) return `${where}: a dotted rest starts on a beat`;
   // Two quarter rests on beats 1–2 or 3–4 of a 4/4 measure are a half rest. (In 3/4 they stay two, one per beat.)
@@ -519,6 +521,16 @@ export function swungTick(tick: number): number {
   return tick - into + (into <= Q / 2 ? (into * 4) / 3 : ((into + Q / 2) * 2) / 3);
 }
 
+/**
+ * Where a moment of a line sounds, in ticks from its first event: swung by the beats of its measures where the line
+ * is marked, and as written otherwise. A pickup may start between two beats.
+ */
+export function swingAt(line: RhythmLine): (tick: number) => number {
+  if (!line.swing) return tick => tick;
+  const from = placeEvents(line)[0]?.onsetTicks ?? 0;
+  return tick => swungTick(tick + from) - swungTick(from);
+}
+
 const clickLevel = (onsetTicks: number, meter: Meter): 0 | 1 | 2 =>
   (onsetTicks === 0 ? 2 : isMainBeat(onsetTicks, meter) ? 1 : 0);
 
@@ -535,7 +547,8 @@ export function lineSound(line: RhythmLine, options: { tempo?: number; clicks?: 
   // A pickup comes in on its own beat after the count-in measure, so the clicks keep the measure's shape.
   const lead = countIn ? info.measure + (placed[0]?.onsetTicks ?? 0) : 0;
   // A swung line starts and ends its notes on the swung beat, but for those of a triplet, which are thirds already.
-  const swung = (tick: number, i: number) => (line.swing && !placed[i]?.event.triplet ? swungTick(tick) : tick);
+  const swing = swingAt(line);
+  const swung = (tick: number, i: number) => (placed[i]?.event.triplet ? tick : swing(tick));
   const notes: TimedNote[] = [];
   let held = false;
   placed.forEach((p, i) => {

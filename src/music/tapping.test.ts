@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attackTicks, judgeTaps, readTapScore, tapPlan, tapScore } from './tapping';
-import { buildLine, parseRhythm, type Meter } from './timing';
+import { buildLine, lineSound, parseRhythm, type Meter } from './timing';
 
 const line = (rhythm: string, meter: Meter = '4/4', swing = false) => {
   const attacks = parseRhythm(rhythm).flat().filter((t, i, all) => !t.rest && !(i > 0 && all[i - 1].tie)).length;
@@ -18,6 +18,14 @@ describe('where a rhythm is tapped', () => {
 
   it('taps a swung line where it sounds, and its written triplets as written', () => {
     expect(attackTicks(line('8 8 8t 8t 8t 8r 8 q', '4/4', true))).toEqual([0, 32, 48, 64, 80, 128, 144]);
+  });
+
+  it('swings by the beats of the measure, also after a pickup that starts between two', () => {
+    const pickup = buildLine('4/4', '8 | 8 8 q h', ['g/4', 'a/4', 'b/4', 'c/5', 'g/4'], undefined, { pickup: true, swing: true });
+    // The pickup's eighth is the "&" of 4: a third of a beat before the bar line, not two.
+    const [first, second, third] = attackTicks(pickup);
+    expect([second - first, third - second]).toEqual([16, 32]);
+    expect(lineSound(pickup).notes.slice(0, 3).map(n => n.length)).toEqual([16, 32, 16]);
   });
 
   it('clicks every beat, after a measure to count in, or two of 2/4', () => {
@@ -73,14 +81,26 @@ describe('judging taps', () => {
     expect(judgeTaps(NOTES, [])).toMatchObject({ ok: false, extra: [], lag: 0 });
   });
 
-  it('tells a swung line from the same line played straight', () => {
-    const straight = [0, 0.5, 1, 1.5, 2];
-    const swung = [0, 0.667, 1, 1.667, 2];
-    // Without a rival, the steady delay would hide the difference.
-    expect(judgeTaps(swung, straight).ok).toBe(true);
-    expect(judgeTaps(swung, straight, straight).ok).toBe(false);
-    expect(judgeTaps(straight, swung, swung).ok).toBe(false);
-    expect(judgeTaps(swung, [0.03, 0.7, 1.0, 1.65, 2.04], straight).ok).toBe(true);
+  it('tells a swung line from the same line played straight, whatever steady delay would hide the difference', () => {
+    // Two pairs of eighths and a quarter, at 66: `part` says where in its beat the "&" is tapped.
+    const beat = 60 / 66;
+    const line = (part: number) => [0, part, 1, 1 + part, 2].map(at => at * beat);
+    const [straight, swung] = [line(1 / 2), line(2 / 3)];
+    const late = (taps: number[], by: number) => taps.map(tap => tap + by);
+    // Without a rival, the delay that is forgiven lets one pass for the other.
+    expect(judgeTaps(swung, line(0.55)).ok).toBe(true);
+    for (const by of [-0.04, 0, 0.05, 0.1]) {
+      for (const part of [0.5, 0.54, 0.57]) {
+        expect(judgeTaps(swung, late(line(part), by), straight).ok, `${part} ${by}`).toBe(false);
+        expect(judgeTaps(straight, late(line(part), by), swung).ok, `${part} ${by}`).toBe(true);
+      }
+      for (const part of [0.6, 0.66, 0.7]) {
+        expect(judgeTaps(swung, late(line(part), by), straight).ok, `${part} ${by}`).toBe(true);
+        expect(judgeTaps(straight, late(line(part), by), swung).ok, `${part} ${by}`).toBe(false);
+      }
+    }
+    // The notes that tell the two apart are the ones shown as missed.
+    expect(tapScore(judgeTaps(swung, straight, straight))).toBe('3/5+2');
   });
 
   it('gives one long note a window of its own', () => {

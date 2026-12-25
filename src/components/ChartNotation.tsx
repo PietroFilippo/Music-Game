@@ -8,7 +8,7 @@ import { beamGroups, eventTicks, isRest, METERS, type RhythmEvent } from '../mus
 import { chordText } from '../practice/text';
 import { usePaletteVersion } from '../theme/useTheme';
 import { chartLayout, valueRooms, writtenChords, type ChartLayout } from './chart-layout';
-import { tripletMarks, useAvailableUnits } from './MeasureNotation';
+import { RING_CLEAR, tripletMarks, useAvailableUnits } from './MeasureNotation';
 import { drawHalo, drawSwingMark, fitDrawing, INK, inkNote, READOUT_FONT, startDrawing, styleStave, TEXT_FONT, type DrawingContext } from './notation';
 
 interface Props {
@@ -104,9 +104,6 @@ function drawChart(el: HTMLDivElement, chart: Chart, { width, height, lines }: C
       const right = left + w;
       const next = chart.measures[m + 1];
       const kind = data.content === 'same' ? 'same' : typeof data.content === 'string' ? 'slashes' : 'notes' in data.content ? 'notes' : 'strums';
-      if (asks(m, 'start')) ringBox(left + (i === 0 ? w - (w - 46) : -4), staffTop - 6, 24, STAFF + 12);
-      if (asks(m, 'end')) ringBox(right - 17, staffTop - 6, 22, STAFF + 12);
-
       const stave = new Stave(left, staffTop - STAFF, w);
       if (i === 0) {
         stave.addClef('treble');
@@ -119,6 +116,10 @@ function drawChart(el: HTMLDivElement, chart: Chart, { width, height, lines }: C
         : m === chart.measures.length - 1 ? Barline.type.END : next?.coda || data.fine || data.jump ? Barline.type.DOUBLE
           // The next measure's opening repeat draws its own bar, when it stands on this line.
           : next?.start && i < measures.length - 1 ? Barline.type.NONE : Barline.type.SINGLE);
+      // Behind the bar lines; how often to play stands over the closing one, and belongs to it.
+      if (asks(m, 'start')) ringBox(stave.getNoteStartX() - 18, staffTop - 6, 27, STAFF + 12);
+      const times = data.end && data.end > 2 ? staffTop - signsY + 10 : 0;
+      if (asks(m, 'end')) ringBox(right - (times ? 28 : 17), staffTop - 6 - times, times ? 33 : 22, STAFF + 12 + times);
       styleStave(stave).setContext(ctx).draw();
       const start = stave.getNoteStartX() + 14;
       const end = right - (data.end ? 14 : 5);
@@ -153,7 +154,11 @@ function drawChart(el: HTMLDivElement, chart: Chart, { width, height, lines }: C
           place += rooms[n] * scale * (n === 0 && place > start ? (end - place) / (end - start) : 1);
         });
         if (asks(m, 'slashes') || asks(m, 'strums')) ringBox(headX(notes[0]) - 13, staffTop - 5, headX(notes[notes.length - 1]) - headX(notes[0]) + 26, STAFF + 20);
-        if (ringed?.measure === m) drawHalo(ctx, notes[ringed.event]);
+        if (ringed?.measure === m) {
+          drawHalo(ctx, notes[ringed.event]);
+          // The dot of a ringed note stands clear of the ring, as in MeasureNotation.
+          Dot.getDots(notes[ringed.event]).forEach(dot => dot.setXShift(dot.getXShift() + RING_CLEAR));
+        }
         voice.draw(ctx, stave);
         beams.forEach(beam => beam.setContext(ctx).draw());
         ctx.setFillStyle(INK.glyph);
@@ -163,7 +168,7 @@ function drawChart(el: HTMLDivElement, chart: Chart, { width, height, lines }: C
 
       // Chord symbols start over the value they come in on.
       const onsets = onsetsOf(events);
-      writtenChords(chart, m).forEach(({ symbol, beat }, n) => {
+      const symbols = writtenChords(chart, m).map(({ symbol, beat }) => {
         const tick = (beat - 1) * info.beat;
         const { notes } = drawn[m];
         const on = onsets.indexOf(tick);
@@ -172,13 +177,15 @@ function drawChart(el: HTMLDivElement, chart: Chart, { width, height, lines }: C
         const place = !notes.length || (on === 0 && beat === 1) ? start - 6 : on >= 0 ? headX(notes[on]) - 6
           // A symbol on a beat where no value starts stands between its neighbors.
           : headX(notes[before]) - 6 + ((after < 0 ? end : headX(notes[after])) - headX(notes[before])) * ((tick - onsets[before]) / eventTicks(events[before]));
-        const said = chordText(symbol, lang);
-        if (n === 0 && asks(m, 'chord')) {
-          ctx.setFont(TEXT_FONT, 16, 700);
-          ringBox(place - 5, chordsY - 17, ctx.measureText(said).width + 10, 23);
-        }
-        text(said, place, chordsY, { size: 16, weight: 700 });
+        return { said: chordText(symbol, lang), place };
       });
+      if (asks(m, 'chord') && symbols.length) {
+        // All the symbols of the measure: a question about one of them is about how they share it.
+        ctx.setFont(TEXT_FONT, 16, 700);
+        const last = symbols[symbols.length - 1];
+        ringBox(symbols[0].place - 5, chordsY - 17, last.place - symbols[0].place + ctx.measureText(last.said).width + 10, 23);
+      }
+      for (const { said, place } of symbols) text(said, place, chordsY, { size: 16, weight: 700 });
 
       // Endings: a bracket over their measures, closed where a repeat closes, open over the last one.
       if (data.ending) {
