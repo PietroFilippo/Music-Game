@@ -12,7 +12,7 @@ import {
   type NoteEvent, type PlacedEvent, type RhythmEvent, type RhythmLine,
 } from '../music/timing';
 import {
-  CLEF_ROOM, drawHalo, drawLoco, drawOttava, drawStrings, drawSwingMark, fitDrawing, hideTabLines, INK, inkNote, keyRoom, lineLayout,
+  CLEF_ROOM, drawHalo, drawLoco, drawOttava, drawStrings, drawSwingMark, drawSwingWord, fitDrawing, hideTabLines, INK, inkNote, keyRoom, lineLayout,
   openLineWidth, READOUT_FONT, SIGNATURE_ROOM, STAFF_AND_TAB_HEIGHT, STAFF_ONLY_HEIGHT, startDrawing, STRING_NAMES_WIDTH, styleStave, SWING_ABOVE, TAB_FONT,
   TIED_IN_ROOM, isFineValue, measureRooms, measureWidths, valueRoom, type DrawingContext, type LineLayout,
 } from './notation';
@@ -161,6 +161,8 @@ function SingleMeasure({ notes, label, highlightIndex, tab: withTab = true, otta
 
 /** Room after the time signature before the first value. */
 const SIGNATURE_GAP = 8;
+/** How much farther from its note a ringed note's dot is drawn, so that the ring does not run into it. */
+const RING_CLEAR = 4;
 /** The room a hidden time signature's box takes after the clef: about what the signature would. */
 const SIGNATURE_BOX = 26;
 
@@ -300,7 +302,11 @@ function tripletMarks(line: RhythmLine, events: readonly PlacedEvent[], notes: r
   return tripletsOf(line).triplets.filter(({ flats }) => at.has(flats[0])).map(({ flats, joined }) => {
     const inside = flats.map(flat => at.get(flat)!);
     // A rest has no stem to go by.
-    const stemmed = inside.find((_, i) => !isRest(events.find(p => p.flat === flats[i])!.event)) ?? inside[0];
+    const rest = (i: number) => isRest(events.find(p => p.flat === flats[i])!.event);
+    const stemmed = inside.find((_, i) => !rest(i)) ?? inside[0];
+    // VexFlow leaves room for the stem a rest would have, and up: over notes with their stems down that puts the 3
+    // too high, out of a drawn choice. The rest takes its neighbors' side.
+    inside.forEach((note, i) => { if (rest(i)) note.setStemDirection(stemmed.getStemDirection()); });
     return new Tuplet(inside, {
       num_notes: 3, notes_occupied: 2, ratioed: false, bracketed: !joined,
       location: above || stemmed.getStemDirection() > 0 ? Tuplet.LOCATION_TOP : Tuplet.LOCATION_BOTTOM,
@@ -523,7 +529,11 @@ function LineNotation({
         events.forEach((p, k) => {
           if (p.flat !== highlightIndex || p.flat === placeholder) return;
           if (isRest(p.event)) drawRestHalo(ctx, notes[k]);
-          else drawHalo(ctx, notes[k]);
+          else {
+            drawHalo(ctx, notes[k]);
+            // Its dot stands clear of the ring, where it can be read.
+            Dot.getDots(notes[k]).forEach(dot => dot.setXShift(dot.getXShift() + RING_CLEAR));
+          }
         });
         voice.draw(ctx, staff);
         if (tabVoice && tabStave) {
@@ -683,7 +693,7 @@ export const CHOICE_HEIGHT = 84;
 const CHOICE_STAFF_Y = -16;
 
 interface RhythmChoiceProps {
-  /** One measure; every note between E4 and G5, so all choices share one size. */
+  /** One measure; every note between E4 and G5 (a triplet's not on A4, where the 3 would not fit), so all choices share one size. */
   line: RhythmLine;
   /** Bar lines drawn over the line's values instead of its own (a barring to choose), at the same places in every choice. */
   bars?: { at: number[]; slots: number[] };
@@ -774,6 +784,7 @@ function MeasureChoice({ line }: { line: RhythmLine }) {
     const ctx = startDrawing(el, CHOICE_WIDTH, CHOICE_HEIGHT);
     const staff = new Stave(4, CHOICE_STAFF_Y, CHOICE_WIDTH - 8);
     styleStave(staff).setNoteStartX(staff.getX() + 16).setContext(ctx).draw();
+    if (data.swing) drawSwingWord(ctx, staff.getX(), staff.getYForLine(0) - 8);
     const wholeMeasure = isMeasureRest(data.measures[0]);
     const notes = placed.map(p => staffTickable(p.event, { highlighted: false, hidden: false, wholeMeasure }));
     const voice = new Voice({ num_beats: info.measure / (TICKS_PER_QUARTER / 4), beat_value: 16 }).setMode(Voice.Mode.SOFT).addTickables(notes);
